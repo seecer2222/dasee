@@ -226,6 +226,22 @@ body.inj .stage{display:none}
  </div>
 </section>
 
+<style>
+#cw{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:color-mix(in srgb,var(--bg) 45%,transparent);backdrop-filter:blur(3px)}
+#cw.on{display:flex;animation:in .35s}
+#cwheel{position:relative;width:min(74vw,330px);aspect-ratio:1;border-radius:50%;touch-action:none;
+ background:radial-gradient(circle,#fff 0,rgba(255,255,255,.75) 12%,rgba(255,255,255,0) 64%),conic-gradient(from 0deg,#ff2a2a,#ffb020,#fff22a,#5cff4a,#2affd5,#2a8cff,#8b4aff,#ff2ad2,#ff2a2a);
+ box-shadow:0 0 60px rgba(255,255,255,.12),inset 0 0 0 1px rgba(255,255,255,.25)}
+#cwdots i{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 16px rgba(0,0,0,.35)}
+#cwharm{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:360px}
+#cwharm button{border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);border-radius:20px;padding:8px 14px;min-height:42px}
+#cw .lrow{display:flex;align-items:center;gap:10px;width:min(74vw,330px);color:var(--mut);font-size:14px}
+#cw .lrow input{flex:1}
+</style>
+<div id="cw" aria-label="גלגל צבעים"><div id="cwheel"><div id="cwdots"></div></div>
+ <div id="cwharm"></div>
+ <div class="lrow"><span>כהה</span><input type="range" id="cwl" min=".3" max=".78" step=".01" aria-label="בהירות"><span>בהיר</span></div>
+ <button class="mbtn" id="cwdone">סיום</button></div>
 <script>window.DASE_CFG=window.DASE_CFG||{}</script>
 <script src="config.js"></script>
 <script src="ds.js"></script>
@@ -448,7 +464,7 @@ cv.addEventListener('pointerdown',e=>{
  const q=ringPos(e.clientX,e.clientY);
  g={mode:'tap',x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,la:q.a,q};
  down=true;DA=q.a;
- clearTimeout(holdT);holdT=setTimeout(()=>{if(g&&g.mode==='tap')g.mode='hold'},650);
+ clearTimeout(holdT);holdT=setTimeout(()=>{if(g&&g.mode==='tap'){if(g.q.r<.17){g.mode='wheel';openWheel()}else{g.mode='hold';show('נוכחות מעמיקה',900)}}},650);
 });
 cv.addEventListener('pointermove',e=>{
  if(!ptr.has(e.pointerId)||!g)return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -473,7 +489,7 @@ function up(e){
  if(ptr.size===0){g=null;down=false;DRt=0}
 }
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-try{if(!localStorage.getItem('dase_ring_hint')){setTimeout(()=>show('גע · גרור לצדדים ולמעלה · הקף את הטבעת · צבוט בשתי אצבעות · החזק · הקש פעמיים',6000),1200);DS.set('dase_ring_hint','1')}}catch(_){}
+try{if(!localStorage.getItem('dase_ring_hint')){setTimeout(()=>show('גע · גרור לצדדים ולמעלה · הקף את הטבעת · צבוט בשתי אצבעות · החזק במרכז לצבעים · החזק על הטבעת לנוכחות · הקש פעמיים',6000),1200);DS.set('dase_ring_hint','1')}}catch(_){}
 
 // ---------- field + suggestions ----------
 const F=$('field');let needShown=false;
@@ -864,6 +880,36 @@ function buildPanel(){
 }
 buildPanel();
 function recolor(){Kt=targetK()}
+// ---------- color wheel: long press in the middle of the ring ----------
+const hsl2hex=(h,s,l)=>{const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)};
+const HARM=[['קשת',n=>Array.from({length:n},(_,i)=>i*360/n)],['אנלוגי',n=>Array.from({length:n},(_,i)=>(i-(n-1)/2)*22)],['משלים',n=>Array.from({length:n},(_,i)=>(i%2)*180+(i>>1)*14)],['שלישייה',n=>Array.from({length:n},(_,i)=>(i%3)*120+Math.floor(i/3)*12)],['גוון אחד',n=>Array.from({length:n},(_,i)=>(i-(n-1)/2)*6)]];
+let CW=null;
+function cwInit(){const n=Math.max(1,Math.round(S.FC));
+ if(!S.cw||S.cw.length!==n){const base=(S.cw&&S.cw[0]&&S.cw[0].h)||Math.random()*360;S.cw=HARM[0][1](n).map((o,i)=>({h:(base+o+360)%360,s:.85-(i%3)*.12}))}
+ if(S.cwL==null)S.cwL=.58}
+function cwApply(){S.custom=S.cw.map(d=>hsl2hex(d.h,Math.max(.05,d.s),S.cwL));S.pal=PAL.length-1;recolor()}
+function cwDraw(){const W=$('cwheel'),R=W.clientWidth/2;
+ $('cwdots').innerHTML=S.cw.map((d,i)=>{const a=d.h*Math.PI/180,r=d.s*R*.92;return `<i data-cd="${i}" style="left:${R+r*Math.sin(a)}px;top:${R-r*Math.cos(a)}px;background:${hsl2hex(d.h,Math.max(.05,d.s),S.cwL)}"></i>`}).join('');
+ $('cwharm').innerHTML=HARM.map((h,i)=>`<button data-ch="${i}">${h[0]}</button>`).join('')+'<button data-ch="r">ערבב</button>';
+ $('cwl').value=S.cwL}
+function openWheel(){cwInit();$('cw').classList.add('on');cwDraw();cwApply();vib([10,30,10]);pluck(true);try{if(!localStorage.getItem('dase_cw_hint')){show('גרור נקודה לבד · גרור את הגלגל: כולן יחד',4200);localStorage.setItem('dase_cw_hint','1')}}catch(_){}}
+function closeWheel(){$('cw').classList.remove('on');save();if($('panel').classList.contains('on'))buildPanel();bloom()}
+function cwPolar(e){const r=$('cwheel').getBoundingClientRect(),R=r.width/2,x=e.clientX-r.left-R,y=e.clientY-r.top-R;return{h:(Math.atan2(x,-y)*180/Math.PI+360)%360,s:Math.min(1,Math.hypot(x,y)/(R*.92))}}
+$('cwheel').addEventListener('pointerdown',e=>{e.preventDefault();try{$('cwheel').setPointerCapture(e.pointerId)}catch(_){}
+ const d=e.target.closest('[data-cd]'),p=cwPolar(e);CW={one:d?+d.dataset.cd:-1,h0:p.h,s0:p.s,start:S.cw.map(x=>({h:x.h,s:x.s}))}});
+$('cwheel').addEventListener('pointermove',e=>{if(!CW)return;const p=cwPolar(e);
+ if(CW.one>=0){S.cw[CW.one]={h:p.h,s:p.s}}
+ else{const dh=p.h-CW.h0,k=CW.s0>.05?p.s/CW.s0:1;S.cw=CW.start.map(x=>({h:(x.h+dh+360)%360,s:Math.max(.05,Math.min(1,x.s*k))}))}
+ cwApply();cwDraw();tick('cw',p.h/360)});
+addEventListener('pointerup',()=>{CW=null});
+$('cwharm').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b)return;const n=S.cw.length,base=S.cw[0].h;
+ if(b.dataset.ch==='r'){const k=HARM[Math.random()*HARM.length|0][1](n),b0=Math.random()*360;S.cw=k.map(o=>({h:(b0+o+360)%360,s:.55+Math.random()*.45}));S.cwL=.5+Math.random()*.16}
+ else S.cw=HARM[+b.dataset.ch][1](n).map((o,i)=>({h:(base+o+360)%360,s:S.cw[i]?S.cw[i].s:.8}));
+ cwApply();cwDraw();pluck(true);vib(6)});
+$('cwl').addEventListener('input',e=>{S.cwL=+e.target.value;cwApply();cwDraw()});
+$('cwdone').onclick=closeWheel;
+$('cw').addEventListener('click',e=>{if(e.target.id==='cw')closeWheel()});
+
 $('panel').addEventListener('input',e=>{
  const c=e.target.dataset.c;
  if(c!=null){const pc=palColors();S.custom=Array.from({length:8},(_,i)=>pc[i%pc.length]);S.custom[+c]=e.target.value;S.pal=PAL.length-1;recolor();save();

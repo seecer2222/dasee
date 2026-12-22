@@ -7,6 +7,8 @@
   const LS = G.localStorage;
   const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1' };
   const SYNCED = new Set(Object.values(KEYS));
+  const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near'];
+  const look = r => { if (!r) return null; const o = Object.assign({}, r); LOCAL_RING.forEach(k => delete o[k]); return o; };
   const now = () => Date.now();
   const rd = (k, d) => { try { const v = LS.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
   const wr = (k, v) => { try { LS.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -33,7 +35,9 @@
     }
     if (key === KEYS.journeys && Array.isArray(val)) val.forEach(j => { if (!j.id) j.id = 'j' + hash(JSON.stringify([j.start, (j.steps || []).map(s => s.pick), j.ts])); if (!j.ts) j.ts = t; });
     if (key === KEYS.nbz && val) { (val.log || []).forEach(l => { if (!l.ts) l.ts = t; }); (val.imports || []).forEach(l => { if (!l.ts) l.ts = t; }); }
+    if (key === KEYS.ring && JSON.stringify(look(rd(key, null))) === JSON.stringify(look(val))) return false; // only volume or presence moved
     const m = meta(); m[key] = t; wr('dase_meta', m);
+    return true;
   }
 
   // ---------- merge (pure) ----------
@@ -90,11 +94,11 @@
     return out;
   }
   function localSnap() {
-    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: rd(KEYS.ring, null), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null) } };
+    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null) } };
   }
   function applySnap(m) { // raw writes, keep stamps as they are
     const before = JSON.stringify(localSnap().docs);
-    if (m.docs.ring) wr(KEYS.ring, m.docs.ring);
+    if (m.docs.ring) wr(KEYS.ring, Object.assign({}, rd(KEYS.ring, {}), look(m.docs.ring)));
     wr(KEYS.journeys, m.docs.journeys || []);
     if (m.docs.profile) wr(KEYS.profile, m.docs.profile);
     if (m.docs.nbz) wr(KEYS.nbz, m.docs.nbz);
@@ -125,7 +129,7 @@
   // ---------- Google Drive (drive.file scope: DaSE sees only the files it made) ----------
   const CFG = () => G.DASE_CFG || {};
   const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
-  let token = null, tokenExp = 0, tc = null, folderId = null, timer = null, busy = false;
+  let token = null, tokenExp = 0, tc = null, folderId = rd('dase_folder', null), timer = null, busy = false, dirty = false, lastPull = 0;
   const st = { signedIn: false, email: rd('dase_email', ''), last: rd('dase_last_sync', 0), msg: '', needCode: false, devices: 0 };
   const emit = () => { try { G.dispatchEvent(new CustomEvent('dase-sync', { detail: Object.assign({}, st) })); } catch (_) {} };
   const say = m => { st.msg = m; emit(); };
@@ -169,11 +173,18 @@
   }
   const q = s => encodeURIComponent(s);
   async function ensureFolder() {
-    if (folderId) return folderId;
-    const r = await (await api(API + '/files?q=' + q("name='DaSE' and mimeType='application/vnd.google-apps.folder' and trashed=false") + '&fields=files(id)&spaces=drive')).json();
-    if (r.files && r.files[0]) return (folderId = r.files[0].id);
-    const c = await (await api(API + '/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'DaSE', mimeType: 'application/vnd.google-apps.folder', description: 'המידע של DaSE שלך. שייך רק לך.' }) })).json();
-    folderId = c.id;
+    if (folderId) { try { const f = await (await api(API + '/files/' + folderId + '?fields=id,trashed')).json(); if (f.id && !f.trashed) return folderId; } catch (_) {} folderId = null; }
+    const FQ = "mimeType='application/vnd.google-apps.folder' and trashed=false";
+    let r = await (await api(API + '/files?q=' + q("appProperties has { key='dase' and value='root' } and " + FQ) + '&fields=files(id)&spaces=drive')).json();
+    if (r.files && r.files[0]) { folderId = r.files[0].id; wr('dase_folder', folderId); return folderId; }
+    r = await (await api(API + '/files?q=' + q("name='DaSE' and " + FQ) + '&fields=files(id)&spaces=drive')).json(); // folder from before the mark existed
+    if (r.files && r.files[0]) {
+      folderId = r.files[0].id; wr('dase_folder', folderId);
+      await api(API + '/files/' + folderId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appProperties: { dase: 'root' } }) });
+      return folderId;
+    }
+    const c = await (await api(API + '/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'DaSE', mimeType: 'application/vnd.google-apps.folder', appProperties: { dase: 'root' }, description: 'המידע של DaSE שלך. שייך רק לך. אפשר לשנות לתיקייה שם או להזיז אותה.' }) })).json();
+    folderId = c.id; wr('dase_folder', folderId);
     await upload('קרא אותי.txt', 'זו התיקייה של DaSE בדרייב שלך.\nכל מכשיר שלך שומר כאן קובץ אחד משלו, וכך הם מסתנכרנים.\nהמידע שייך רק לך. DaSE לא שומרת עותק בשום מקום אחר.\nאם מחקת את התיקייה, המידע עדיין נשאר בטלפון שלך.\n', 'text/plain');
     return folderId;
   }
@@ -191,7 +202,7 @@
     if (busy) return; busy = true; clearTimeout(timer);
     try {
       if (!token && !(await signIn(!opts.interactive))) { busy = false; return; }
-      say('מסנכרן…');
+      if (!opts.quiet) say('מסנכרן…');
       const fid = await ensureFolder();
       const list = await (await api(API + '/files?q=' + q("'" + fid + "' in parents and trashed=false") + '&fields=files(id,name,modifiedTime)&pageSize=100')).json();
       const files = (list.files || []).filter(f => /^device-.+\.json$/.test(f.name));
@@ -214,8 +225,8 @@
       const snap = localSnap();
       const body = JSON.stringify(e.on && e.code ? await seal(snap, e.code) : snap);
       await upload('device-' + dev + '.json', body, 'application/json', mine && mine.id);
-      st.last = now(); wr('dase_last_sync', st.last); st.devices = new Set(files.map(f => f.name).concat('device-' + dev + '.json')).size;
-      say(changed ? 'סונכרן. הגיע מידע ממכשיר אחר.' : 'סונכרן.');
+      dirty = false; lastPull = now(); st.last = now(); wr('dase_last_sync', st.last); st.devices = new Set(files.map(f => f.name).concat('device-' + dev + '.json')).size;
+      say(changed ? 'סונכרן. הגיע מידע ממכשיר אחר.' : (opts.quiet ? '' : 'סונכרן.'));
       if (changed && G.DASE_ON_PULL) try { G.DASE_ON_PULL(); } catch (_) {}
     } catch (err) {
       say(String(err.message) === 'auth' ? 'צריך להתחבר שוב לגוגל.' : (G.navigator && G.navigator.onLine === false ? 'אין רשת. המידע נשמר בטלפון ויסונכרן אחר כך.' : 'הסנכרון לא הצליח הפעם. ננסה שוב.'));
@@ -223,14 +234,24 @@
     }
     busy = false; emit();
   }
-  function schedule() { if (!rd('dase_linked', false)) return; clearTimeout(timer); timer = setTimeout(() => sync(), 15000); }
+  function schedule() { if (!rd('dase_linked', false)) return; clearTimeout(timer); timer = setTimeout(() => soon(), 3000); }
+  // automatic: push a few seconds after a change, pull when coming back to the app and every minute while open.
+  // Google hands out a fresh key only after a touch, so when the key has expired we wait for the next touch.
+  let armed = false;
+  function soon() {
+    if (!rd('dase_linked', false) || !CFG().clientId) return;
+    if (token && now() < tokenExp) { sync({ quiet: true }); return; }
+    if (armed || !G.addEventListener) return; armed = true;
+    const first = () => { G.removeEventListener('pointerdown', first, true); armed = false; sync({ quiet: true }); };
+    G.addEventListener('pointerdown', first, true);
+  }
 
   const DS = {
     dev, dev4: dev.slice(0, 4), uid: () => dev.slice(0, 4) + now().toString(36) + rnd(3), KEYS,
     set(k, v) { // v may be a string (from existing code) or an object
       if (!SYNCED.has(k)) { try { LS.setItem(k, v); } catch (_) {} return; }
       let o = typeof v === 'string' ? JSON.parse(v) : v;
-      stamp(k, o); wr(k, o); schedule();
+      const moved = stamp(k, o); wr(k, o); if (moved !== false) { dirty = true; schedule(); }
     },
     clear(k) { if (k === KEYS.profile) { const p = { items: [], blind: [], dna: [], questions: [], seq: rd(k, {}).seq || 0, gone: [], cleared: now() }; wr(k, p); const m = meta(); m[k] = now(); wr('dase_meta', m); schedule(); } else { try { LS.removeItem(k); } catch (_) {} } },
     sync, signIn: () => signIn(false), signOut, status: () => Object.assign({ enc: enc().on, linked: rd('dase_linked', false), configured: !!CFG().clientId }, st),
@@ -250,9 +271,12 @@
     G.addEventListener('load', () => {
       if (!(rd('dase_linked', false) && CFG().clientId)) return;
       loadGIS().catch(() => {});
-      const first = () => { G.removeEventListener('pointerdown', first, true); sync(); };
-      G.addEventListener('pointerdown', first, true);
+      soon();
     });
-    G.document.addEventListener('visibilitychange', () => { if (G.document.visibilityState === 'hidden' && token) sync(); });
+    const vis = () => G.document.visibilityState === 'visible';
+    G.document.addEventListener('visibilitychange', () => { if (!vis()) { if (dirty && token) sync({ quiet: true }); } else if (now() - lastPull > 5000) soon(); });
+    G.addEventListener('focus', () => { if (now() - lastPull > 5000) soon(); });
+    G.addEventListener('blur', () => { if (dirty && token) sync({ quiet: true }); });
+    setInterval(() => { if (vis() && token && now() < tokenExp && now() - lastPull > 55000) sync({ quiet: true }); }, 15000);
   }
 })(typeof window !== 'undefined' ? window : globalThis);
