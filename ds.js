@@ -7,7 +7,7 @@
   const LS = G.localStorage;
   const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1' };
   const SYNCED = new Set(Object.values(KEYS));
-  const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near'];
+  const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near', 'Q'];
   const look = r => { if (!r) return null; const o = Object.assign({}, r); LOCAL_RING.forEach(k => delete o[k]); return o; };
   const now = () => Date.now();
   const rd = (k, d) => { try { const v = LS.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
@@ -129,7 +129,8 @@
   // ---------- Google Drive (drive.file scope: DaSE sees only the files it made) ----------
   const CFG = () => G.DASE_CFG || {};
   const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
-  let token = null, tokenExp = 0, tc = null, folderId = rd('dase_folder', null), timer = null, busy = false, dirty = false, lastPull = 0;
+  let token = null, tokenExp = 0, tc = null, folderId = rd('dase_folder', null), timer = null, busy = false, dirty = false, lastPull = 0, pushed = false;
+  const seen = {}; // Drive file id -> modifiedTime already merged
   const st = { signedIn: false, email: rd('dase_email', ''), last: rd('dase_last_sync', 0), msg: '', needCode: false, devices: 0 };
   const emit = () => { try { G.dispatchEvent(new CustomEvent('dase-sync', { detail: Object.assign({}, st) })); } catch (_) {} };
   const say = m => { st.msg = m; emit(); };
@@ -208,23 +209,28 @@
       const files = (list.files || []).filter(f => /^device-.+\.json$/.test(f.name));
       const mine = files.find(f => f.name === 'device-' + dev + '.json');
       let merged = { meta: meta(), docs: localSnap().docs }, e = enc(), lockedOut = false;
+      let pulled = 0;
       for (const f of files) {
         if (f === mine && !opts.restore) continue;
+        if (seen[f.id] === f.modifiedTime && !opts.interactive) continue; // nothing new from that device
         let r = await (await api(API + '/files/' + f.id + '?alt=media')).json();
         if (r.enc) {
           if (!e.code) { lockedOut = true; continue; }
           try { r = await open(r, e.code); } catch (_) { lockedOut = true; continue; }
           if (!e.on) { e.on = true; wr('dase_enc', e); }
         }
-        merged = mergeSnap(merged, r);
+        merged = mergeSnap(merged, r); seen[f.id] = f.modifiedTime; pulled++;
       }
       if (lockedOut && !e.code) { st.needCode = true; say('נמצא בדרייב מידע מוצפן. הכנס את קוד השחזור כדי לחבר את המכשיר הזה.'); busy = false; return; }
       if (lockedOut) { st.needCode = true; say('קוד השחזור לא פותח את המידע בדרייב. בדוק את הקוד.'); busy = false; return; }
       st.needCode = false;
       const changed = applySnap(merged);
-      const snap = localSnap();
-      const body = JSON.stringify(e.on && e.code ? await seal(snap, e.code) : snap);
-      await upload('device-' + dev + '.json', body, 'application/json', mine && mine.id);
+      if (dirty || changed || !pushed || !mine || opts.interactive) {
+        const snap = localSnap();
+        const body = JSON.stringify(e.on && e.code ? await seal(snap, e.code) : snap);
+        const up = await upload('device-' + dev + '.json', body, 'application/json', mine && mine.id);
+        pushed = true; if (up && up.id) seen[up.id] = null;
+      }
       dirty = false; lastPull = now(); st.last = now(); wr('dase_last_sync', st.last); st.devices = new Set(files.map(f => f.name).concat('device-' + dev + '.json')).size;
       say(changed ? 'סונכרן. הגיע מידע ממכשיר אחר.' : (opts.quiet ? '' : 'סונכרן.'));
       if (changed && G.DASE_ON_PULL) try { G.DASE_ON_PULL(); } catch (_) {}
@@ -234,7 +240,7 @@
     }
     busy = false; emit();
   }
-  function schedule() { if (!rd('dase_linked', false)) return; clearTimeout(timer); timer = setTimeout(() => soon(), 3000); }
+  function schedule() { if (!rd('dase_linked', false)) return; clearTimeout(timer); timer = setTimeout(() => soon(), 2000); }
   // automatic: push a few seconds after a change, pull when coming back to the app and every minute while open.
   // Google hands out a fresh key only after a touch, so when the key has expired we wait for the next touch.
   let armed = false;
@@ -254,7 +260,7 @@
       const moved = stamp(k, o); wr(k, o); if (moved !== false) { dirty = true; schedule(); }
     },
     clear(k) { if (k === KEYS.profile) { const p = { items: [], blind: [], dna: [], questions: [], seq: rd(k, {}).seq || 0, gone: [], cleared: now() }; wr(k, p); const m = meta(); m[k] = now(); wr('dase_meta', m); schedule(); } else { try { LS.removeItem(k); } catch (_) {} } },
-    sync, signIn: () => signIn(false), signOut, status: () => Object.assign({ enc: enc().on, linked: rd('dase_linked', false), configured: !!CFG().clientId }, st),
+    sync, signIn: () => signIn(false), signOut, status: () => Object.assign({ dirty, fresh: !!token && now() < tokenExp, enc: enc().on, linked: rd('dase_linked', false), configured: !!CFG().clientId }, st),
     enc: {
       state: enc,
       async enable() { const code = newCode(); wr('dase_enc', { on: true, code }); schedule(); return code; },
@@ -277,6 +283,6 @@
     G.document.addEventListener('visibilitychange', () => { if (!vis()) { if (dirty && token) sync({ quiet: true }); } else if (now() - lastPull > 5000) soon(); });
     G.addEventListener('focus', () => { if (now() - lastPull > 5000) soon(); });
     G.addEventListener('blur', () => { if (dirty && token) sync({ quiet: true }); });
-    setInterval(() => { if (vis() && token && now() < tokenExp && now() - lastPull > 55000) sync({ quiet: true }); }, 15000);
+    setInterval(() => { if (vis() && token && now() < tokenExp && now() - lastPull > 14000) sync({ quiet: true }); }, 5000); // a light check: only changed files are downloaded
   }
 })(typeof window !== 'undefined' ? window : globalThis);
