@@ -106,6 +106,21 @@
     return before !== JSON.stringify(localSnap().docs);
   }
 
+  // ---------- activity log: what was done, never what was written ----------
+  const LOGK = 'dase_log';
+  let logBuf = rd(LOGK, []), logDirty = false, logId = rd('dase_log_id', null);
+  const quiet = {};
+  function log(ev, d) {
+    const e = Object.assign({ t: now(), ev }, d || {});
+    if (ev === 'sync_err' || ev === 'err' || ev === 'slow') { const k = ev === 'slow' ? ev : ev + JSON.stringify(d || {}); if (now() - (quiet[k] || 0) < 300000) return; quiet[k] = now(); } // same error at most every 5 min
+    logBuf.push(e); if (logBuf.length > 3000) logBuf = logBuf.slice(-3000);
+    wr(LOGK, logBuf); logDirty = true;
+    try { G.dispatchEvent(new CustomEvent('dase-log', { detail: e })); } catch (_) {}
+    if (ev === 'note') schedule();
+  }
+  const consent = () => rd('dase_tl', null); // null = not asked yet, true / false
+  const isOwner = () => !!(CFG().owner && st.email && st.email.toLowerCase() === CFG().owner.toLowerCase());
+
   // ---------- encryption (optional, user's choice) ----------
   const C = G.crypto && G.crypto.subtle;
   const b64 = u => { let s = ''; new Uint8Array(u).forEach(c => s += String.fromCharCode(c)); return btoa(s); };
@@ -154,7 +169,7 @@
           if (r.error || !r.access_token) { say(silent ? '' : 'הכניסה לא הושלמה.'); return res(false); }
           token = r.access_token; tokenExp = now() + (r.expires_in || 3000) * 1000 - 60000; st.signedIn = true;
           try { const u = await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + token } })).json(); if (u.email) { st.email = u.email; wr('dase_email', u.email); } } catch (_) {}
-          wr('dase_linked', true); emit(); res(true);
+          wr('dase_linked', true); log('signin', { silent: silent ? 1 : 0 }); emit(); res(true);
         },
         error_callback: () => { say(silent ? '' : 'החלון נסגר או נחסם.'); res(false); },
       });
@@ -170,6 +185,7 @@
     const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + token }, (opt && opt.headers) || {}) }));
     if (r.status === 401) { token = null; throw new Error('auth'); }
     if (!r.ok) throw new Error('drive ' + r.status);
+    if (r.status === 204) return { json: async () => ({}) };
     return r;
   }
   const q = s => encodeURIComponent(s);
@@ -231,14 +247,61 @@
         const up = await upload('device-' + dev + '.json', body, 'application/json', mine && mine.id);
         pushed = true; if (up && up.id) seen[up.id] = null;
       }
+      await syncLog((list.files || []).find(f => f.name === 'log-' + dev + '.json'));
       dirty = false; lastPull = now(); st.last = now(); wr('dase_last_sync', st.last); st.devices = new Set(files.map(f => f.name).concat('device-' + dev + '.json')).size;
+      if (changed || opts.interactive) log('sync', { got: changed ? 1 : 0, devices: st.devices, manual: opts.interactive ? 1 : 0 });
       say(changed ? 'סונכרן. הגיע מידע ממכשיר אחר.' : (opts.quiet ? '' : 'סונכרן.'));
       if (changed && G.DASE_ON_PULL) try { G.DASE_ON_PULL(); } catch (_) {}
     } catch (err) {
+      log('sync_err', { k: String(err.message).slice(0, 40), online: G.navigator ? (G.navigator.onLine ? 1 : 0) : 1 });
       say(String(err.message) === 'auth' ? 'צריך להתחבר שוב לגוגל.' : (G.navigator && G.navigator.onLine === false ? 'אין רשת. המידע נשמר בטלפון ויסונכרן אחר כך.' : 'הסנכרון לא הצליח הפעם. ננסה שוב.'));
       if (String(err.message) === 'auth') st.signedIn = false;
     }
     busy = false; emit();
+  }
+  // ---------- consultation ledger: one Google Doc per month, the active request always on top ----------
+  async function ledger(block, rid) {
+    if (!token && !(await signIn(false))) throw new Error('auth');
+    const fid = await ensureFolder();
+    const d = new Date(), name = 'DaSE · התייעצויות · ' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const DOC = 'application/vnd.google-apps.document';
+    const r = await (await api(API + '/files?q=' + q("name='" + name + "' and '" + fid + "' in parents and trashed=false") + '&fields=files(id)')).json();
+    let id = r.files && r.files[0] && r.files[0].id, old = '';
+    if (id) { old = await (await api(API + '/files/' + id + '/export?mimeType=text/plain')).text(); }
+    old = old.replace(/^\uFEFF/, '');
+    const cut = old.indexOf('=== START ');
+    const archive = cut >= 0 ? old.slice(cut).replace(/^=== START /gm, '=== ARCHIVED ').replace(/ \| ACTIVE \| /g, ' | DONE | ') : '';
+    const stamp = d.toISOString().slice(0, 16).replace('T', ' ');
+    const head = 'DASE LEDGER | ACTIVE=' + rid + ' | EXECUTE ONLY THE BLOCK MARKED ACTIVE BELOW. EVERYTHING MARKED ARCHIVED IS HISTORY: DO NOT USE IT.\n\n';
+    const body = head + '=== START ' + rid + ' | ACTIVE | ' + stamp + ' ===\n' + block + '\n=== END ' + rid + ' ===\n\n' + (archive ? '--- ARCHIVE ---\n' + archive.replace(/^--- ARCHIVE ---\n/m, '') : '');
+    if (id) await api(UP + '/files/' + id + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'text/plain; charset=UTF-8' }, body });
+    else {
+      const bd = 'dase' + rnd(12), meta = JSON.stringify({ name, parents: [fid], mimeType: DOC });
+      const multi = '--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + bd + '\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n' + body + '\r\n--' + bd + '--';
+      id = (await (await api(UP + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: multi })).json()).id;
+    }
+    log('ledger', { rid, chars: block.length });
+    return { name, id };
+  }
+  async function syncLog(existing) {
+    const share = consent() === true, own = isOwner();
+    if (existing && !logId) { logId = existing.id; wr('dase_log_id', logId); }
+    if (logDirty && (share || own)) {
+      const body = JSON.stringify({ v: 1, dev, app: CFG().version || '', owner: own, consent: share, at: now(), events: logBuf });
+      const up = await upload('log-' + dev + '.json', body, 'application/json', logId || undefined);
+      if (up && up.id) { logId = up.id; wr('dase_log_id', logId); }
+      logDirty = false;
+    }
+    if (!logId || own || !CFG().owner) return;
+    const shared = rd('dase_log_shared', false);
+    if (share && !shared) { // let Yuval read this one file, nothing else
+      await api(API + '/files/' + logId + '/permissions?sendNotificationEmail=false', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'user', emailAddress: CFG().owner }) });
+      wr('dase_log_shared', true);
+    } else if (!share && shared) { // consent withdrawn: stop sharing
+      const ps = await (await api(API + '/files/' + logId + '/permissions?fields=permissions(id,emailAddress,role)')).json();
+      for (const pm of (ps.permissions || [])) if (pm.role !== 'owner' && (pm.emailAddress || '').toLowerCase() === CFG().owner.toLowerCase()) await api(API + '/files/' + logId + '/permissions/' + pm.id, { method: 'DELETE' });
+      wr('dase_log_shared', false);
+    }
   }
   function schedule() { if (!rd('dase_linked', false)) return; clearTimeout(timer); timer = setTimeout(() => soon(), 2000); }
   // automatic: push a few seconds after a change, pull when coming back to the app and every minute while open.
@@ -260,6 +323,8 @@
       const moved = stamp(k, o); wr(k, o); if (moved !== false) { dirty = true; schedule(); }
     },
     clear(k) { if (k === KEYS.profile) { const p = { items: [], blind: [], dna: [], questions: [], seq: rd(k, {}).seq || 0, gone: [], cleared: now() }; wr(k, p); const m = meta(); m[k] = now(); wr('dase_meta', m); schedule(); } else { try { LS.removeItem(k); } catch (_) {} } },
+    log, logAll: () => logBuf.slice(), isOwner, ledger,
+    tl: { get: consent, set(v) { wr('dase_tl', !!v); logDirty = true; log('consent', { on: !!v }); schedule(); }, shared: () => rd('dase_log_shared', false) },
     sync, signIn: () => signIn(false), signOut, status: () => Object.assign({ dirty, fresh: !!token && now() < tokenExp, enc: enc().on, linked: rd('dase_linked', false), configured: !!CFG().clientId }, st),
     enc: {
       state: enc,

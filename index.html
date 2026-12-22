@@ -103,7 +103,7 @@ mark{background:#e0a03a44;color:inherit;border-radius:4px}
  <small style="color:var(--mut)" id="gpurpose"></small>
  <div id="gparts"></div>
  <div id="gfind"></div>
- <div class="row" style="margin:10px 0"><button class="mbtn" id="gcopy">העתק את מה שמסומן</button></div>
+ <div class="row" style="margin:10px 0"><button class="mbtn" id="gcopy">העתק את מה שמסומן</button><button class="chip" id="gshare" hidden>שתף כקובץ לבינה</button><button class="chip" id="gdrive" hidden>שמור במסמך בדרייב</button></div>
  <div id="gmsg" style="color:var(--mut);font-size:14px;min-height:20px"></div>
 </section>
 <section class="sheet" id="nbz" aria-label="NBZ">
@@ -408,11 +408,11 @@ function mkProg(){if(!gl)return;const L=QL[qLevel()];
 mkProg();
 function size(){const L=QL[qLevel()];const d=Math.min(devicePixelRatio||1,1.5)*L.sc*RS;cv.width=Math.max(160,Math.round(innerWidth*d));cv.height=Math.max(160,Math.round(innerHeight*d));gl&&gl.viewport(0,0,cv.width,cv.height)}
 addEventListener('resize',size);size();
-function setQ(q){S.Q=q;RS=1;if(q==='auto')QA='high';mkProg();size();save()}
+function setQ(q){DS.log('quality',{set:q});S.Q=q;RS=1;if(q==='auto')QA='high';mkProg();size();save()}
 // auto: if frames run slow, lower the resolution step by step, then the level; if they run fast for a while, raise it back
 let qAcc=0,qN=0,qFast=0;
 function autoQ(dt){if(S.Q!=='auto'||document.hidden)return;qAcc+=dt;qN++;if(qN<45)return;const avg=qAcc/qN*1000;qAcc=0;qN=0;
- if(avg>24){qFast=0;if(RS>.72){RS=+(RS-.12).toFixed(2);size()}else if(QA!=='low'){QA=QA==='high'?'mid':'low';RS=1;mkProg();size()}}
+ if(avg>24){qFast=0;DS.log('slow',{ms:Math.round(avg),lvl:QA,rs:RS});if(RS>.72){RS=+(RS-.12).toFixed(2);size()}else if(QA!=='low'){QA=QA==='high'?'mid':'low';RS=1;mkProg();size()}}
  else if(avg<17.5){if(++qFast>=6){qFast=0;if(RS<1){RS=Math.min(1,+(RS+.12).toFixed(2));size()}else if(QA!=='high'){QA=QA==='low'?'mid':'high';RS=.76;mkProg();size()}}}
  else qFast=0}
 
@@ -477,6 +477,7 @@ document.addEventListener('visibilitychange',()=>{if(!A.ctx)return;document.hidd
 const vib=ms=>{if(S.hap&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}};
 
 // ---------- touching the ring: gestures ----------
+let RC={};setInterval(()=>{if(Object.keys(RC).length){DS.log('ring',RC);RC={}}},60000);
 let down=false,g=null,lastTap=0,holdT=null,saveT=null;const ptr=new Map();
 const m0=()=>Math.min(innerWidth,innerHeight);
 function ringPos(x,y){const m=m0(),cx=innerWidth/2,cy=innerHeight/2-.06*m;const px=(x-cx)/m,py=-(y-cy)/m;return{r:Math.hypot(px,py),a:Math.atan2(py,px)}}
@@ -514,6 +515,7 @@ cv.addEventListener('pointermove',e=>{
 });
 function up(e){
  ptr.delete(e.pointerId);clearTimeout(holdT);
+ if(g)RC[g.mode==='tap'&&performance.now()-lastTap<320?'double':g.mode]=(RC[g.mode==='tap'&&performance.now()-lastTap<320?'double':g.mode]||0)+1;
  if(g&&g.mode==='wheel'){CW=null;cwDraw();cwBar();g=null;down=false;DRt=0;return}
  if(g&&g.mode==='tap'){const now=performance.now();
   if(now-lastTap<320){S.pal=(S.pal+1)%PAL.length;recolor();save();show('צבעים: '+PAL[S.pal][0]);vib(8);if($('panel').classList.contains('on'))buildPanel();lastTap=0}
@@ -534,6 +536,7 @@ F.addEventListener('keydown',e=>{
  KI=Math.min(1,KI+.25);pluck(true);
 });
 function commit(t){
+ DS.log('word',{src:'typed',len:t.length,known:(LX[t]||REV[t])?1:0});
  KI=1;TT=.4;bloom();vib([8,40,8]);
  if(S.live)tgt.P=Math.min(1,tgt.P+.04);
  F.value='';$('sugs').innerHTML='';startJourney(t);
@@ -541,10 +544,10 @@ function commit(t){
 const need=$('need');
 function hideNeed(){need.classList.remove('on');needShown=false}
 const SUGS=['מילה אחת למה שיש כאן עכשיו','תן לי לנחש','מה בא לי','הכר אותי מהר','מה זה המקום הזה?','רק להסתכל'];
-need.onclick=()=>{hideNeed();$('sugs').innerHTML=SUGS.map((s,i)=>`<button data-s="${i}" style="animation-delay:${i*.12}s">${s}</button>`).join('');pluck(true)};
+need.onclick=()=>{hideNeed();DS.log('need_open');$('sugs').innerHTML=SUGS.map((s,i)=>`<button data-s="${i}" style="animation-delay:${i*.12}s">${s}</button>`).join('');pluck(true)};
 $('sugs').addEventListener('click',e=>{
- const w=e.target.closest('[data-w]');if(w){commit(w.dataset.w);return}
- const b=e.target.closest('[data-s]');if(!b)return;const i=+b.dataset.s;
+ const w=e.target.closest('[data-w]');if(w){DS.log('sug_word');commit(w.dataset.w);return}
+ const b=e.target.closest('[data-s]');if(!b)return;const i=+b.dataset.s;DS.log('sug',{i});
  if(i===0){$('sugs').innerHTML='';F.focus()}
  else if(i===1){const hr=new Date().getHours();const ws=hr<11?['מתעורר','כבד','סקרן']:hr<17?['עסוק','מפוזר','זורם']:hr<22?['עייף','רך','מחשבות']:['שקט','ער','לבד'];
   $('sugs').innerHTML=ws.map(x=>`<button data-w="${x}">${x}</button>`).join('')}
@@ -643,7 +646,7 @@ function layout(){const c=ringC();JC.style.left=c.x+'px';JC.style.top=c.y+'px';
  const rr=Math.min(c.m*.43,190);[...JO.children].forEach((b,i,arr)=>{const a=-Math.PI/2+i*2*Math.PI/arr.length;b.style.left=(c.x+rr*Math.cos(a))+'px';b.style.top=(c.y+rr*Math.sin(a))+'px'})}
 addEventListener('resize',()=>J&&layout());
 function startJourney(word){
- J={id:DS.uid(),ts:Date.now(),start:word,at:new Date().toString(),steps:[],breaks:0};
+ J={id:DS.uid(),ts:Date.now(),start:word,at:new Date().toString(),steps:[],breaks:0};DS.log('j_start',{known:(LX[word]||REV[word])?1:0});
  document.body.classList.add('inj');F.blur();hideNeed();$('sugs').innerHTML='';
  step(word);
 }
@@ -659,9 +662,10 @@ function step(word){
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 JO.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||!J)return;const w=J.opts[+b.dataset.o];
  J.steps.push({center:J.center,options:J.opts.slice(),pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:typeOf(w),val:valOf(w)});
+ {const st=J.steps[J.steps.length-1];DS.log('j_step',{n:J.steps.length,ms:st.ms,type:st.type,val:st.val})}
  KI=1;TT=.5;pluck(false);vib(8);tgt.P=Math.min(1,tgt.P+.03);
  if(J.steps.length>=4)finish();else step(w)});
-$('jbreak').onclick=()=>{if(!J)return;J.breaks++;const keys=Object.keys(LX).filter(x=>x!=='מה בא לי');step(keys[Math.random()*keys.length|0]);bell()};
+$('jbreak').onclick=()=>{if(!J)return;J.breaks++;DS.log('j_break',{n:J.steps.length});const keys=Object.keys(LX).filter(x=>x!=='מה בא לי');step(keys[Math.random()*keys.length|0]);bell()};
 $('jend').onclick=()=>{if(J&&J.steps.length)finish();else endJourney()};
 function notice(){
  const st=J.steps,nF=st.filter(s=>s.type==='f').length,nL=st.length-nF;
@@ -682,11 +686,11 @@ function finish(){
  $('jsum').hidden=false;$('jnote').textContent='שמתי לב ש'+J.notice.replace(/^./,c=>c);
  bloom();
 }
-$('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();$('jacc').hidden=true;$('jinv').hidden=false}
+$('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();DS.log('j_acc',{a:b.dataset.acc});$('jacc').hidden=true;$('jinv').hidden=false}
  if(e.target.closest('#jno'))endJourney();
  if(e.target.closest('#jyes')){endJourney();openMirror()}});
 function saveJ(){try{const a=JSON.parse(localStorage.getItem('dase_journeys')||'[]');const ix=a.findIndex(x=>x.id&&x.id===J.id);if(ix>=0)a[ix]=J;else a.push(J);DS.set('dase_journeys',JSON.stringify(a.slice(-200)))}catch(_){}}
-function endJourney(){if(J&&J.accurate==null&&J.steps.length)saveJ();J=null;document.body.classList.remove('inj');JO.innerHTML='';JC.textContent='';
+function endJourney(){if(J)DS.log('j_end',{steps:J.steps.length,breaks:J.breaks});if(J&&J.accurate==null&&J.steps.length)saveJ();J=null;document.body.classList.remove('inj');JO.innerHTML='';JC.textContent='';
  $('jsum').hidden=true;$('jacc').hidden=false;$('jinv').hidden=true;$('jend').hidden=false;$('jbreak').hidden=false}
 
 // ---------- the mirror: import from the user's own AI, review, merge ----------
@@ -696,17 +700,46 @@ function cleanJSON(raw){let t=String(raw)
  .replace(/\u00a0/g,' ').replace(/[\u201c\u201d\u201e\u05f4]/g,'"').replace(/```(json)?/gi,'')
  .replace(/\\[ \t]*(\r?\n|$)/g,'$1');
  t=t.slice(t.indexOf('{'),t.lastIndexOf('}')+1).replace(/,\s*([}\]])/g,'$1');return t}
-const MSG1='לפני שנבנה משהו: אם יש לך גישה לזיכרון, להיסטוריית שיחות או לחיפוש בשיחות קודמות — השתמש בהם עכשיו באופן אקטיבי, ואל תסתפק בתקציר הזיכרון.\nחפש בכמה כיוונים: עבודה ופרויקטים, אנשים וקשרים, גוף ובריאות, החלטות והתלבטויות, דברים שחוזרים שוב ושוב, ותקופות שונות.\nאחר כך כתוב לי בקצרה: כמה שיחות בערך מצאת, מאיזו תקופה, ומה הדברים הבולטים שאתה יודע עליי — מה אמרתי במפורש ומה רק הסקת.\nאם לא מצאת כלום, תגיד את זה בפשטות.';
-const MSG2='על סמך מה שמצאת בהודעה הקודמת, וגם הקשרים חדשים שתמצא אחרי חיפוש מעמיק יותר עם כל ההרשאות שיש לך אצלי — בנה לי פרופיל בסיס.\n\nכללי ברזל:\n- אם אין לך היסטוריה איתי: החזר "memory_depth":"none" ומערכים ריקים. אל תנחש מתוך ההודעה הזו.\n- רק מה שראית בפועל. בלי מחמאות, בלי מילות תואר כלליות, בלי אבחון פסיכולוגי. אל תמציא; אין מידע = null.\n- origin: "explicit" (אמרתי במפורש), "observed" (נראה בהתנהגות שלי), "inferred" (הסקת).\n- source: מאיפה זה הגיע — "chat", "memory", "mail", "drive" או "other".\n- confidence: 1 = ניחוש, 2 = סביר, 3 = בטוח. לפחות 3 פריטים עם 1.\n- value מ-0 עד 100: כמה הדפוס חזק אצלי. 50 = בינוני. רוב הפריטים בין 30 ל-80; מעל 85 רק לדבר בולט באמת.\n- לפחות 4 דפוסים של קושי, חיכוך או הימנעות. כל דפוס: ראיה, מה הוא עולה לי, ומה יפריך אותו — משפט או שניים לכל שדה.\n- אנשים אחרים: כתוב תפקיד ("בן", "חברה קרובה", "שותף") ולא שם.\n- סמן "sensitive": true על כל עובדה בנושא בריאות, כסף, משפחה, קשרים או זהות.\n- מגבלות: עד 12 facts, עד 12 patterns, עד 5 tensions, עד 5 loops, עד 5 open_questions.\n\nהחזר את ה-JSON בתוך בלוק קוד אחד בלבד, בעברית, בלי שום טקסט לפני או אחרי:\n{"schema":"dase.baseline.v1","meta":{"memory_depth":"none|low|medium|high","time_span_estimate":""},"facts":[{"id":"f1","key":"","value":"","origin":"explicit|observed|inferred","source":"chat|memory|mail|drive|other","confidence":1,"sensitive":false}],"patterns":[{"id":"p1","name":"","category":"drive|friction|thinking|building|inner|relational|sensory","value":50,"confidence":2,"origin":"explicit|observed|inferred","source":"chat|memory|mail|drive|other","evidence":"","trigger":"","shadow_cost":"","falsifier":""}],"tensions":[{"id":"t1","pole_a":"","pole_b":"","current_lean":50,"why":""}],"active_loops":[{"id":"l1","topic":"","status":"active|stalled|circling","blocker":""}],"communication_dna":{"what_works":"","what_annoys":"","avoided_topics":[]},"open_questions":[{"id":"q1","target_id":"p1","question":"","game_hint":"word_choice|swipe|tokens|2d_space","priority":1}],"blind_spot":"","ai_style":{"best_way_to_ask":"משפט אחד: איך הכי נכון לנסח לך בקשות כאלה","memory_access":"none|summary|search"}}';
+// consultation protocol v2: every request has an id and a one-time word, so a reply can be matched and checked
+function consult(fresh){let c=null;try{c=JSON.parse(localStorage.getItem('dase_consult')||'null')}catch(_){}
+ if(fresh||!c||Date.now()-c.at>36e5*12){const n=+(localStorage.getItem('dase_rid_n')||0)+1;try{localStorage.setItem('dase_rid_n',String(n))}catch(_){}
+  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';c={rid:'C-'+String(n).padStart(4,'0'),nonce:Array.from({length:4},()=>A[Math.random()*A.length|0]).join(''),at:Date.now()};
+  try{localStorage.setItem('dase_consult',JSON.stringify(c))}catch(_){}}
+ return c}
+const MSG1F=c=>`DASE_REQ v2 | RID=${c.rid}-1 | NONCE=${c.nonce} | STEP 1 of 2
+TASK: Actively search everything you can access about me: memory, past chats, connected apps. Do not settle for a memory summary.
+SEARCH: work and projects; people and relationships; body and health; decisions and hesitations; things that repeat; different time periods.
+REPLY: plain text, in Hebrew, at most 12 lines. First line exactly: ${c.rid}-1 ${c.nonce}
+Then: about how many conversations you found, from what time span, and the main things you know about me, each marked SAID (I said it) or INFERRED (you concluded it). If you found nothing, say so in one line.`;
+const MSG2F=c=>`DASE_REQ v2 | RID=${c.rid}-2 | NONCE=${c.nonce} | STEP 2 of 2
+TASK: Using step 1 plus any deeper search your permissions allow, build my baseline profile.
+HARD RULES
+- No history with me: return "memory_depth":"none" and empty arrays. Do not guess from this message.
+- Only what you actually saw. No compliments, no generic adjectives, no psychological diagnosis. Unknown = null.
+- origin: explicit (I said it) | observed (seen in my behavior) | inferred (you concluded it).
+- source: chat | memory | mail | drive | other.
+- confidence: 1 = guess, 2 = likely, 3 = sure. At least 3 items with 1.
+- value 0-100 = how strong the pattern is in me. 50 = average. Most items 30-80; above 85 only if truly striking.
+- At least 4 patterns of difficulty, friction or avoidance. Each with evidence, shadow_cost and falsifier, 1-2 sentences each.
+- Other people: a role ("son", "close friend", "partner"), never a name.
+- "sensitive": true on every fact about health, money, family, relationships or identity.
+- Limits: facts<=12, patterns<=12, tensions<=5, active_loops<=5, open_questions<=5.
+- Keys and enum values exactly as in the schema below. Every free-text value in Hebrew.
+- Copy "rid" and "nonce" exactly. "n_items" = number of facts + patterns + tensions + active_loops you return.
+- Plain straight quotes only. No markdown, no backslashes, no line breaks inside values.
+OUTPUT: one code block with one JSON object, nothing before or after it.
+SCHEMA_JSON`.replace('SCHEMA_JSON',SCHEMA.replace('"RID"','"'+c.rid+'-2"').replace('"NONCE"','"'+c.nonce+'"'));
+const SCHEMA='{"schema":"dase.baseline.v2","rid":"RID","nonce":"NONCE","n_items":0,"meta":{"memory_depth":"none|low|medium|high","time_span_estimate":""},"facts":[{"id":"f1","key":"","value":"","origin":"explicit|observed|inferred","source":"chat|memory|mail|drive|other","confidence":1,"sensitive":false}],"patterns":[{"id":"p1","name":"","category":"drive|friction|thinking|building|inner|relational|sensory","value":50,"confidence":2,"origin":"explicit|observed|inferred","source":"chat|memory|mail|drive|other","evidence":"","trigger":"","shadow_cost":"","falsifier":""}],"tensions":[{"id":"t1","pole_a":"","pole_b":"","current_lean":50,"why":""}],"active_loops":[{"id":"l1","topic":"","status":"active|stalled|circling","blocker":""}],"communication_dna":{"what_works":"","what_annoys":"","avoided_topics":[]},"open_questions":[{"id":"q1","target_id":"p1","question":"","game_hint":"word_choice|swipe|tokens|2d_space","priority":1}],"blind_spot":"","ai_style":{"best_way_to_ask":"one sentence: how to best phrase such requests to you","memory_access":"none|summary|search"}}';
+const MSG1=MSG1F({rid:'C-0000',nonce:'XXXX'}),MSG2=MSG2F({rid:'C-0000',nonce:'XXXX'});
 const MP=$('mirror');
 function lastWords(){try{const a=JSON.parse(localStorage.getItem('dase_journeys')||'[]');const j=a[a.length-1];return j?[j.start,...j.steps.map(s=>s.pick)]:[]}catch(_){return[]}}
-function msg2Parts(){const P0=loadP();const parts=[{cat:'base',text:MSG2}];const w=lastWords();if(w.length)parts.push({cat:'journey',text:'להקשר, המילים שבחרתי היום במשחק: '+w.join(', ')});
- const ex=P0.items.filter(x=>x.kind==='pattern'||x.kind==='tension');if(ex.length)parts.push({cat:'names',text:'כבר יש לי במראה את הפריטים האלה. אם דפוס או מתח שלך הוא אותו דבר, הוסף לו שדה "same_as" עם המזהה מהרשימה:\n'+ex.map(x=>x.id+': '+x.name).join('\n')});return parts}
+function msg2Parts(){const P0=loadP();const C0=consult();const parts=[{cat:'base',text:MSG2F(C0)}];const w=lastWords();if(w.length)parts.push({cat:'journey',text:'CONTEXT: words I picked today in a word game: '+w.join(', ')});
+ const ex=P0.items.filter(x=>x.kind==='pattern'||x.kind==='tension');if(ex.length)parts.push({cat:'names',text:'EXISTING ITEMS: if one of your patterns or tensions is the same thing, add "same_as":"<id>" to it.\n'+ex.map(x=>x.id+': '+x.name).join('\n')});return parts}
 function msg2(){const n=loadN();return msg2Parts().filter(p=>p.cat==='base'||n.perm[p.cat]).map(p=>p.text).join('\n\n')}
 function copyT(t,ok){const m=$('mmsg');try{navigator.clipboard.writeText(t).then(()=>m.textContent=ok,()=>{m.textContent='ההעתקה נחסמה. פתח "לראות את ההודעות" והעתק ידנית.'})}catch(_){m.textContent='ההעתקה נחסמה. פתח "לראות את ההודעות" והעתק ידנית.'}}
-$('mc1').onclick=()=>gate('הודעה 1: בקשת חיפוש מהבינה שלך',[{cat:'base',text:MSG1}]);
-$('mc2').onclick=()=>gate('הודעה 2: בניית פרופיל',msg2Parts());
-const showPrompts=()=>{$('mprompt').value='הודעה 1:\n'+MSG1+'\n\n— — —\n\nהודעה 2:\n'+msg2()};
+$('mc1').onclick=()=>{const c=consult(true);DS.log('m_copy',{m:1,rid:c.rid});gate('הודעה 1: בקשת חיפוש מהבינה שלך',[{cat:'base',text:MSG1F(c)}],null,c.rid+'-1')};
+$('mc2').onclick=()=>{const c=consult();DS.log('m_copy',{m:2,rid:c.rid});gate('הודעה 2: בניית פרופיל',msg2Parts(),null,c.rid+'-2')};
+const showPrompts=()=>{const c=consult();$('mprompt').value='הודעה 1:\n'+MSG1F(c)+'\n\n— — —\n\nהודעה 2:\n'+msg2()};
 
 function openMirror(){MP.classList.add('on');showPrompts();tab(loadP().items.length?'V':'B')}
 $('mclose').onclick=()=>MP.classList.remove('on');
@@ -734,11 +767,21 @@ const ORI={explicit:'אמרת במפורש',observed:'נצפה',inferred:'הוס
 const SRC={chat:'משיחות',memory:'מהזיכרון',mail:'מהמייל',drive:'מהדרייב',other:'ממקור אחר'};
 const CF=['ניחוש','סביר','בטוח'];
 $('mapply').onclick=()=>{const m=$('mmsg');let j;
- try{j=JSON.parse(cleanJSON($('mback').value))}catch(_){m.textContent='לא מצאתי כאן תשובה בפורמט הנכון. נסה להדביק את כל התשובה.';return}
+ try{j=JSON.parse(cleanJSON($('mback').value))}catch(_){DS.log('m_apply',{ok:0,why:'format',len:$('mback').value.length});m.textContent='לא מצאתי כאן תשובה בפורמט הנכון. נסה להדביק את כל התשובה.';return}
  const n=normalize(j);
- if(n.depth==='none'||!n.items.length){m.textContent='הבינה הזו עוד לא מכירה אותך: אין לה היסטוריה איתך. זה בסדר. נתחיל מהמשחקים, והמראה תיבנה מהם.';try{DS.set('dase_ai_history','none')}catch(_){}return}
+ const cur=consult();let idIss='';
+ if(j.rid||j.nonce){const want=cur.rid+'-2';
+  if(String(j.rid||'').trim()!==want||String(j.nonce||'').trim().toUpperCase()!==cur.nonce){DS.log('m_apply',{ok:0,why:'other_request',got:String(j.rid||'').slice(0,12)});
+   m.textContent='התשובה הזו שייכת לבקשה אחרת ('+(j.rid||'?')+'), והבקשה הפעילה היא '+want+'. שלח לבינה את הודעה 2 העדכנית.';return}}
+ else idIss='בלי מזהה בקשה';
+ const counted=(j.facts||[]).length+(j.patterns||[]).length+(j.tensions||[]).length+(j.active_loops||[]).length;
+ const cutoff=j.n_items!=null&&+j.n_items>counted;
+ if(n.depth==='none'||!n.items.length){DS.log('m_apply',{ok:0,why:'no_history'});m.textContent='הבינה הזו עוד לא מכירה אותך: אין לה היסטוריה איתך. זה בסדר. נתחיל מהמשחקים, והמראה תיבנה מהם.';try{DS.set('dase_ai_history','none')}catch(_){}return}
  RV=n;RV.ai=$('mai').value.trim().slice(0,40)||'בינה';n.items.forEach(x=>{x.keep=!x.sensitive;x.orig=x.value});RV.q=quality(n);
+ if(cutoff){RV.q.score=Math.max(0,RV.q.score-20);RV.q.iss.unshift('התשובה כנראה נחתכה: הבינה אמרה '+j.n_items+' פריטים והגיעו '+counted)}
+ if(idIss)RV.q.iss.push(idIss);
  {const nn=loadN();nn.imports.unshift({at:new Date().toLocaleString('he-IL'),ai:RV.ai,score:RV.q.score,items:n.items.length,iss:RV.q.iss});if(j.ai_style)nn.aiStyle[RV.ai]=j.ai_style;saveN(nn)}
+ DS.log('m_apply',{ok:1,score:RV.q.score,items:n.items.length,ai:RV.ai.slice(0,20)});
  m.textContent='';renderReview();
 };
 function rvRow(x,i){const tags=`${x.sensitive?'<span class="tagx s">רגיש</span>':''}<span class="tagx">${KN[x.kind]}</span><span class="tagx">${CF[x.conf-1]}</span>`;
@@ -772,7 +815,7 @@ function mergeSave(){const p=loadP(),date=new Date().toLocaleDateString('he-IL')
  RV.qs.forEach(q=>{const t=idmap[q.aid];if(!p.questions.some(o=>o.text===q.text))p.questions.push({id:'q'+DS.dev4+(++p.seq),target:t||null,text:q.text,hint:q.hint,priority:q.priority,done:false})});
  if(RV.blind)p.blind.push({ai:RV.ai,date,text:RV.blind});
  if(RV.dna)p.dna.push(Object.assign({ai:RV.ai},RV.dna));
- saveP(p);RV=null;$('review').innerHTML='';$('mback').value='';
+ saveP(p);DS.log('m_save',{added,merged});RV=null;$('review').innerHTML='';$('mback').value='';
  $('mmsg').textContent=`נשמר: ${added} חדשים, ${merged} התמזגו עם מה שכבר היה. אפשר להדביק עוד תשובה מבינה אחרת.`;
  bloom();presenceFromProfile();tab('V');
 }
@@ -796,13 +839,13 @@ function renderP(){const p=loadP();const L=$('plist');if(!p.items.length){L.inne
   `<div class="sec">כפילויות</div><small style="color:var(--mut)">אם אותו דבר מופיע בשמות שונים, אפשר לבקש מהבינה שלך למצוא זוגות.</small><div class="row" style="margin:8px 0"><button class="chip" id="pMergeAsk">העתק בקשה לאיחוד</button></div><textarea id="pMergeBack" placeholder="הדבק כאן את התשובה" style="width:100%;min-height:70px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:10px"></textarea><div class="row" style="margin:8px 0"><button class="chip" id="pMergeDo">אחד</button></div><div class="row" style="margin:14px 0"><button class="chip" id="pCopy">העתק גיבוי של המראה</button><button class="chip" id="pDel">מחק את המראה</button></div>`}
 $('plist').addEventListener('click',e=>{const p=loadP();const b=e.target.closest('[data-st]');
  if(b){const [id,st]=b.dataset.st.split('|');const x=p.items.find(y=>y.id===id);if(!x)return;
-  if(st==='unlock'){x.locked=false;x.unl=Date.now();if(x.state==='corrected')x.state='unseen'}else{x.state=st}saveP(p);renderP();presenceFromProfile();vib(6);return}
+  DS.log('m_state',{kind:x.kind,st});if(st==='unlock'){x.locked=false;x.unl=Date.now();if(x.state==='corrected')x.state='unseen'}else{x.state=st}saveP(p);renderP();presenceFromProfile();vib(6);return}
  if(e.target.id==='showSens'){p.items.forEach(x=>{if(x.sensitive)x.show=true});saveP(p);renderP()}
  if(e.target.id==='pCopy')copyT(JSON.stringify(p),'גיבוי הועתק. שמור אותו במקום בטוח.');
  if(e.target.id==='pMergeAsk')gate('איחוד כפילויות במראה',[{cat:'base',text:mergePrompt()}]);
- if(e.target.id==='pMergeDo'){try{const k=applyPairs($('pMergeBack').value);renderP();$('mmsg').textContent=k+' זוגות אוחדו.'}catch(_){$('mmsg').textContent='לא הצלחתי לקרוא את התשובה.'}}
+ if(e.target.id==='pMergeDo'){try{const k=applyPairs($('pMergeBack').value);DS.log('m_pairs',{n:k});renderP();$('mmsg').textContent=k+' זוגות אוחדו.'}catch(_){$('mmsg').textContent='לא הצלחתי לקרוא את התשובה.'}}
  if(e.target.id==='pDel'){if(e.target.dataset.sure){DS.clear(PK);renderP();presenceFromProfile()}else{e.target.dataset.sure=1;e.target.textContent='בטוח? לחץ שוב למחיקה'}}});
-$('plist').addEventListener('change',e=>{const id=e.target.dataset.pv;if(!id)return;const p=loadP();const x=p.items.find(y=>y.id===id);if(!x)return;x.value=+e.target.value;x.locked=true;x.state='corrected';saveP(p);renderP();presenceFromProfile()});
+$('plist').addEventListener('change',e=>{const id=e.target.dataset.pv;if(!id)return;const p=loadP();const x=p.items.find(y=>y.id===id);if(!x)return;x.value=+e.target.value;x.locked=true;x.state='corrected';saveP(p);DS.log('m_fix',{kind:x.kind});renderP();presenceFromProfile()});
 function presenceFromProfile(){const p=loadP();if(!p.items.length)return;const ver=p.items.filter(x=>x.state==='confirmed'||x.state==='corrected').length;
  const v=Math.min(1,.35+.15*Math.min(1,p.items.length/20)+.5*ver/p.items.length);setP('P',v)}
 
@@ -849,7 +892,7 @@ const PERM=[['journey','המילים שבחרתי במשחק','עוזר לבינ
 const FIND=[[/[\w.+-]+@[\w-]+\.[\w.]+/g,'מייל'],[/(?:\+?972[-\s]?|0)(?:[2-9]\d?)[-\s]?\d{3}[-\s]?\d{4}/g,'טלפון'],[/\b\d{9}\b/g,'מספר מזהה'],[/\b(?:\d[ -]?){13,19}\b/g,'מספר כרטיס'],[/https?:\/\/\S+/g,'קישור']];
 function scan(t){const out=[];FIND.forEach(([re,l])=>{(t.match(re)||[]).forEach(m=>out.push([l,m]))});return out}
 let G=null;
-function gate(purpose,parts,done){const n=loadN();G={purpose,parts:parts.filter(p=>p.text),done};G.parts.forEach(p=>p.on=p.cat==='base'?true:!!n.perm[p.cat]);$('gpurpose').textContent='מטרה: '+purpose+'. אתה מחליט מה יוצא. מה שלא מסומן נשאר אצלך.';renderGate();$('gate').classList.add('on')}
+function gate(purpose,parts,done,rid){const n=loadN();G={purpose,parts:parts.filter(p=>p.text),done,rid};gateWays();G.parts.forEach(p=>p.on=p.cat==='base'?true:!!n.perm[p.cat]);$('gpurpose').textContent='מטרה: '+purpose+'. אתה מחליט מה יוצא. מה שלא מסומן נשאר אצלך.';renderGate();$('gate').classList.add('on')}
 function gateText(){let t=G.parts.filter(p=>p.on).map(p=>p.text).join('\n\n');let masked=0;FIND.forEach(([re])=>{t=t.replace(re,()=>{masked++;return '[הוסתר]'})});return{t,masked}}
 function renderGate(){const labs={base:'הבקשה עצמה',journey:'המילים שבחרת במשחק',names:'שמות הפריטים במראה',sensitive:'עובדות רגישות'};
  $('gparts').innerHTML=G.parts.map((p,i)=>`<div class="part ${p.on?'':'off'}"><div class="hd" style="display:flex;justify-content:space-between;align-items:center"><b>${labs[p.cat]||p.cat}</b>${p.cat==='base'?'<span class="tagx">חובה</span>':`<button class="chip" data-gp="${i}">${p.on?'יוצא':'לא יוצא'}</button>`}</div><pre>${esc(p.text.slice(0,600))}${p.text.length>600?'…':''}</pre></div>`).join('');
@@ -857,9 +900,19 @@ function renderGate(){const labs={base:'הבקשה עצמה',journey:'המילי
  $('gfind').innerHTML=f.length?`<p style="color:#e0a03a">NBZ מצא ${f.length} פרטים מזהים (${[...new Set(f.map(x=>x[0]))].join(', ')}) והם יוסתרו אוטומטית.</p>`:'<p style="color:var(--mut)">NBZ לא מצא פרטים מזהים בטקסט.</p>'}
 $('gparts').addEventListener('click',e=>{const b=e.target.closest('[data-gp]');if(!b)return;const p=G.parts[+b.dataset.gp];p.on=!p.on;renderGate()});
 $('gclose').onclick=()=>$('gate').classList.remove('on');
-$('gcopy').onclick=()=>{const {t,masked}=gateText();const n=loadN();
- n.log.unshift({at:new Date().toLocaleString('he-IL'),purpose:G.purpose,chars:t.length,inc:G.parts.filter(p=>p.on).map(p=>p.cat),exc:G.parts.filter(p=>!p.on).map(p=>p.cat),masked});n.log=n.log.slice(0,300);saveN(n);
+$('gcopy').onclick=()=>{const t=gateOut('copy');
  try{navigator.clipboard.writeText(t).then(()=>{$('gmsg').textContent='הועתק. אפשר להדביק אצל הבינה.';setTimeout(()=>$('gate').classList.remove('on'),900);G.done&&G.done()},()=>{$('gmsg').textContent='ההעתקה נחסמה בדפדפן הזה.'})}catch(_){$('gmsg').textContent='ההעתקה נחסמה בדפדפן הזה.'}};
+function gateWays(){let f=false;try{f=!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.txt',{type:'text/plain'})]}))}catch(_){}
+ $('gshare').hidden=!f;$('gdrive').hidden=!(DS.status().linked&&DS.status().configured)}
+function gateOut(how){const {t,masked}=gateText();const n=loadN();DS.log('nbz_copy',{how,inc:G.parts.filter(p=>p.on).map(p=>p.cat).join(','),off:G.parts.filter(p=>!p.on).map(p=>p.cat).join(','),masked,chars:t.length,rid:G.rid||''});
+ n.log.unshift({at:new Date().toLocaleString('he-IL'),ts:Date.now(),purpose:G.purpose,how,chars:t.length,inc:G.parts.filter(p=>p.on).map(p=>p.cat),exc:G.parts.filter(p=>!p.on).map(p=>p.cat),masked});n.log=n.log.slice(0,300);saveN(n);return t}
+$('gshare').onclick=async()=>{const t=gateOut('file');const f=new File([t],'DaSE-'+(G.rid||'request')+'.txt',{type:'text/plain'});
+ try{await navigator.share({files:[f],title:'DaSE '+(G.rid||'')});$('gmsg').textContent='נשלח. כתוב לבינה: "בצע את הבקשה בקובץ".';G.done&&G.done()}catch(e){$('gmsg').textContent=e&&e.name==='AbortError'?'':'השיתוף לא הצליח. אפשר להעתיק במקום.'}};
+$('gdrive').onclick=async()=>{const t=gateOut('drive');$('gmsg').textContent='שומר בדרייב…';
+ try{const r=await DS.ledger(t,G.rid||'');const ask='קרא את המסמך "'+r.name+'" בגוגל דרייב שלי ובצע רק את הבקשה הפעילה שבראש המסמך.';
+  $('gmsg').innerHTML='נשמר במסמך <b>'+esc(r.name)+'</b>. עכשיו כתוב לבינה שלך:<br><span style="user-select:all">'+esc(ask)+'</span> <button class="chip" id="gask">העתק</button>';G.ask=ask;G.done&&G.done()}
+ catch(e){$('gmsg').textContent='השמירה בדרייב לא הצליחה. אפשר להעתיק במקום.'}};
+$('gmsg').addEventListener('click',e=>{if(e.target.id==='gask'&&G.ask)try{navigator.clipboard.writeText(G.ask);$('gmsg').append(' ✓')}catch(_){}});
 // quality of an AI answer
 function quality(n){const ps=n.items.filter(x=>x.kind==='pattern');const iss=[];let s=100;
  if(ps.length<5){s-=25;iss.push('מעט דפוסים')}
@@ -933,7 +986,7 @@ function cwMove(x,y){if(!CW)return;const p=cwPolar(x,y);
  if(CW.one>=0)S.cw[CW.one]={h:p.h,s:Math.max(.05,Math.min(1,(p.d-.34)/.4))};
  else{const dh=p.h-CW.h0,k=p.d/CW.d0;S.cw=CW.start.map(q=>({h:(q.h+dh+360)%360,s:Math.max(.05,Math.min(1,q.s*k))}))}
  cwApply();cwDraw();tick('cw',p.h/360)}
-function openWheel(x,y){cwInit();cwPlace();$('cw').classList.add('on');cwDraw();cwApply();cwGrab(x,y,-1);vib([10,30,10]);pluck(true);
+function openWheel(x,y){DS.log('colors');cwInit();cwPlace();$('cw').classList.add('on');cwDraw();cwApply();cwGrab(x,y,-1);vib([10,30,10]);pluck(true);
  try{if(!localStorage.getItem('dase_cw_hint')){show('סובב את האצבע · התרחק מהמרכז לצבע חזק יותר',4200);localStorage.setItem('dase_cw_hint','1')}}catch(_){}}
 function closeWheel(){$('cw').classList.remove('on','bar');CW=null;save();if($('panel').classList.contains('on'))buildPanel();bloom()}
 const cwOn=()=>$('cw').classList.contains('on');
@@ -982,9 +1035,9 @@ function loop(now){
   if(dels>0){tgt.CO=Math.max(0,S.CO-.35);dels=Math.max(0,dels-dt*1.5)}else tgt.CO=S.CO;
   const pausing=F.value.length>0||document.activeElement===F;
   PAt=pausing&&since>1.5?1:0;
-  if(!J&&pausing&&since>2.6&&!needShown&&!$('sugs').children.length){need.classList.add('on');needShown=true}
+  if(!J&&pausing&&since>2.6&&!needShown&&!$('sugs').children.length){need.classList.add('on');needShown=true;DS.log('need_show')}
  }else PAt=0;
- if(!J&&!F.value&&document.activeElement!==F&&!needShown&&lastKey===0&&T>6&&!$('sugs').children.length){need.classList.add('on');needShown=true}
+ if(!J&&!F.value&&document.activeElement!==F&&!needShown&&lastKey===0&&T>6&&!$('sugs').children.length){need.classList.add('on');needShown=true;DS.log('need_show')}
  if(g&&g.mode==='hold'){const v=c01(S.P+dt*.12);setP('P',v);PAt=1;show('נוכחות מעמיקה '+pct(v))}
  for(const k in cur)cur[k]+=(tgt[k]-cur[k])*Math.min(1,dt*1.6);
  PA+=(PAt-PA)*Math.min(1,dt*.8);KI*=Math.pow(.25,dt);DR+=(DRt-DR)*Math.min(1,dt*3);
@@ -1038,6 +1091,39 @@ requestAnimationFrame(loop);
 #invite h2{font:500 24px Rubik,sans-serif;margin:0}
 #invite input{border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:12px;min-height:48px;font-size:18px;text-align:center;direction:ltr;letter-spacing:1px}
 </style>
+<style>
+#fbb{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--mut);opacity:.6;font-size:16px}
+body.inj #fbb{opacity:.35}
+.sheet2{position:fixed;inset-inline:0;bottom:0;max-height:86vh;overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 18px 28px;z-index:9;transform:translateY(105%);transition:transform .4s}
+.sheet2.on{transform:none}
+.sheet2 h2{font:500 19px Rubik,sans-serif;margin:0}
+.sheet2 textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:10px;font-size:15px}
+.sheet2 small{color:var(--mut)}
+#jlog{font-size:13px;line-height:1.55;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
+#jlog div{display:flex;gap:8px;border-bottom:1px solid var(--line);padding:3px 0}
+#jlog span{color:var(--mut);flex:none;direction:ltr;font-variant-numeric:tabular-nums}
+#jlog pre{white-space:pre-wrap;font-size:11px;direction:ltr;text-align:left;margin:0}
+</style>
+<button id="fbb" aria-label="לכתוב ליובל" title="לכתוב ליובל">✎</button>
+<section class="sheet2" id="fb" aria-label="לכתוב ליובל">
+ <div class="ph"><h2>לכתוב ליובל</h2><button class="ib" id="fbx" aria-label="סגור">×</button></div>
+ <small>מה הרגיש לא נכון, מה לא הבנת, מה אהבת. אפשר משפט אחד. יובל יראה גם באיזה מסך היית.</small>
+ <textarea id="fbt" placeholder="כתוב כאן"></textarea>
+ <div class="row" style="margin:8px 0"><button class="mbtn" id="fbs">שלח</button></div>
+ <div id="fbm" style="color:var(--mut);font-size:14px;min-height:20px"></div>
+</section>
+<section class="sheet2" id="tlask" aria-label="עזרה ליובל">
+ <div class="ph"><h2>לעזור לשפר את DaSE?</h2><button class="ib" id="tlx" aria-label="סגור">×</button></div>
+ <p style="margin:6px 0">אם תסכים, יובל יראה <b>מה עשית</b> באפליקציה: אילו מסכים פתחת, כמה זמן לקח כל שלב, ואיפה משהו נתקע. <b>לא מה שכתבת ולא מה שבחרת.</b></p>
+ <small>זה נשמר בקובץ אחד בתיקיית DaSE בדרייב שלך, שמשותף רק עם יובל, לקריאה בלבד. אפשר לבטל בכל רגע במסך ☁.</small>
+ <div class="row" style="margin:10px 0"><button class="mbtn" id="tly">כן, אני עוזר</button><button class="chip" id="tlshow">הצג בדיוק מה נשלח</button><button class="chip" id="tln">לא עכשיו</button></div>
+</section>
+<section class="sheet2" id="jl" aria-label="היומן שלי">
+ <div class="ph"><h2>היומן שלי</h2><button class="ib" id="jlx" aria-label="סגור">×</button></div>
+ <small id="jlh"></small>
+ <div id="jlog"></div>
+ <div class="row"><button class="chip" id="jlraw">כמו שהוא נשלח</button></div>
+</section>
 <section id="acct" aria-label="החשבון והסנכרון">
  <div class="ph"><h2>החשבון שלי</h2><button class="ib" id="aclose" aria-label="סגור">×</button></div>
  <div class="box"><b>איפה המידע שלך</b><div id="awhere"></div></div>
@@ -1046,6 +1132,11 @@ requestAnimationFrame(loop);
   <div class="line" style="margin-top:10px"><span id="astat"></span><span class="row" id="abtns"></span></div>
  </div>
  <div class="box"><b>הצפנה</b><div id="aenc"></div></div>
+ <div class="box"><b>הזמן חבר</b><small>DaSE עדיין בבדיקה סגורה. כתוב למי לשלוח הזמנה, ויובל ישלח לו קישור וקוד. צריך כתובת ג׳ימייל, כי הכניסה היא עם גוגל.</small>
+  <input type="text" id="ivn" placeholder="שם (לא חובה)" autocomplete="off" style="direction:rtl;text-align:right;margin-top:8px">
+  <input type="text" id="ivm" placeholder="name@gmail.com" autocomplete="off" inputmode="email" style="margin-top:6px">
+  <div class="row" style="margin-top:8px"><button class="chip" id="ivs">שלח בקשה ליובל</button></div><div id="ivmsg" style="color:var(--mut);font-size:14px;min-height:20px"></div></div>
+ <div class="box"><b>עזרה ליובל</b><div id="atl"></div></div>
  <div class="box"><b>התקנה</b><div id="ainst"></div></div>
  <div id="amsg"></div>
  <small id="adev"></small>
@@ -1079,6 +1170,7 @@ function render(){const st=DS.status(),e=DS.enc.state();
  else{h=`<p style="margin:4px 0">כבויה. אפשר להצפין את מה שנשמר בדרייב. תקבל קוד שחזור, והשמירה עליו תהיה באחריותך.</p><div class="row">${btn('aon','הפעל הצפנה')}</div>`}
  $('aenc').innerHTML=h;
  $('ainst').innerHTML=standalone()?'<small>DaSE מותקנת במכשיר הזה ✓</small>':inst?`<small>אפשר להוסיף את DaSE למסך הבית, ואז היא נפתחת כמו אפליקציה.</small><div class="row" style="margin-top:8px">${btn('ainstall','הוסף למסך הבית',1)}</div>`:iOS?'<small>באייפון: לחץ על כפתור השיתוף בספארי, ואז "הוסף למסך הבית".</small>':'<small>בכרום: תפריט שלוש הנקודות, ואז "הוסף למסך הבית" או "התקן אפליקציה".</small>';
+ {const c=DS.tl.get(),own=DS.isOwner();$('atl').innerHTML=(own?'<small>אתה יובל: היומן שלך נשמר אצלך, והניתוח שלו זמין.</small>':c===true?'<small>היומן משותף עם יובל, בלי מה שכתבת או בחרת.</small>':'<small>היומן נשמר רק אצלך.</small>')+'<div class="row" style="margin-top:8px">'+btn('alog','היומן שלי')+(own?'':btn('atlt',c===true?'הפסק לשתף':'שתף עם יובל'))+'</div>'}
  $('adev').textContent='מזהה מכשיר: '+DS.dev+(CFG.version?' · גרסה '+CFG.version:'');
  const pr=$('proto');if(pr)pr.textContent='אב טיפוס · '+(st.linked?'נשמר בטלפון ובדרייב שלך':'כל מה שנאסף נשמר רק בטלפון הזה');
 }
@@ -1095,6 +1187,16 @@ $('acct').addEventListener('click',async e=>{const id=e.target.id;
  if(id==='adone'){if(!$('asaved').checked){msg('סמן "שמרתי את הקוד" כדי להמשיך.');return}showCode=null;msg('');render()}
  if(id==='aoff'){if(e.target.dataset.sure){DS.enc.disable();msg('ההצפנה כובתה. מהסנכרון הבא המידע בדרייב יישמר רגיל.');render()}else{e.target.dataset.sure=1;e.target.textContent='בטוח? לחץ שוב'}}
  if(id==='ause'){const ok=await DS.enc.useCode($('acode').value);msg(ok?'המכשיר חובר.':'');render()}
+ if(id==='alog'&&window.DASE_LOGVIEW)DASE_LOGVIEW();
+ if(id==='ivs'){const m=$('ivm').value.trim().toLowerCase(),n=$('ivn').value.trim().slice(0,40);
+  if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(m)){$('ivmsg').textContent='בדוק את כתובת המייל.';return}
+  DS.log('invite_req',{name:n,mail:m});$('ivn').value='';$('ivm').value='';
+  const st=DS.status();
+  if(DS.isOwner())$('ivmsg').textContent='אתה יובל: הוסף את '+m+' ב-Google Auth Platform, ואז Audience, ואז Test users, ושלח לו קוד.';
+  else if(DS.tl.get()===true&&st.linked){$('ivmsg').textContent='הבקשה נשלחה ליובל.';DS.sync({interactive:true})}
+  else{$('ivmsg').innerHTML='הבקשה נשמרה אצלך. כדי שתגיע ליובל צריך '+(st.linked?'':'להתחבר עם גוגל ו')+'להסכים לשיתוף היומן. <button class="chip" id="ivok">אני מסכים</button>'}}
+ if(id==='ivok'){if(!DS.status().linked){if(!(await DS.signIn()))return}DS.tl.set(true);$('ivmsg').textContent='הבקשה נשלחה ליובל.';DS.sync({interactive:true})}
+ if(id==='atlt'){DS.tl.set(DS.tl.get()!==true);render();DS.sync({interactive:true})}
  if(id==='ainstall'&&inst){inst.prompt();try{await inst.userChoice}catch(_){}inst=null;render()}
 });
 addEventListener('dase-sync',e=>{msg(e.detail.msg);if($('acct').classList.contains('on'))render();else{const pr=$('proto');if(pr&&DS.status().linked)pr.textContent='אב טיפוס · נשמר בטלפון ובדרייב שלך'}});
@@ -1108,10 +1210,71 @@ async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncod
 const norm=t=>String(t).toUpperCase().replace(/[^A-Z0-9]/g,'');
 if(Array.isArray(CFG.invites)&&CFG.invites.length){let ok=false;try{ok=localStorage.getItem('dase_invite_ok')==='1'}catch(_){}
  if(!ok){$('invite').classList.add('on');
-  const go=async()=>{const h=await sha(norm($('icode').value));if(CFG.invites.includes(h)){try{localStorage.setItem('dase_invite_ok','1')}catch(_){}$('invite').classList.remove('on')}else $('imsg').textContent='הקוד לא מוכר. בדוק אותו מול ההודעה שקיבלת.'};
+  const go=async()=>{const h=await sha(norm($('icode').value));if(CFG.invites.includes(h)){try{localStorage.setItem('dase_invite_ok','1');localStorage.setItem('dase_invite_n',String(CFG.invites.indexOf(h)+1))}catch(_){}DS.log('invite_ok',{code:CFG.invites.indexOf(h)+1});$('invite').classList.remove('on')}else $('imsg').textContent='הקוד לא מוכר. בדוק אותו מול ההודעה שקיבלת.'};
   $('igo').onclick=go;$('icode').addEventListener('keydown',e=>{if(e.key==='Enter')go()})}}
 // offline + home screen support, only on the real hosted address
 if(CFG.hosted&&'serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+})();
+</script>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id),CFG=window.DASE_CFG||{},esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// which screen is open right now
+const SH=[['mirror','המראה'],['nbz','NBZ'],['gate','NBZ · מה יוצא'],['panel','כוונון'],['dock','שליטה'],['acct','החשבון'],['cw','צבעים'],['fb','לכתוב ליובל'],['jl','היומן']];
+const screen=()=>{for(const [id,n] of SH){const e=$(id);if(e&&e.classList.contains('on'))return id}return document.body.classList.contains('inj')?'journey':'home'};
+const opened={};
+const mo=new MutationObserver(ms=>ms.forEach(m=>{const id=m.target.id,on=m.target.classList.contains('on');
+ if(on&&!opened[id]){opened[id]=Date.now();DS.log('open',{s:id})}else if(!on&&opened[id]){DS.log('close',{s:id,ms:Date.now()-opened[id]});delete opened[id]}}));
+SH.forEach(([id])=>{const e=$(id);if(e)mo.observe(e,{attributes:true,attributeFilter:['class']})});
+// app opened
+const plat=/android/i.test(navigator.userAgent)?'android':/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'desktop';
+DS.log('app',{v:CFG.version||'',code:+(localStorage.getItem('dase_invite_n')||0),plat,inst:matchMedia('(display-mode: standalone)').matches?1:0,w:innerWidth,h:innerHeight});
+addEventListener('error',e=>DS.log('err',{m:String(e.message||'').slice(0,140),l:e.lineno||0,f:String(e.filename||'').split('/').pop().slice(0,20)}));
+addEventListener('unhandledrejection',e=>DS.log('err',{m:String(e.reason&&e.reason.message||e.reason||'').slice(0,140),k:'promise'}));
+document.addEventListener('visibilitychange',()=>DS.log(document.hidden?'away':'back'));
+// a note to Yuval
+const MASK=[[/[\w.+-]+@[\w-]+\.[\w.]+/g],[/(?:\+?972[-\s]?|0)(?:[2-9]\d?)[-\s]?\d{3}[-\s]?\d{4}/g],[/\b\d{9}\b/g],[/\b(?:\d[ -]?){13,19}\b/g],[/https?:\/\/\S+/g]];
+const mask=t=>MASK.reduce((x,[re])=>x.replace(re,'[הוסתר]'),t);
+let fbFrom='home';
+$('fbb').onclick=()=>{fbFrom=screen();$('fbm').textContent='';$('fb').classList.add('on');setTimeout(()=>$('fbt').focus(),300)};
+$('fbx').onclick=()=>$('fb').classList.remove('on');
+$('fbs').onclick=()=>{const t=mask($('fbt').value.trim()).slice(0,2000);if(!t)return;
+ const recent=DS.logAll().slice(-8).map(e=>e.ev).join('>');
+ DS.log('note',{text:t,s:fbFrom,recent});$('fbt').value='';
+ const st=DS.status();
+ if(DS.isOwner())$('fbm').textContent='נשמר ביומן שלך.';
+ else if(DS.tl.get()===true&&st.linked)$('fbm').textContent='נשלח. תודה.';
+ else{$('fbm').innerHTML='נשמר אצלך. כדי שזה יגיע ליובל צריך '+(st.linked?'':'להתחבר עם גוגל ו')+'להסכים לשיתוף. <button class="chip" id="fbok">אני מסכים</button>'}};
+$('fb').addEventListener('click',async e=>{if(e.target.id==='fbok'){if(!DS.status().linked){if(!(await DS.signIn()))return}DS.tl.set(true);$('fbm').textContent='נשלח. תודה.'}});
+// consent, asked once after a short while of use (not to Yuval himself)
+function ask(){if(DS.tl.get()!==null||DS.isOwner())return;$('tlask').classList.add('on')}
+setTimeout(()=>{if(screen()==='home')ask();else setTimeout(ask,60000)},45000);
+$('tlx').onclick=$('tln').onclick=()=>{$('tlask').classList.remove('on');if(DS.tl.get()===null)try{localStorage.setItem('dase_tl','false')}catch(_){}};
+$('tly').onclick=async()=>{$('tlask').classList.remove('on');DS.tl.set(true);if(!DS.status().linked)await DS.signIn();DS.sync({interactive:true})};
+$('tlshow').onclick=()=>openLog();
+// the journal, in plain words
+const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({android:'אנדרואיד',ios:'אייפון',desktop:'מחשב'}[e.plat]||'')+' · גרסה '+e.v,
+ away:()=>'יצאת מהאפליקציה',back:()=>'חזרת',open:e=>'נפתח: '+(SH.find(x=>x[0]===e.s)||[,e.s])[1],close:e=>'נסגר: '+(SH.find(x=>x[0]===e.s)||[,e.s])[1]+' אחרי '+Math.round(e.ms/1000)+' שנ׳',
+ word:e=>'כתבת מילה ('+e.len+' אותיות)'+(e.known?'':' שהמשחק לא מכיר'),need_show:()=>'הופיע "צריך כיוון?"',need_open:()=>'לחצת "צריך כיוון?"',sug:e=>'בחרת הצעה מספר '+(e.i+1),sug_word:()=>'בחרת מילה מוצעת',
+ j_start:()=>'התחיל מסע',j_step:e=>'צעד '+e.n+' במסע: '+(e.type==='f'?'תחושה':'דבר מהעולם')+', אחרי '+(e.ms/1000).toFixed(1)+' שנ׳',j_break:()=>'שברת את השרשרת',j_acc:e=>'דירגת את התובנה: '+({yes:'מדויק',part:'חלקית',no:'לא'}[e.a]||e.a),j_end:e=>'המסע נגמר אחרי '+e.steps+' צעדים',
+ m_copy:e=>'העתקת הודעה '+e.m+' לבינה',m_apply:e=>e.ok?'הדבקת תשובה מ'+e.ai+': איכות '+e.score+', '+e.items+' פריטים':'הדבקת תשובה שלא נקראה ('+({format:'פורמט',no_history:'לבינה אין היסטוריה'}[e.why]||e.why)+')',
+ m_save:e=>'נשמר במראה: '+e.added+' חדשים, '+e.merged+' מוזגו',m_state:e=>'סימנת פריט ('+e.kind+'): '+({confirmed:'נכון',rejected:'לא נכון',unlock:'שחרור נעילה'}[e.st]||e.st),m_fix:e=>'תיקנת עוצמה של פריט ('+e.kind+')',m_pairs:e=>'אוחדו '+e.n+' כפילויות',
+ ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
+ nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
+ ring:e=>'נגיעות בטבעת: '+Object.entries(e).filter(([k])=>k!=='t'&&k!=='ev').map(([k,v])=>({tap:'הקשה',double:'הקשה כפולה',drag:'גרירה',hold:'החזקה',wheel:'צבעים',pinch:'צביטה'}[k]||k)+' '+v).join(', '),
+ colors:()=>'פתחת צבעים',quality:e=>'בחרת ביצועים: '+e.set,slow:e=>'הטבעת האטה ('+e.ms+' מ״ש לפריים)',signin:()=>'התחברת לגוגל',sync:e=>'סנכרון'+(e.got?': הגיע מידע ממכשיר אחר':''),sync_err:e=>'סנכרון נכשל ('+e.k+')',
+ invite_ok:e=>'נכנסת עם קוד הזמנה מספר '+e.code,invite_req:e=>'ביקשת להזמין את '+(e.name||'')+' ('+e.mail+')',
+ consent:e=>e.on?'הסכמת לשתף את היומן':'ביטלת את השיתוף',note:e=>'✎ כתבת ליובל: "'+e.text+'"',err:e=>'⚠ שגיאה: '+e.m};
+function line(e){const d=new Date(e.t),h=d.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' '+d.toTimeString().slice(0,5);return `<div><span>${h}</span><b style="font-weight:400">${esc((T[e.ev]||(()=>e.ev))(e))}</b></div>`}
+let raw=false;
+function openLog(){const a=DS.logAll(),c=DS.tl.get(),own=DS.isOwner();
+ $('jlh').textContent=a.length+' רשומות במכשיר הזה. '+(own?'זה היומן שלך, נשמר בדרייב שלך.':c===true?'משותף עם יובל, לקריאה בלבד.':'עדיין לא משותף עם אף אחד.')+' מה שכתבת או בחרת לא נרשם, חוץ מהודעות שכתבת ליובל.';
+ $('jlog').innerHTML=raw?'<pre>'+esc(JSON.stringify(a.slice(-60),null,1))+'</pre>':a.slice(-200).reverse().map(line).join('')||'<small>ריק</small>';
+ $('jl').classList.add('on')}
+$('jlx').onclick=()=>$('jl').classList.remove('on');
+$('jlraw').onclick=()=>{raw=!raw;$('jlraw').textContent=raw?'במילים':'כמו שהוא נשלח';openLog()};
+window.DASE_LOGVIEW=openLog;
 })();
 </script>
 
