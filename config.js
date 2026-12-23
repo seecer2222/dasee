@@ -1,6 +1,6 @@
 /* DaSE settings for this address. The coding agent fills clientId after the Google key is made. */
 window.DASE_CFG = {
-  version: '0.1.8',
+  version: '0.1.9',
   hosted: true,             // true on the real address: turns on offline + home-screen support
   owner: 'seecer.2222@gmail.com',  // whose Drive receives testers' shared journals
   ai: 'https://api.dasee.me',   // the small middleman that asks Claude (Cloudflare Worker)

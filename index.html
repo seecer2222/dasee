@@ -663,19 +663,22 @@ async function step(word){
  $('jstep').textContent=(J.steps.length+1)+' / 4';
  let got=null;
  if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';
-  got=await askAI({phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll},9000);
-  if(J!==mine||J.center!==word)return}
- if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;$('jmsg').textContent=got.listen||''}
- else if(!LX[word]&&!REV[word]&&J.steps.length===0){J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
- else{J.opts=neighbours(word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
+  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};
+  const t0=performance.now();got=await askAI(req,9000);
+  if(J!==mine||J.center!==word)return;
+  J.x=(J.x||[]).concat([{n:J.steps.length+1,sent:{center:req.center,steps:req.steps.length,shown:req.shown.length},ok:!!(got&&got.options&&got.options.length>=3),ms:Math.round(performance.now()-t0),listen:got&&got.listen||'',got:got&&got.options?got.options.map(o=>o.t+':'+o.k):[]}])}
+ if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';$('jmsg').textContent=got.listen||''}
+ else if(!LX[word]&&!REV[word]&&J.steps.length===0){J.src='local';J.listen='';J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
+ else{J.src='local';J.listen='';J.opts=neighbours(word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
  J.shownAll=J.shownAll.concat(J.opts).slice(-40);
  JO.innerHTML=J.opts.map((w,i)=>`<button data-o="${i}" style="animation-delay:${.15+i*.12}s">${esc(w)}</button>`).join('');
  layout();J.shown=performance.now()+150+J.opts.length*120;
+ saveJ();
 }
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 JO.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||!J)return;const w=J.opts[+b.dataset.o];
- J.steps.push({center:J.center,options:J.opts.slice(),pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:typeOf(w),val:valOf(w)});
- {const st=J.steps[J.steps.length-1];DS.log('j_step',{n:J.steps.length,ms:st.ms,type:st.type,val:st.val})}
+ J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:typeOf(w),val:valOf(w)});
+ {const st=J.steps[J.steps.length-1];DS.log('j_step',{n:J.steps.length,ms:st.ms,type:st.type,val:st.val,src:st.src,at:J.opts.indexOf(st.pick)})}
  KI=1;TT=.5;pluck(false);vib(8);tgt.P=Math.min(1,tgt.P+.03);
  if(J.steps.length>=4)finish();else step(w)});
 $('jbreak').onclick=()=>{if(!J)return;J.breaks++;DS.log('j_break',{n:J.steps.length});const keys=Object.keys(LX).filter(x=>x!=='מה בא לי');step(keys[Math.random()*keys.length|0]);bell()};
@@ -702,13 +705,13 @@ function finish(){
   const fi=ms.indexOf(Math.min(...ms)),sl=ms.indexOf(Math.max(...ms));
   const facts={feelings:st.filter(s=>s.type==='f').length,things:st.filter(s=>s.type!=='f').length,fastest:{pick:st[fi].pick,ms:ms[fi]},slowest:{pick:st[sl].pick,ms:ms[sl]},median_ms:srt[Math.floor(srt.length/2)],breaks:J.breaks};
   $('jnote').style.opacity=.6;
-  askAI({phase:'end',word:J.start,steps:st.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),facts},12000).then(r=>{$('jnote').style.opacity='';if(J!==mine||!r||!r.observe)return;J.notice=r.observe+(r.q?'\n'+r.q:'');J.aiNotice=1;$('jnote').textContent=J.notice})}
+  askAI({phase:'end',word:J.start,steps:st.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),facts},12000).then(r=>{$('jnote').style.opacity='';if(J!==mine||!r||!r.observe)return;J.notice=r.observe+(r.q?'\n'+r.q:'');J.aiNotice=1;J.aiEnd={observe:r.observe,q:r.q||''};saveJ();$('jnote').textContent=J.notice})}
 }
 $('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();DS.log('j_acc',{a:b.dataset.acc});$('jacc').hidden=true;$('jinv').hidden=false}
  if(e.target.closest('#jno'))endJourney();
  if(e.target.closest('#jyes')){endJourney();openMirror()}});
 function saveJ(){try{const a=JSON.parse(localStorage.getItem('dase_journeys')||'[]');const ix=a.findIndex(x=>x.id&&x.id===J.id);if(ix>=0)a[ix]=J;else a.push(J);DS.set('dase_journeys',JSON.stringify(a.slice(-200)))}catch(_){}}
-function endJourney(){if(J)DS.log('j_end',{steps:J.steps.length,breaks:J.breaks});if(J&&J.accurate==null&&J.steps.length)saveJ();J=null;document.body.classList.remove('inj');JO.innerHTML='';JC.textContent='';
+function endJourney(){if(J)DS.log('j_end',{steps:J.steps.length,breaks:J.breaks,left:J.steps.length?'':'before_first'});if(J&&J.accurate==null){J.left=J.steps.length?(J.steps.length>=4?'done':'mid'):'before_first';saveJ()}J=null;document.body.classList.remove('inj');JO.innerHTML='';JC.textContent='';
  $('jsum').hidden=true;$('jacc').hidden=false;$('jinv').hidden=true;$('jend').hidden=false;$('jbreak').hidden=false}
 
 // ---------- the mirror: import from the user's own AI, review, merge ----------
@@ -1262,7 +1265,7 @@ const mo=new MutationObserver(ms=>ms.forEach(m=>{const id=m.target.id,on=m.targe
 SH.forEach(([id])=>{const e=$(id);if(e)mo.observe(e,{attributes:true,attributeFilter:['class']})});
 // app opened
 const plat=/android/i.test(navigator.userAgent)?'android':/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'desktop';
-DS.log('app',{v:CFG.version||'',code:+(localStorage.getItem('dase_invite_n')||0),plat,inst:matchMedia('(display-mode: standalone)').matches?1:0,w:innerWidth,h:innerHeight});
+DS.log('app',{load_ms:Math.round(performance.now()),sw:navigator.serviceWorker&&navigator.serviceWorker.controller?1:0,v:CFG.version||'',code:+(localStorage.getItem('dase_invite_n')||0),plat,inst:matchMedia('(display-mode: standalone)').matches?1:0,w:innerWidth,h:innerHeight});
 addEventListener('error',e=>DS.log('err',{m:String(e.message||'').slice(0,140),l:e.lineno||0,f:String(e.filename||'').split('/').pop().slice(0,20)}));
 addEventListener('unhandledrejection',e=>DS.log('err',{m:String(e.reason&&e.reason.message||e.reason||'').slice(0,140),k:'promise'}));
 document.addEventListener('visibilitychange',()=>DS.log(document.hidden?'away':'back'));
