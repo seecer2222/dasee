@@ -126,7 +126,7 @@ body.inj .stage{display:none}
 #jstep{font-size:13px;color:var(--mut)}
 .jrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .jrow button{border:1px solid var(--line);background:transparent;border-radius:20px;padding:8px 14px;min-height:44px}
-#jnote{font-size:19px;max-width:520px;margin:0 0 6px}
+#jnote{font-size:19px;max-width:520px;margin:0 0 6px;white-space:pre-line}
 #mirror{position:fixed;inset-inline:0;bottom:0;max-height:86vh;overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 18px 28px;z-index:6;transform:translateY(105%);transition:transform .45s}
 #mirror.on{transform:none}
 #mirror h2{font:500 20px Rubik,sans-serif;margin:0}
@@ -137,6 +137,9 @@ body.inj .stage{display:none}
 .mrow small{color:var(--mut)}
 .mbtn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;background:var(--ink);color:var(--bg);font-weight:600}
 #mmsg{min-height:22px;color:var(--mut);font-size:14px}
+.act button.on{background:var(--ink);color:var(--bg)}
+.rv.card{padding:12px}
+.act.big button{min-height:44px;padding:8px 16px;font-size:15px}
 </style>
 <div id="journey">
  <div id="jcenter"></div>
@@ -629,7 +632,11 @@ const LEX=`עייף|f|-1|שינה,מיטה,שקט,כבד,ריק,מנוחה,עב�
 מה בא לי|l|0|מנוחה,ים,מגע,שקט,חופש,מוזיקה,חבר,לבד`;
 const LX={};LEX.split('\n').forEach(l=>{const [w,t,v,r]=l.split('|');LX[w]={t,v:+v,r:r.split(',')}});
 const REV={};for(const w in LX)LX[w].r.forEach(x=>{(REV[x]=REV[x]||[]).push(w)});
-const typeOf=w=>LX[w]?LX[w].t:'l';const valOf=w=>LX[w]?LX[w].v:0;
+const typeOf=w=>LX[w]?LX[w].t:(J&&J.kinds&&J.kinds[w]==='f'?'f':'l');const valOf=w=>LX[w]?LX[w].v:0;
+// live listening: the journey asks Claude (through our small middleman) for the next options; the local word map is the fallback
+async function askAI(body,ms){const AI=(window.DASE_CFG||{}).ai;if(!AI)return null;const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),t0=performance.now();
+ try{const r=await fetch(AI+'/journey',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});const j=r.ok?await r.json():null;DS.log('ai',{ph:body.phase||'next',ok:j?1:0,ms:Math.round(performance.now()-t0),st:r.status});return j}
+ catch(e){DS.log('ai',{ph:body.phase||'next',ok:0,ms:Math.round(performance.now()-t0),err:String(e.name||'').slice(0,20)});return null}finally{clearTimeout(t)}}
 const DOORS=['זיכרון','גוף','מישהו קרוב','רצון','פחד','שקט'];
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function neighbours(w,used){
@@ -643,21 +650,27 @@ const JW=$('journey'),JC=$('jcenter'),JO=$('jopts');
 let J=null;
 function ringC(){const m=m0();return{x:innerWidth/2,y:innerHeight/2-.06*m,m}}
 function layout(){const c=ringC();JC.style.left=c.x+'px';JC.style.top=c.y+'px';
- const rr=Math.min(c.m*.43,190);[...JO.children].forEach((b,i,arr)=>{const a=-Math.PI/2+i*2*Math.PI/arr.length;b.style.left=(c.x+rr*Math.cos(a))+'px';b.style.top=(c.y+rr*Math.sin(a))+'px'})}
+ const rr=Math.min(c.m*.43,190);[...JO.children].forEach((b,i,arr)=>{const a=-Math.PI/2+i*2*Math.PI/arr.length;b.style.left=Math.max(64,Math.min(innerWidth-64,c.x+rr*Math.cos(a)))+'px';b.style.top=(c.y+rr*Math.sin(a))+'px'})}
 addEventListener('resize',()=>J&&layout());
 function startJourney(word){
- J={id:DS.uid(),ts:Date.now(),start:word,at:new Date().toString(),steps:[],breaks:0};DS.log('j_start',{known:(LX[word]||REV[word])?1:0});
+ J={id:DS.uid(),ts:Date.now(),start:word,at:new Date().toString(),steps:[],breaks:0,kinds:{},shownAll:[]};DS.log('j_start',{known:(LX[word]||REV[word])?1:0});
  document.body.classList.add('inj');F.blur();hideNeed();$('sugs').innerHTML='';
  step(word);
 }
-function step(word){
+async function step(word){
  J.center=word;JC.style.fontSize='';JC.textContent=word;JC.classList.remove('pop');void JC.offsetWidth;JC.classList.add('pop');
- const used=[J.start,...J.steps.map(s=>s.pick)];
- if(!LX[word]&&!REV[word]&&J.steps.length===0){J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
+ const used=[J.start,...J.steps.map(s=>s.pick)],mine=J;
+ $('jstep').textContent=(J.steps.length+1)+' / 4';
+ let got=null;
+ if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';
+  got=await askAI({phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll},9000);
+  if(J!==mine||J.center!==word)return}
+ if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;$('jmsg').textContent=got.listen||''}
+ else if(!LX[word]&&!REV[word]&&J.steps.length===0){J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
  else{J.opts=neighbours(word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
+ J.shownAll=J.shownAll.concat(J.opts).slice(-40);
  JO.innerHTML=J.opts.map((w,i)=>`<button data-o="${i}" style="animation-delay:${.15+i*.12}s">${esc(w)}</button>`).join('');
  layout();J.shown=performance.now()+150+J.opts.length*120;
- $('jstep').textContent=(J.steps.length+1)+' / 4';
 }
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 JO.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||!J)return;const w=J.opts[+b.dataset.o];
@@ -685,6 +698,11 @@ function finish(){
  $('jend').hidden=true;$('jbreak').hidden=true;
  $('jsum').hidden=false;$('jnote').textContent='שמתי לב ש'+J.notice.replace(/^./,c=>c);
  bloom();
+ if((window.DASE_CFG||{}).ai){const mine=J,st=J.steps,ms=st.map(s=>s.ms),srt=ms.slice().sort((a,b)=>a-b);
+  const fi=ms.indexOf(Math.min(...ms)),sl=ms.indexOf(Math.max(...ms));
+  const facts={feelings:st.filter(s=>s.type==='f').length,things:st.filter(s=>s.type!=='f').length,fastest:{pick:st[fi].pick,ms:ms[fi]},slowest:{pick:st[sl].pick,ms:ms[sl]},median_ms:srt[Math.floor(srt.length/2)],breaks:J.breaks};
+  $('jnote').style.opacity=.6;
+  askAI({phase:'end',word:J.start,steps:st.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),facts},12000).then(r=>{$('jnote').style.opacity='';if(J!==mine||!r||!r.observe)return;J.notice=r.observe+(r.q?'\n'+r.q:'');J.aiNotice=1;$('jnote').textContent=J.notice})}
 }
 $('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();DS.log('j_acc',{a:b.dataset.acc});$('jacc').hidden=true;$('jinv').hidden=false}
  if(e.target.closest('#jno'))endJourney();
@@ -767,7 +785,7 @@ const ORI={explicit:'אמרת במפורש',observed:'נצפה',inferred:'הוס
 const SRC={chat:'משיחות',memory:'מהזיכרון',mail:'מהמייל',drive:'מהדרייב',other:'ממקור אחר'};
 const CF=['ניחוש','סביר','בטוח'];
 $('mapply').onclick=()=>{const m=$('mmsg');let j;
- try{j=JSON.parse(cleanJSON($('mback').value))}catch(_){DS.log('m_apply',{ok:0,why:'format',len:$('mback').value.length});m.textContent='לא מצאתי כאן תשובה בפורמט הנכון. נסה להדביק את כל התשובה.';return}
+ try{j=JSON.parse(cleanJSON($('mback').value))}catch(_){if(/C-\d{4}-1\b/.test($('mback').value)){DS.log('m_apply',{ok:0,why:'step1'});m.textContent='זו התשובה לשלב 1. היא נשארת אצל הבינה, לא כאן. עכשיו שלח לה את הודעה 2, ואת התשובה לה הדבק כאן.';return}DS.log('m_apply',{ok:0,why:'format',len:$('mback').value.length});m.textContent='לא מצאתי כאן תשובה בפורמט הנכון. נסה להדביק את כל התשובה.';return}
  const n=normalize(j);
  const cur=consult();let idIss='';
  if(j.rid||j.nonce){const want=cur.rid+'-2';
@@ -791,17 +809,25 @@ function rvRow(x,i){const tags=`${x.sensitive?'<span class="tagx s">רגיש</sp
  ${x.value!=null&&x.kind!=='loop'?`<input type="range" min="0" max="100" value="${x.value}" data-rv="${i}" aria-label="עוצמה">`:''}
  <div class="act"><button data-keep="${i}">${x.keep?'לא לשמור':(x.sensitive?'כן, לשמור':'לשמור')}</button></div></div>`}
 function renderReview(){const r=$('review');const n=RV;
- const c=k=>n.items.filter(x=>x.kind===k).length;
- r.innerHTML=`<div class="sec">עברו על זה לפני שזה נשמר</div><p style="margin:4px 0">איכות התשובה: <b>${n.q.score}</b>/100${n.q.iss.length?' · <span style="color:#e0a03a">'+esc(n.q.iss.join(' · '))+'</span>':''}</p><small style="color:var(--mut)">${c('pattern')} דפוסים · ${c('fact')} עובדות · ${c('tension')} מתחים · ${c('loop')} לולאות. פריטים רגישים לא נשמרים אלא אם תאשר. הזזת סליידר = תיקון שלך, והוא גובר על הבינה.</small>`+
- n.items.map(rvRow).join('')+`${n.blind?`<p style="color:var(--mut)">מה הבינה לא רואה עליך: ${esc(n.blind)}</p>`:''}<div class="row" style="margin:10px 0"><button class="mbtn" id="rvSave">שמור למראה</button><button class="chip" id="rvCancel">בטל</button></div>`}
-$('review').addEventListener('click',e=>{const k=e.target.closest('[data-keep]');if(k){const x=RV.items[+k.dataset.keep];x.keep=!x.keep;renderReview();return}
+ const c=k=>n.items.filter(x=>x.kind===k).length;const sens=n.items.filter(x=>x.sensitive).length;
+ const out=n.items.filter(x=>x.skip).length;
+ r.innerHTML=`<div class="sec">הגיעו ${n.items.length} דברים מ${esc(RV.ai)}</div>
+ <p style="margin:4px 0">${c('pattern')} דפוסים · ${c('fact')} עובדות · ${c('tension')} מתחים · ${c('loop')} דברים שחוזרים</p>
+ ${n.q.iss.length?`<small style="color:#e0a03a">${esc(n.q.iss.join(' · '))}</small>`:''}
+ ${sens?`<div class="rv"><b>${sens} מהם רגישים</b> (בריאות, כסף, משפחה, קשרים). לשמור גם אותם?<div class="act"><button data-sens="1" class="${RV.sens?'on':''}">כן</button><button data-sens="0" class="${RV.sens?'':'on'}">לא</button></div></div>`:''}
+ <div class="row" style="margin:12px 0"><button class="mbtn" id="rvSave">שמור למראה</button><button class="chip" id="rvCancel">בטל</button></div>
+ <details style="margin:6px 0"><summary style="color:var(--mut);min-height:36px">לראות מה הגיע (לא חובה)${out?' · '+out+' לא יישמרו':''}</summary>
+ ${n.items.map((x,i)=>`<div class="rv ${x.skip?'off':''}"><div class="hd"><b>${esc(x.name)}</b><span>${x.sensitive?'<span class="tagx s">רגיש</span>':''}<span class="tagx">${KN[x.kind]}</span></span></div>${x.text?`<div>${esc(x.text)}</div>`:''}${x.evidence?`<small>${esc(x.evidence)}</small>`:''}<div class="act"><button data-skip="${i}">${x.skip?'לא יישמר · החזר':'אל תשמור את זה'}</button></div></div>`).join('')}
+ </details>`}
+$('review').addEventListener('click',e=>{const sb=e.target.closest('[data-sens]');if(sb){RV.sens=sb.dataset.sens==='1';renderReview();return}
+ const k=e.target.closest('[data-skip]');if(k){const x=RV.items[+k.dataset.skip];x.skip=!x.skip;renderReview();const d=$('review').querySelector('details');if(d)d.open=true;return}
  if(e.target.id==='rvCancel'){RV=null;$('review').innerHTML=''}
  if(e.target.id==='rvSave')mergeSave()});
 $('review').addEventListener('input',e=>{const s=e.target.dataset.rv;if(s!=null){RV.items[+s].value=+e.target.value}});
 const words=s=>String(s).replace(/[^\u0590-\u05FFa-zA-Z0-9 ]/g,' ').split(/\s+/).map(w=>w.replace(/^[הוב]/,'')).filter(w=>w.length>=3);
 function sim(a,b){const A=new Set(words(a)),B=new Set(words(b));if(!A.size||!B.size)return 0;let n=0;A.forEach(w=>{if(B.has(w))n++});return n/Math.min(A.size,B.size)}
 function mergeSave(){const p=loadP(),date=new Date().toLocaleDateString('he-IL');let added=0,merged=0;const idmap={};
- RV.items.forEach(x=>{if(!x.keep)return;
+ RV.items.forEach(x=>{if(x.skip||(x.sensitive&&!RV.sens))return;
   const corrected=x.value!=null&&x.value!==x.orig;
   let m=(x.same&&p.items.find(y=>y.id===String(x.same).trim()))||p.items.find(y=>y.kind===x.kind&&sim(y.name+' '+(y.a||''),x.name+' '+(x.a||''))>=.5);
   const src={ai:RV.ai,date,value:x.orig,conf:x.conf,source:x.source,origin:x.origin};
@@ -831,13 +857,20 @@ function renderP(){const p=loadP();const L=$('plist');if(!p.items.length){L.inne
  const ver=p.items.filter(x=>x.state==='confirmed'||x.state==='corrected').length;
  const sec=(k,t)=>{const a=p.items.filter(x=>x.kind===k&&!(x.sensitive&&k==='fact'&&!x.show));return a.length?`<div class="sec">${t}</div>`+a.map(pRow).join(''):''};
  const sens=p.items.filter(x=>x.kind==='fact'&&x.sensitive).length;
- L.innerHTML=`<small style="color:var(--mut)">${p.items.length} פריטים · ${ver} אימתת בעצמך</small>`+
+ const todo=p.items.filter(x=>x.state==='unseen'&&!(x.sensitive&&!x.show)&&!LATER.has(x.id)).slice(0,3);
+ const left=p.items.filter(x=>x.state==='unseen').length;
+ L.innerHTML=`<p style="margin:2px 0 10px">${p.items.length} דברים במראה. אישרת ${ver}${left?', ועוד '+left+' מחכים':''}.</p>`+
+  (todo.length?`<div class="sec">שלושה לבדיקה עכשיו</div><small style="color:var(--mut)">רק אם בא לך. אפשר גם אחר כך.</small>`+todo.map(x=>`<div class="rv card"><b>${esc(x.name)}</b>${x.text?`<div>${esc(x.text)}</div>`:''}${x.evidence?`<small>${esc(x.evidence)}</small>`:''}<div class="act big"><button data-st="${x.id}|confirmed">נכון</button><button data-st="${x.id}|rejected">לא נכון</button><button data-later="${x.id}">אחר כך</button></div></div>`).join(''):(left?'':'<p style="color:var(--mut)">אין כרגע מה לבדוק.</p>'))+
+  `<details style="margin-top:12px"><summary style="min-height:40px;color:var(--mut)">כל הפריטים</summary>`+
   sec('pattern','דפוסים')+sec('tension','מתחים')+sec('loop','דברים שחוזרים')+sec('fact','עובדות')+
   (sens?`<div class="act" style="margin:8px 0"><button id="showSens">הצג ${sens} עובדות רגישות</button></div>`:'')+
   (p.questions.length?`<div class="sec">שאלות שמחכות למשחק</div>`+p.questions.filter(q=>!q.done).slice(0,6).map(q=>`<div class="rv"><small>${esc(q.text)}</small></div>`).join(''):'')+
   (p.blind.length?`<div class="sec">מה הבינות לא רואות</div>`+p.blind.map(b=>`<div class="rv"><small>${esc(b.ai)}: ${esc(b.text)}</small></div>`).join(''):'')+
-  `<div class="sec">כפילויות</div><small style="color:var(--mut)">אם אותו דבר מופיע בשמות שונים, אפשר לבקש מהבינה שלך למצוא זוגות.</small><div class="row" style="margin:8px 0"><button class="chip" id="pMergeAsk">העתק בקשה לאיחוד</button></div><textarea id="pMergeBack" placeholder="הדבק כאן את התשובה" style="width:100%;min-height:70px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:10px"></textarea><div class="row" style="margin:8px 0"><button class="chip" id="pMergeDo">אחד</button></div><div class="row" style="margin:14px 0"><button class="chip" id="pCopy">העתק גיבוי של המראה</button><button class="chip" id="pDel">מחק את המראה</button></div>`}
-$('plist').addEventListener('click',e=>{const p=loadP();const b=e.target.closest('[data-st]');
+  `<div class="sec">כפילויות</div><small style="color:var(--mut)">אם אותו דבר מופיע בשמות שונים, אפשר לבקש מהבינה שלך למצוא זוגות.</small><div class="row" style="margin:8px 0"><button class="chip" id="pMergeAsk">העתק בקשה לאיחוד</button></div><textarea id="pMergeBack" placeholder="הדבק כאן את התשובה" style="width:100%;min-height:70px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:10px"></textarea><div class="row" style="margin:8px 0"><button class="chip" id="pMergeDo">אחד</button></div><div class="row" style="margin:14px 0"><button class="chip" id="pCopy">העתק גיבוי של המראה</button><button class="chip" id="pDel">מחק את המראה</button></div></details>`;
+ if(L.dataset.open)L.querySelector('details').open=true}
+const LATER=new Set();
+$('plist').addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.parentElement===$('plist'))$('plist').dataset.open=e.target.open?'1':''},true);
+$('plist').addEventListener('click',e=>{const p=loadP();const lt=e.target.closest('[data-later]');if(lt){LATER.add(lt.dataset.later);renderP();return}const b=e.target.closest('[data-st]');
  if(b){const [id,st]=b.dataset.st.split('|');const x=p.items.find(y=>y.id===id);if(!x)return;
   DS.log('m_state',{kind:x.kind,st});if(st==='unlock'){x.locked=false;x.unl=Date.now();if(x.state==='corrected')x.state='unseen'}else{x.state=st}saveP(p);renderP();presenceFromProfile();vib(6);return}
  if(e.target.id==='showSens'){p.items.forEach(x=>{if(x.sensitive)x.show=true});saveP(p);renderP()}
@@ -1258,7 +1291,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  away:()=>'יצאת מהאפליקציה',back:()=>'חזרת',open:e=>'נפתח: '+(SH.find(x=>x[0]===e.s)||[,e.s])[1],close:e=>'נסגר: '+(SH.find(x=>x[0]===e.s)||[,e.s])[1]+' אחרי '+Math.round(e.ms/1000)+' שנ׳',
  word:e=>'כתבת מילה ('+e.len+' אותיות)'+(e.known?'':' שהמשחק לא מכיר'),need_show:()=>'הופיע "צריך כיוון?"',need_open:()=>'לחצת "צריך כיוון?"',sug:e=>'בחרת הצעה מספר '+(e.i+1),sug_word:()=>'בחרת מילה מוצעת',
  j_start:()=>'התחיל מסע',j_step:e=>'צעד '+e.n+' במסע: '+(e.type==='f'?'תחושה':'דבר מהעולם')+', אחרי '+(e.ms/1000).toFixed(1)+' שנ׳',j_break:()=>'שברת את השרשרת',j_acc:e=>'דירגת את התובנה: '+({yes:'מדויק',part:'חלקית',no:'לא'}[e.a]||e.a),j_end:e=>'המסע נגמר אחרי '+e.steps+' צעדים',
- m_copy:e=>'העתקת הודעה '+e.m+' לבינה',m_apply:e=>e.ok?'הדבקת תשובה מ'+e.ai+': איכות '+e.score+', '+e.items+' פריטים':'הדבקת תשובה שלא נקראה ('+({format:'פורמט',no_history:'לבינה אין היסטוריה'}[e.why]||e.why)+')',
+ m_copy:e=>'העתקת הודעה '+e.m+' לבינה',m_apply:e=>e.ok?'הדבקת תשובה מ'+e.ai+': איכות '+e.score+', '+e.items+' פריטים':'הדבקת תשובה שלא נקראה ('+({format:'פורמט',no_history:'לבינה אין היסטוריה',step1:'זו הייתה תשובה לשלב 1',other_request:'תשובה לבקשה אחרת'}[e.why]||e.why)+')',
  m_save:e=>'נשמר במראה: '+e.added+' חדשים, '+e.merged+' מוזגו',m_state:e=>'סימנת פריט ('+e.kind+'): '+({confirmed:'נכון',rejected:'לא נכון',unlock:'שחרור נעילה'}[e.st]||e.st),m_fix:e=>'תיקנת עוצמה של פריט ('+e.kind+')',m_pairs:e=>'אוחדו '+e.n+' כפילויות',
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
