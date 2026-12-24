@@ -1,7 +1,7 @@
-/* DaSE offline + fast start (0.2.0: + meet.html, the first meeting).
+/* DaSE offline + fast start (0.2.1: + meet.html, figure languages).
    Opens at once from the copy saved on the phone, and checks for a newer version in the background.
    A new version is used from the next opening. Google sign-in, Drive and the AI go straight to the network. */
-const V = 'dase-0.2.0';
+const V = 'dase-0.2.1';
 const SHELL = ['./', 'index.html', 'meet.html', 'ds.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

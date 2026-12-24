@@ -212,21 +212,38 @@ body.inj .stage{display:none}
 .chip[aria-pressed=true]{border-color:var(--ink);font-weight:600}
 .sw{width:18px;height:18px;border-radius:50%}
 .cust input{width:44px;height:44px;border:0;padding:0;background:none;border-radius:50%}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 24px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 24px}
+.ptabs{display:flex;gap:6px;margin:4px 0 6px}
+.ptabs button{flex:1;border:1px solid var(--line);background:transparent;border-radius:16px;min-height:38px;font-size:14.5px}
+.ptabs button[aria-pressed=true]{border-color:var(--ink);font-weight:600}
+.langs{position:relative;height:92px}
+#lth{position:absolute;inset:0;width:100%;height:100%;border-radius:14px}
+.langs .lg{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.langs .lg button{border:1px solid transparent;background:transparent;border-radius:14px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:13.5px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+:root.light .langs .lg button{text-shadow:0 1px 4px rgba(255,255,255,.85)}
+.langs .lg button[aria-pressed=true]{border-color:var(--ink);font-weight:600}
+.chip .x{opacity:.5;font-size:12px;padding:0 2px}
 </style>
 <section id="panel" aria-label="כוונון">
- <div class="ph"><h2>כוונון הטבעת</h2><button class="ib" id="close" aria-label="סגור">×</button></div>
- <div class="grp">מצב</div>
- <div class="row" id="modes"></div>
- <div class="grp">צבעים</div>
- <div class="row" id="pals"></div>
- <div class="grp">צבע לכל נים (לחיצה על עיגול משנה אותו)</div>
- <div class="row" id="cust"></div>
- <div class="cols">
-  <div><div class="grp">הטבעת</div><div id="sl1"></div></div>
-  <div><div class="grp">חיות ותנועה</div><div id="sl2"></div></div>
-  <div><div class="grp">סאונד</div><div id="sl3"></div></div>
+ <div class="ph"><h2>כוונון הדמות</h2><button class="ib" id="close" aria-label="סגור">×</button></div>
+ <div class="ptabs" id="ptabs"><button data-pt="fig" aria-pressed="true">דמות</button><button data-pt="col" aria-pressed="false">צבע</button><button data-pt="snd" aria-pressed="false">סאונד</button><button data-pt="mod" aria-pressed="false">מצבים</button></div>
+ <div class="pt" data-p="fig">
+  <div class="grp">שפה</div>
+  <div class="langs"><canvas id="lth"></canvas><div class="lg" id="langs"></div></div>
+  <div class="grp">גרסאות שלך (עד 5)</div>
+  <div class="row" id="vers"></div>
+  <div class="cols" id="shape"></div>
  </div>
+ <div class="pt" data-p="col" hidden>
+  <div id="colS"></div>
+  <div class="grp">צבעים</div>
+  <div class="row" id="pals"></div>
+  <div class="grp">צבע לכל חלק (לחיצה על עיגול משנה אותו)</div>
+  <div class="row" id="cust"></div>
+  <small style="color:var(--mut);display:block;margin-top:8px">החזקה במרכז הטבעת פותחת את גלגל הצבעים · הקשה כפולה מחליפה צבעים</small>
+ </div>
+ <div class="pt" data-p="snd" hidden><div id="sl3"></div></div>
+ <div class="pt" data-p="mod" hidden><div class="row" id="modes"></div><div class="grp">כללי</div><div id="sl1"></div><div id="sl2"></div></div>
 </section>
 
 <style>
@@ -289,12 +306,22 @@ try{const r=localStorage.getItem('dase_ring_v2');if(r)S=Object.assign(S,JSON.par
 if(window.claude?.hot?.data)S=Object.assign(S,window.claude.hot.data);
 const save=()=>{try{DS.set('dase_ring_v2',JSON.stringify(S))}catch(e){}};
 window.claude?.hot?.snapshot?.(()=>S);
-window.DASE_ON_PULL=()=>{try{Object.assign(S,JSON.parse(localStorage.getItem('dase_ring_v2')||'{}'));document.documentElement.classList.toggle('light',S.light);recolor();buildPanel();if($('mirror').classList.contains('on'))renderP();presenceFromProfile()}catch(_){}};
+window.DASE_ON_PULL=()=>{try{Object.assign(S,JSON.parse(localStorage.getItem('dase_ring_v2')||'{}'));uiL();recolor();buildPanel();if($('mirror').classList.contains('on'))renderP();presenceFromProfile()}catch(_){}};
+function uiL(){document.documentElement.classList.toggle('light',!!S.light||(+S.CALM||0)>.5)}
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=id=>document.getElementById(id);
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const palColors=()=>(PAL[S.pal][1]||S.custom);
 
+// ---------- the figure's languages: each keeps its own shape settings; colours, sound and modes are shared ----------
+const LANGS=['נימים','נוזלית','קווית','ריאלית'];
+const SHAPE=['TH','FC','CO','MI','SP','BR','BD','TU','STY','VIV','GAP','LQ'];
+const DEFL=[null,{TH:.4,FC:0,CO:.7,MI:.1,SP:.25,BR:.15,BD:.6,TU:.4,STY:0,VIV:1,GAP:.5,LQ:1},{TH:.3,FC:3,CO:.45,MI:.12,SP:.5,BR:.2,BD:.6,TU:.2,STY:0,VIV:1,GAP:.35,LQ:1},{TH:.35,FC:1,CO:.5,MI:.08,SP:.3,BR:.12,BD:.6,TU:0,STY:0,VIV:1,GAP:.35,LQ:1}];
+const pickShape=o=>{const r={};SHAPE.forEach(k=>{if(o[k]!=null)r[k]=o[k]});return r};
+if(S.LANG==null)S.LANG=0;if(S.CALM==null)S.CALM=0;
+if(!S.looks){S.looks={0:pickShape(S),1:Object.assign({},DEFL[1]),2:Object.assign({},DEFL[2]),3:Object.assign({},DEFL[3])}}
+if(!Array.isArray(S.vers))S.vers=[];
+const IN={tp:[9,9],tv:[0,0],pr:0};
 const cur={},tgt={};
 ['P','TH','FC','CO','MI','SP','BR','BD','TU'].forEach(k=>{cur[k]=tgt[k]=S[k]});
 let KI=0,PA=0,PAt=0,lastKey=0,keyGap=1,dels=0,TT=99,DR=0,DRt=0,DA=0;
@@ -311,16 +338,152 @@ let gl=null;try{gl=cv.getContext('webgl',{antialias:false,premultipliedAlpha:fal
 let GLOK=!!gl,GLWHY=gl?'':'אין תמיכה בציור תלת-ממדי';
 const VS='attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}';
 const FSRC=`precision highp float;
-uniform vec2 R;uniform float T,P,TH,FC,CO,MI,SP,BR,BD,TU,PA,LT,KI,TT,TCH,DR,DA,STY,VIV;uniform vec3 K[8];uniform vec4 FP[8],FQ[8];uniform vec3 BG;uniform sampler2D NZ;
+uniform vec2 R;uniform vec2 OFF;uniform float T,P,TH,FC,CO,MI,SP,BR,BD,TU,PA,LT,KI,TT,TCH,DR,DA,STY,VIV;uniform vec3 K[8];uniform vec4 FP[8],FQ[8];uniform vec3 BG;uniform sampler2D NZ;uniform float LANG;uniform vec2 TP,TV;uniform float PR,CALM,LQ;
+const vec3 CREAM=vec3(.965,.95,.925);
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 // smooth value noise from a random texture: one lookup instead of four hashes
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(NZ,(i+f+.5)/256.).r;}
 float fbmF(vec2 p){float s=0.,a=.5;for(int i=0;i<OF;i++){s+=a*n(p);p*=2.03;a*=.5;}return s+a*.5;}
 float fbmM(vec2 p){float s=0.,a=.5;for(int i=0;i<OM;i++){s+=a*n(p);p*=2.03;a*=.5;}return s+a*.5;}
+
+vec3 envS(vec3 d){float sky=smoothstep(-.35,.95,d.y);vec3 c=mix(vec3(.04,.045,.06),vec3(.7,.74,.8),sky*sky);
+ vec2 a=d.xy-vec2(-.45,.55),b=d.xy-vec2(.55,.3);c+=vec3(1.)*exp(-dot(a,a)*14.)*1.5+vec3(.9,.95,1.)*exp(-dot(b,b)*30.)*.7;return c;}
+float dropS(vec2 p,float Rb){float r=length(p),a=atan(p.y,p.x);
+ float slow=TU*(.035*sin(a*2.+T*.35)+.022*sin(a*3.-T*.27)+.014*sin(a*5.+T*.5));
+ float SPe=SP+exp(-TT*2.6)*TCH*.6;
+ float trem=SPe*(.006*sin(a*11.+T*(9.+SP*8.))+.004*sin(a*17.-T*13.));
+ vec2 q=p-TP;float g=exp(-dot(q,q)/.012);float tl=length(TP);vec2 td=TP/max(tl,1e-3);vec2 pd=p/max(r,1e-3);
+ float live=TCH*exp(-TT*.35);
+ float pull=clamp(tl-Rb,0.,.35)*pow(max(dot(pd,td),0.),6.)*.75*live*(.35+PR*.65);
+ float dent=PR*.06*g*step(tl,Rb*1.15);
+ float wv=length(TV);float smear=max(dot(pd,TV/max(wv,1e-3)),0.)*min(wv,1.5)*.035*TCH;
+ float d=r-(Rb*(1.-.08*PR)+slow+trem+pull+smear)+dent;
+ if(FC>.5&&FC<1.5){float rh=Rb*(.36+.12*(1.-TH))+TU*.02*sin(a*3.+T*.4)+trem*.6;d=max(d,rh-r);}
+ if(FC>1.5){for(int i=0;i<3;i++){float fi=float(i);float an=fi*2.0944+T*.08;vec2 hc=vec2(cos(an),sin(an))*Rb*.48;float rh=Rb*.17*(1.+.15*sin(T*.6+fi*2.));d=max(d,rh-length(p-hc));}}
+ return d;}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float bodyS(vec2 p,float Rb){float r=length(p),a=atan(p.y,p.x);
+ float w=TU*(.04*sin(a*2.+T*.3)+.03*sin(a*3.-T*.23)+.02*sin(a*5.+T*.41))+(SP+exp(-TT*2.6)*TCH*.6)*.006*sin(a*11.+T*12.);
+ vec2 q=p-TP;float dent=PR*.06*exp(-dot(q,q)/.012)*step(length(TP),Rb*1.15);
+ float d=r-(Rb*.8*(1.-.08*PR)+w)+dent;
+ for(int i=0;i<3;i++){float fi=float(i);float an=T*(.12+.05*fi)*(1.+BR)+fi*2.1;vec2 c=vec2(cos(an),sin(an))*Rb*(.3+.1*TU);d=smin(d,length(p-c)-Rb*.58+dent,.12);}
+ return d;}
+float splashS(vec2 p,float Rb){float r=length(p),a=atan(p.y,p.x);vec2 dir=vec2(cos(a),sin(a));
+ float R1=Rb*1.12+TU*.03*sin(a*3.+T*.3)+(SP+exp(-TT*2.6)*TCH*.6)*.005*sin(a*13.+T*11.);
+ float th=(.026+TH*.05)*(.6+.8*fbmF(dir*2.+vec2(T*.05,1.)));
+ float spk=smoothstep(.48,.75,fbmF(dir*4.+vec2(-T*.05,T*.035)))*(.05+TU*.09);
+ float d=abs(r-R1)-th;
+ d=smin(d,max(r-(R1+th+spk),R1-r),.035);
+ vec2 q=p-TP;d-=PR*.03*exp(-dot(q,q)/.01);
+ return d;}
+float blobS(vec2 p,float Rb){
+ float d=LQ<.5?dropS(p,Rb):(LQ>1.5&&LQ<2.5)?splashS(p,Rb):bodyS(p,Rb);
+ float nb=floor(DR*7.+.5);float base=(LQ>1.5&&LQ<2.5)?1.25:.55;
+ for(int i=0;i<7;i++){float fi=float(i);if(fi>=nb)break;vec4 fp=FP[i],fq=FQ[i];
+  float cyc=.5+.5*sin(T*(.16+.12*fq.y)*(1.+BR*2.)+fq.z*2.);
+  float an=fq.z*3.+T*(.07+.09*fq.y)*(mod(fi,2.)<.5?1.:-1.);
+  vec2 c=vec2(cos(an),sin(an))*Rb*(base+cyc*(.45+DR*.8));
+  float rr=Rb*(.1+.12*fp.y/1.25)*(1.-.35*cyc);
+  d=smin(d,length(p-c)-rr,.05*(1.-cyc*.75)+.006);}
+ d=smin(d,length(p-TP)-.05*PR,.09*PR+.001);
+ return d;}
+float blobH(vec2 p,float Rb,float T0){float k=clamp(-blobS(p,Rb)/T0,0.,1.);return T0*sqrt(k*(2.-k));}
+vec4 liquidL(vec2 p,float R0,inout vec3 bg){float r=length(p),a=atan(p.y,p.x);
+ float shk=exp(-TT*1.4)*TCH;float Rb=R0*.82;float T0=((LQ>.5&&LQ<1.5)?.085:LQ>2.5?.05:.035+TH*.07)*(1.+PR*.6);
+ float sd=blobS(p,Rb);vec3 col0=K[3];
+ float o1=max(sd,0.);
+ if(LQ<1.5){float rip=.35*sin(o1*80.-T*2.2)*exp(-o1*12.)*(.3+SP)+shk*1.2*sin(o1*70.-TT*9.)*exp(-abs(o1-TT*.25)*14.);
+  bg+=(LT>.5?-.05:.07)*mix(col0,vec3(1.),.4)*max(rip,0.)*smoothstep(0.,.01,o1)*(1.-CALM);}
+ if(sd>.004)return vec4(0.);
+ float e=.002;float h0=blobH(p,Rb,T0),hx=blobH(p+vec2(e,0.),Rb,T0),hy=blobH(p+vec2(0.,e),Rb,T0);
+ vec3 nn=normalize(vec3(-(hx-h0)/e,-(hy-h0)/e,1.));float k=h0/T0;
+ float CN=1.+floor(CO*3.99);
+ float fl=fbmF(p*2.4+vec2(T*.05,-T*.04)*(1.+BR*3.)+fbmF(p*1.6-T*.03)*1.5);
+ if(LQ>1.5&&LQ<2.5)fl=.5+.5*sin(a+T*.12+fbmF(p*3.)*2.5);
+ float f=clamp(fl*1.6-.3,0.,1.)*(CN-1.);if(LQ>1.5&&LQ<2.5)f=fl*(CN-1.);
+ vec3 c=mix(K[0],K[2],clamp(f,0.,1.));c=mix(c,K[5],clamp(f-1.,0.,1.));c=mix(c,K[7],clamp(f-2.,0.,1.));
+ c=CN<1.5?col0:c;
+ vec2 tq=p-TP;c=mix(c,c.gbr*1.1,exp(-dot(tq,tq)/.02)*TCH*exp(-TT*.4)*(.5+PR*.5));
+ vec3 L=normalize(vec3(-.45,.55,.7));float dif=max(dot(nn,L),0.);
+ float spec=pow(max(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.),70.)*1.3;
+ float fr=.03+.97*pow(1.-nn.z,3.);vec3 rd=reflect(vec3(0.,0.,-1.),nn);
+ vec3 o;
+ if(LQ<.5){
+  vec3 water=LT>.5?bg*mix(vec3(1.),c,.35+.45*k)*(.85+.15*dif)+envS(rd)*fr*.3+vec3(spec):c*(.18+.5*dif)*(.4+.6*k)+c*.25*k+envS(rd)*fr*.9+vec3(spec);
+  vec3 merc=envS(rd)*mix(vec3(1.),c*1.25+.2,.35)+vec3(spec)*.4;
+  vec3 irid=.5+.5*cos(6.2832*(k*1.2+fr*2.+fl+vec3(0.,.33,.67)));
+  o=mix(water,merc,STY);o=mix(o,o*.5+irid*(.25+.5*(1.-k)),MI*.8);}
+ else if(LQ<1.5){ // soap / glass bubbles: see-through, thin-film colours on the edges
+  vec3 film=.5+.5*cos(6.2832*(fr*1.3+nn.x*.35+nn.y*.25+vec3(0.,.33,.67)+K[3].r*2.+T*.02));film=mix(film,c,.45-.3*MI);
+  vec3 env=envS(rd);
+  o=LT>.5?bg*(.86+.1*k)+film*(.12+.7*fr)+env*fr*.25*STY+vec3(spec):bg*.3+film*(.22+.95*fr)+c*(.18+.2*k)+env*fr*(.2+.6*STY)+vec3(spec)*1.2;}
+ else if(LQ<2.5){ // thick glossy paint
+  o=c*(.32+.78*dif)+vec3(spec)*1.1+c*fr*.35+envS(rd)*fr*.25*STY;}
+ else{ // flat, layered, no light: shapes and colour
+  float sd2=blobS(p*1.07+vec2(.012,-.018),Rb);
+  o=mix(c*.72,mix(c*1.12+.06,vec3(1.),.08),smoothstep(.003,-.002,sd2));
+  o+=vec3(.9)*smoothstep(.002,-.002,blobS((p-vec2(-.06,.07))*2.2,Rb))*.18;}
+ o*=mix(.3,1.,P)*VIV;
+ vec3 cb=mix(vec3(.9),vec3(1.),dif*.7+.3)+vec3(spec)*.25;if(LQ>2.5)cb=vec3(.99);cb=mix(cb,vec3(.5,.49,.48),smoothstep(-.012,-.003,sd));o=mix(o,cb,CALM);
+ return vec4(o,smoothstep(.003,-.002,sd));}
+vec3 neonL(vec2 p,float R0,out vec3 ab){float r=length(p),a=atan(p.y,p.x);vec3 col=vec3(0.);ab=vec3(0.);
+ float w=.0012+TH*.006,sp=.006+DR*.05;
+ for(int i=0;i<8;i++){float fi=float(i);if(fi>=FC)break;vec4 fp=FP[i],fq=FQ[i];
+  float ri=R0+(fi-(FC-1.)*.5)*sp*(.55+.9*fq.w)+fp.z*.8+.012*sin(T*.17*fq.y+fq.z);
+  vec2 cc=vec2(sin(fq.z*1.7+T*.05*fq.y),cos(fq.z*2.3-T*.04))*(.008+.02*fq.x/3.5)*(.6+TU);
+  vec2 q=p-cc;float sq=1.+.07*sin(fq.z*3.);float ax=fq.z+T*.03;vec2 qa=vec2(cos(ax)*q.x+sin(ax)*q.y,-sin(ax)*q.x+cos(ax)*q.y);qa.x*=sq;
+  float rq=length(qa),aq=atan(qa.y,qa.x)+ax;
+  float ds=mod(fi,2.)<.5?1.:-1.;
+  float rot=T*(.08+BR*1.1)*fq.y*ds+fq.z;
+  float ext=mix(.45,.97,CO)*(.8+.2*fq.w);
+  float ang=mod((aq-rot)*ds,6.2832)/6.2832;
+  float wob=TU*.012*sin(aq*(3.+fi)+T*.7*fq.y+fq.z);
+  {float tl=length(TP),ta=atan(TP.y,TP.x),dg=abs(atan(sin(aq-ta),cos(aq-ta)));wob+=(tl-ri)*.55*exp(-dg*dg*6.)*TCH*exp(-TT*.45)*(.3+PR*.7)+exp(-TT*2.)*TCH*.012*sin(aq*6.+TT*20.+fi);}
+  float d=abs(rq-ri-wob);
+  float m=ang<ext?pow(ang/ext,1.4):0.;
+  float core=exp(-d*d/(w*w)),glow=(w*.9)/(d+.003)*(.22+MI*.6);
+  vec3 c=mix(K[0],K[7],.5+.5*sin(a+fq.z));
+  float I=(core*1.3+glow)*m;
+  float ah=rot+ext*6.2832*ds;float hr=ri+TU*.012*sin(ah*(3.+fi)+T*.7*fq.y+fq.z);vec2 hq=vec2(cos(ah-ax)*hr/sq,sin(ah-ax)*hr);vec2 hp=cc+vec2(cos(ax)*hq.x-sin(ax)*hq.y,sin(ax)*hq.x+cos(ax)*hq.y);float hd=length(p-hp);
+  float hI=(.00002+.00004*SP)/(hd*hd+.000018);
+  col+=c*I+mix(c,vec3(1.),.5)*hI;ab+=(1.-c*.9)*(I+hI*.6);}
+ for(int i=0;i<NSP;i++){float fi=float(i);float h1=h(vec2(fi,1.3)),h2=h(vec2(fi,7.1)),h3=h(vec2(fi,3.7));
+  float life=fract(T*(.05+.07*h2)+h1);float ang=h1*6.2832+T*.04*(h2-.5);
+  vec2 q=vec2(cos(ang),sin(ang))*(R0+(h3-.5)*.12+life*.05);float dd=length(p-q);
+  float sI=.0000022/(dd*dd+.0000025)*sin(life*3.1416)*SP;vec3 sc=mix(K[0],K[7],h3);col+=sc*sI;ab+=(1.-sc*.9)*sI*.6;}
+ float bx=(r-R0)/.1;float hz=exp(-bx*bx)*MI*.22;vec3 hc=mix(K[0],K[7],.5+.5*sin(a+T*.05));col+=hc*hz;ab+=(1.-hc*.9)*hz*.5;
+ float pr=mix(.25,1.,P);ab*=pr;return col*pr;}
+vec4 ringR(vec2 p,float R0,float tr,float ph,vec3 bg0){float r=length(p),a=atan(p.y,p.x);vec2 dir=vec2(cos(a),sin(a));
+ float wob=TU*.025*sin(a*3.+T*.25+ph)+TU*.012*sin(a*5.-T*.18+ph*2.);
+ {float ta=atan(TP.y,TP.x),dg=abs(atan(sin(a-ta),cos(a-ta)));wob+=exp(-TT*1.8)*TCH*.03*sin(a*3.+ph*2.+TT*22.)+(length(TP)-R0)*.3*exp(-dg*dg*5.)*PR;}
+ float d=r-(R0+wob),ad=abs(d);if(ad>tr+.004)return vec4(0.);
+ float z=sqrt(max(tr*tr-d*d,0.));vec3 nn=normalize(vec3(dir*d,z+1e-4));
+ vec3 rd=reflect(vec3(0.,0.,-1.),nn);float fr=.04+.96*pow(1.-nn.z,5.);vec3 tint=K[3];
+ vec3 metal=envS(rd)*mix(vec3(.95),tint*1.2+.15,.55);
+ float th=z/tr;vec3 glass=LT>.5?bg0*mix(vec3(1.),tint*.8,.12+.6*pow(1.-th,1.5))+envS(rd)*fr*.6:bg0*.8+tint*pow(1.-th,1.5)*.55+tint*.06+envS(rd)*fr*1.8;
+ glass=mix(glass,mix(vec3(.85,.9,.95),tint,.3)*(.45+.55*nn.z)+envS(rd)*.12,MI*.8);
+ vec3 c=mix(glass,metal,STY);
+ vec3 L=normalize(vec3(-.45,.55,.7));c+=vec3(1.)*pow(max(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.),mix(80.,12.,MI))*mix(1.2,.35,MI);
+ c*=VIV*mix(.3,1.,P);vec3 cb=mix(vec3(.9),vec3(1.),nn.z*.6+.4)+vec3(1.)*pow(max(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.),40.)*.2;cb=mix(cb,vec3(.5,.49,.48),smoothstep(tr-.009,tr-.002,ad));c=mix(c,cb,CALM);
+ return vec4(c,smoothstep(tr+.002,tr-.002,ad));}
+vec4 realL(vec2 p,float R0,inout vec3 bg){float n=max(FC,1.);float tr=(.02+TH*.07)/mix(1.,1.7,step(1.5,n));
+ vec3 bg0=bg;float shd=0.;vec3 col=vec3(0.);float al=0.;
+ for(int i=0;i<5;i++){float fi=float(i);if(fi>=n)break;vec4 fq=FQ[i];
+  vec2 cc=n>1.5?vec2(cos(fq.z+T*.05*fq.y),sin(fq.z*1.3+T*.04))*(.012+.025*fq.w):vec2(0.);
+  float Ri=R0*(1.-.04*(n-1.))+(fi-(n-1.)*.5)*tr*(1.1+DR*1.2);
+  vec2 ps=p-cc-vec2(.022,-.038);float ds=abs(length(ps)-Ri)-tr*.8;shd=max(shd,exp(-max(ds,0.)*max(ds,0.)/.0016));
+  vec4 rc=ringR(p-cc,Ri,tr,fq.z,bg0);col=mix(col,rc.rgb,rc.a);al=max(al,rc.a);}
+ bg*=1.-(LT>.5?.32:.6)*shd;return vec4(col/max(al,1e-3),al);}
+vec3 calmI(float I){float core=smoothstep(.45,.9,I),rim=smoothstep(.14,.42,I);return mix(CREAM-vec3(.31,.32,.34)*rim*(1.-core),vec3(1.),core);}
 void main(){
- vec2 p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y);
+ vec2 p=(gl_FragCoord.xy-OFF-.5*R)/min(R.x,R.y);
  p.y-=.06;
  float r=length(p),a=atan(p.y,p.x);vec2 dir=vec2(cos(a),sin(a));
+ if(LANG>.5){float shk=exp(-TT*1.6)*TCH;float R0=.28*(1.+BD*.05*sin(T*BR*6.2832))+shk*.02;vec3 bg=mix(BG,CREAM,CALM),o;
+  if(LANG<1.5){if(LT<.5)bg+=K[3]*.035*exp(-r*r*5.);vec4 L=liquidL(p,R0,bg);o=mix(bg,L.rgb+(LT<.5?vec3(0.):vec3(0.)),L.a);}
+  else if(LANG<2.5){vec3 ab;vec3 c=neonL(p,R0,ab);c=max(vec3(0.),mix(vec3(dot(c,vec3(.3,.59,.11))),c,VIV));float mx=max(max(c.r,c.g),c.b)+1e-4;vec3 tm=c/mx*(1.-exp(-mx*1.8))+vec3(max(0.,mx-1.5)*.07);o=LT>.5?BG*exp(-ab*1.5*VIV):BG+tm;o=mix(o,calmI(mx),CALM);}
+  else{bg+=LT>.5?vec3(.03)*exp(-r*r*3.):vec3(.05,.055,.065)*exp(-r*r*3.);vec4 L=realL(p,R0,bg);o=mix(bg,L.rgb,L.a);}
+  gl_FragColor=vec4(o,1.);return;}
  float br=sin(T*BR*6.2832);
  float sh=exp(-TT*1.6)*TCH;
  float R0=.28*(1.+BD*.05*br)+KI*.006+sh*.02;
@@ -385,6 +548,7 @@ void main(){
  vec3 o;
  if(LT>.5)o=BG*exp(-ab*1.5*VIV);
  else{o=BG+tm;if(STY>.5)o+=avg*.045*smoothstep(.8,0.,r);}
+ o=mix(o,calmI(mx),CALM);
  gl_FragColor=vec4(o,1.);
 }`;
 function shd(t,src){const x=gl.createShader(t);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)){GLWHY=(gl.getShaderInfoLog(x)||'shader').split('\n')[0].slice(0,90);console.log(gl.getShaderInfoLog(x))}return x}
@@ -401,7 +565,7 @@ function mkProg(){if(!gl)return;const L=QL[qLevel()];
  if(PRG)gl.deleteProgram(PRG);PRG=pr;gl.useProgram(pr);
  if(!U._b){U._b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,U._b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)}
  const loc=gl.getAttribLocation(pr,'v');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
- 'R T P TH FC CO MI SP BR BD TU PA LT KI TT TCH DR DA STY VIV BG'.split(' ').forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+ 'R OFF T P TH FC CO MI SP BR BD TU PA LT KI TT TCH DR DA STY VIV BG LANG TP TV PR CALM LQ'.split(' ').forEach(k=>U[k]=gl.getUniformLocation(pr,k));
  U.K=gl.getUniformLocation(pr,'K');U.FP=gl.getUniformLocation(pr,'FP');U.FQ=gl.getUniformLocation(pr,'FQ');
  if(!U._t){const N=256,b=new Uint8Array(N*N);for(let i=0;i<b.length;i++)b[i]=Math.random()*256|0;U._t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,U._t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,N,N,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,b);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -487,6 +651,17 @@ function ringPos(x,y){const m=m0(),cx=innerWidth/2,cy=innerHeight/2-.06*m;const 
 const c01=v=>Math.max(0,Math.min(1,v));const pct=v=>Math.round(v*100)+'%';
 function show(t,ms){const e=$('echo');e.style.opacity=1;e.textContent=t;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,ms||1400)}
 function setP(k,v){S[k]=v;if(k in tgt)tgt[k]=v;const r=$('r_'+k);if(r){r.value=v;$('o_'+k).textContent=fmt(v)}clearTimeout(saveT);saveT=setTimeout(save,400)}
+function setLang(l,quiet){l=+l;if(l===(S.LANG||0)&&!quiet)return;S.looks[S.LANG||0]=pickShape(S);
+ Object.assign(S,DEFL[l]||{},S.looks[l]||{});S.LANG=l;for(const k in tgt){tgt[k]=S[k];cur[k]=k==='FC'?S[k]:cur[k]}
+ save();if($('panel').classList.contains('on'))buildPanel();if(!quiet){show(LANGS[l]);TT=0;KI=1;bloom();vib([8,30,8])}DS.log('lang',{l})}
+function hsv2hex(h,s,v){h=((h%1)+1)%1;const f=n=>{const k=(n+h*6)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0')};return '#'+f(5)+f(3)+f(1)}
+// the figure shaped in the first meeting becomes the ring
+function applyChar(ch){if(!ch||!ch.final)return;const f=ch.final,l=f.LANG||0;const look=Object.assign({},DEFL[l]||pickShape(S),pickShape(f));if(l===1&&f.LQ==null)look.LQ=0;
+ const spr=l===2?.032:.022,hue=f.HUE==null?.6:f.HUE,hs=f.HS==null?.55:f.HS;const cust=Array.from({length:8},(_,i)=>hsv2hex(hue+(i-3.5)*spr,Math.min(1,hs*(.85+.3*((i*37)%7)/7)),.95-.05*(i%3)));
+ S.meetLook={LANG:l,look,custom:cust};S.looks[l]=look;S.custom=cust;S.pal=PAL.length-1;recolor();
+ S.meet={id:ch.id||'',at:ch.at||'',lang:ch.lang||'',sig:ch.signature||'',kept:ch.kept||[],miss:ch.miss,sound:ch.sound?ch.sound.template:'',water:ch.water&&ch.water.metrics?(m=>({tap:(m.touches||{}).tap,drag:(m.touches||{}).drag,hold:(m.touches||{}).hold,gap:m.medianIntervalMs,speed:m.avgVelocityPxS,cover:m.spatialCoveragePct,first:m.initialLatencyMs,daseTaps:m.daseTaps,daseHoldMs:m.daseHoldMs,seeks:m.seeks,seekAns:m.seekAnswered,echoes:m.echoes,leadJoined:m.leadJoined,leadAcc:m.leadAccuracy,mimicWatched:m.mimicWatched,harass:m.harassEvents,stress:m.stressPeak}))(ch.water.metrics):null};
+ setLang(l,true);save()}
+window.__daseRing={applyChar,setLang,hasMeet:()=>!!S.meetLook};
 let lastStep={};
 function tick(k,v){const st=Math.round(v*10);if(lastStep[k]!==st){lastStep[k]=st;vib(4)}}
 cv.addEventListener('pointerdown',e=>{
@@ -494,8 +669,8 @@ cv.addEventListener('pointerdown',e=>{
  try{cv.setPointerCapture(e.pointerId)}catch(_){}
  if(!A.ctx)startAudio();
  ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(ptr.size===2){const [p1,p2]=[...ptr.values()];g={mode:'pinch',d0:Math.hypot(p1.x-p2.x,p1.y-p2.y),fc0:S.FC};clearTimeout(holdT);DRt=0;return}
- const q=ringPos(e.clientX,e.clientY);
+ if(ptr.size===2){const [p1,p2]=[...ptr.values()];g={mode:'pinch',d0:Math.hypot(p1.x-p2.x,p1.y-p2.y),fc0:S.FC,gp0:Math.round((S.GAP==null?.5:S.GAP)*7)};clearTimeout(holdT);DRt=0;return}
+ const q=ringPos(e.clientX,e.clientY);IN.tp=[q.r*Math.cos(q.a),q.r*Math.sin(q.a)];IN.t0=performance.now();
  g={mode:'tap',x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,la:q.a,q};
  down=true;DA=q.a;
  clearTimeout(holdT);holdT=setTimeout(()=>{if(g&&g.mode==='tap'){if(g.q.r<.17){g.mode='wheel';openWheel(g.lx,g.ly)}else{g.mode='hold';show('נוכחות מעמיקה',900)}}},650);
@@ -503,17 +678,20 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
  if(!ptr.has(e.pointerId)||!g)return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(g.mode==='pinch'){if(ptr.size<2)return;const [p1,p2]=[...ptr.values()];const d=Math.hypot(p1.x-p2.x,p1.y-p2.y);
-  const fc=Math.max(1,Math.min(8,Math.round(g.fc0+(d-g.d0)/45)));
-  if(fc!==S.FC){setP('FC',fc);show('נימים: '+fc);vib(6);pluck(true);if($('panel').classList.contains('on'))buildPanel()}return}
+  const LG=S.LANG||0;if(LG===1){const nb=Math.max(0,Math.min(7,Math.round(g.gp0+(d-g.d0)/45)));if(nb!==Math.round((S.GAP||0)*7)){S.GAP=nb/7;show('בועות: '+nb);vib(6);pluck(true);clearTimeout(saveT);saveT=setTimeout(save,400)}return}
+  const fc=Math.max(1,Math.min(LG===3?5:8,Math.round(g.fc0+(d-g.d0)/45)));
+  if(fc!==S.FC){setP('FC',fc);show((['נימים','','קשתות','טבעות'][LG])+': '+fc);vib(6);pluck(true);if($('panel').classList.contains('on'))buildPanel()}return}
  if(g.mode==='wheel'){cwMove(e.clientX,e.clientY);return}
  if(g.mode==='tap'){if(Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<8)return;clearTimeout(holdT);g.mode='drag'}
  if(g.mode!=='drag')return;
  const dx=e.clientX-g.lx,dy=e.clientY-g.ly,q=ringPos(e.clientX,e.clientY);DA=q.a;DRt=1;
+ {const np=[q.r*Math.cos(q.a),q.r*Math.sin(q.a)],nt=performance.now(),ddt=Math.max(8,nt-(IN.t0||nt))/1000;IN.tv=[IN.tv[0]*.6+(np[0]-IN.tp[0])/ddt*.4,IN.tv[1]*.6+(np[1]-IN.tp[1])/ddt*.4];IN.tp=np;IN.t0=nt}
+ const LGd=S.LANG||0,LB=(k,i)=>({CO:['','כמה צבעים','אורך קשת',''],MI:['','ברק','זוהר','כפור'],TU:['','עיוות','רעד','גליות'],GAP:['','','','רווח']})[k][i];
  let da=q.a-g.la;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
  const mv=Math.hypot(dx,dy),tang=Math.abs(da)*q.r*m0();
- if(q.r>.12&&q.r<.5&&mv>1&&tang/mv>.8){const v=c01(S.TU+da*.08);setP('TU',v);tick('TU',v);show('מערבולת '+pct(v))}
- else if(Math.abs(dx)>Math.abs(dy)){const v=c01(S.CO+dx/300);setP('CO',v);tick('CO',v);show(v>.5?'מתאחדים '+pct(v):'נפרדים '+pct(1-v))}
- else{const v=c01(S.MI-dy/350);setP('MI',v);setP('TH',c01(S.TH-dy/700));tick('MI',v);show('רכות '+pct(v))}
+ if(q.r>.12&&q.r<.5&&mv>1&&tang/mv>.8){const v=c01(S.TU+da*.08);setP('TU',v);tick('TU',v);show((LGd?LB('TU',LGd):'מערבולת')+' '+pct(v))}
+ else if(Math.abs(dx)>Math.abs(dy)){if(LGd===3){const v=c01((S.GAP||0)+dx/300);S.GAP=v;tick('GAP',v);show('רווח '+pct(v));clearTimeout(saveT);saveT=setTimeout(save,400)}else if(LGd===1){const v=c01(S.CO+dx/300);setP('CO',v);tick('CO',v);show('צבעים: '+(1+Math.floor(v*3.99)))}else{const v=c01(S.CO+dx/300);setP('CO',v);tick('CO',v);show(LGd?LB('CO',LGd)+' '+pct(v):(v>.5?'מתאחדים '+pct(v):'נפרדים '+pct(1-v)))}}
+ else{const v=c01(S.MI-dy/350);setP('MI',v);setP('TH',c01(S.TH-dy/700));tick('MI',v);show((LGd?LB('MI',LGd):'רכות')+' '+pct(v))}
  g.lx=e.clientX;g.ly=e.clientY;g.la=q.a;
 });
 function up(e){
@@ -934,7 +1112,7 @@ const PRE=[['שקט',{FC:3,TH:.1,MI:.6,CO:.8,SP:.15,TU:.05,BR:.08,VIV:1.2,pal:3,
 let dsel='pad';
 const slDef=k=>SL.find(s=>s[0]===k);
 function applyPreset(o){for(const k in o){if(k==='pal'){S.pal=o.pal;recolor()}else if(typeof o[k]==='boolean'){S[k]=o[k]}else setP(k,o[k])}
- document.documentElement.classList.toggle('light',S.light);save();buildPanel();KI=1;TT=.3;bloom()}
+ uiL();save();buildPanel();KI=1;TT=.3;bloom()}
 function dockChips(){$('dchips').innerHTML=DCH.map(c=>`<button data-dc="${c[0]}" aria-pressed="${dsel===c[0]}">${c[1]}</button>`).join('')}
 function dockCtl(){const c=$('dctl');const k=dsel;
  if(k==='pad'){c.innerHTML=`<div id="pad"><span style="top:6px;left:50%;transform:translateX(-50%)">רך ומאובך</span><span style="bottom:6px;left:50%;transform:translateX(-50%)">חד ונקי</span><span style="top:50%;right:8px;transform:translateY(-50%)">נפרדים</span><span style="top:50%;left:8px;transform:translateY(-50%)">מתאחדים</span><div id="ball"></div></div>`;placeBall();return}
@@ -942,8 +1120,8 @@ function dockCtl(){const c=$('dctl');const k=dsel;
  if(k==='colors'){c.innerHTML='<div class="presets">'+PAL.map((p,i)=>{const cc=p[1]||S.custom;return `<button data-p2="${i}" style="${S.pal===i?'border-color:var(--ink)':''}"><span class="sw" style="display:inline-block;vertical-align:middle;background:conic-gradient(${cc.concat(cc[0]).join(',')})"></span> ${p[0]}</button>`}).join('')+'</div>';return}
  if(k==='Q'){const L=[['auto','אוטומטי','מתאים את עצמו לטלפון'],['low','חסכוני','חוסך סוללה'],['mid','מאוזן',''],['high','מלא','הכי עשיר']];
   c.innerHTML='<div class="presets">'+L.map(q=>`<button data-q="${q[0]}" style="${S.Q===q[0]?'border-color:var(--ink)':''}">${q[1]}</button>`).join('')+'</div><small style="color:var(--mut)">'+(S.Q==='auto'?'כרגע: '+({low:'חסכוני',mid:'מאוזן',high:'מלא'})[QA]+(RS<1?' · רזולוציה '+Math.round(RS*100)+'%':''):'')+'</small>';return}
- if(k==='STY'||k==='light'){S[k]=!S[k];document.documentElement.classList.toggle('light',S.light);save();buildPanel();dsel='pad';dockChips();dockCtl();return}
- if(k==='more'){$('dock').classList.remove('on');$('panel').classList.add('on');dsel='pad';return}
+ if(k==='STY'||k==='light'){S[k]=!S[k];uiL();save();buildPanel();dsel='pad';dockChips();dockCtl();return}
+ if(k==='more'){$('dock').classList.remove('on');buildPanel();$('panel').classList.add('on');dsel='pad';return}
  const d=slDef(k);if(!d){c.innerHTML='';return}
  c.innerHTML=`<div class="lab"><span>${d[2]}</span><span id="dv">${fmt(S[k])}</span></div><input type="range" id="dr" min="${d[3]}" max="${d[4]}" step="${d[5]}" value="${S[k]}" aria-label="${d[2]}"><small style="color:var(--mut)">${d[7]||''}</small>`;
 }
@@ -1032,18 +1210,55 @@ function applyPairs(raw){const j=JSON.parse(cleanJSON(raw));const p=loadP();let 
  saveP(p);return n}
 
 // ---------- panel ----------
-$('tune').onclick=()=>$('panel').classList.add('on');
+$('tune').onclick=()=>{buildPanel();$('panel').classList.add('on')};
 $('tagm').onclick=()=>openMirror();
 $('close').onclick=()=>$('panel').classList.remove('on');
 const fmt=v=>Number.isInteger(+v)?v:(+v).toFixed(2);
-function buildPanel(){
- ['sl1','sl2','sl3'].forEach(g=>$(g).innerHTML=SL.filter(s=>s[1]===g).map(s=>`<div class="sl"><label for="r_${s[0]}">${s[2]}</label><output id="o_${s[0]}">${fmt(S[s[0]])}</output><input type="range" id="r_${s[0]}" data-k="${s[0]}" min="${s[3]}" max="${s[4]}" step="${s[5]}" value="${S[s[0]]}">${s[7]?`<small>${s[7]}</small>`:''}</div>`).join(''));
- $('pals').innerHTML=PAL.map((p,i)=>{const c=p[1]||S.custom;return `<button class="chip" data-p="${i}" aria-pressed="${S.pal===i}"><span class="sw" style="background:conic-gradient(${c.concat(c[0]).join(',')})"></span>${p[0]}</button>`}).join('')+`<button class="chip" data-mix="1">ערבב צבעים</button><button class="chip" data-shape="1">ערבב צורות נימים</button>`;
+const SPEC={
+ 0:[{n:'צורה',i:[['s','FC','מספר נימים',1,8,1,'טבעת אחת ← נימים רבים'],['s','TH','עובי',0,1,.01,'קו לייזר ← הילה רחבה'],['s','CO','התלכדות',0,1,.01,'נפרדים ← מתאחדים'],['s','TU','מערבולת',0,1,.01,'רגוע ← סוער']]},
+    {n:'אווירה',i:[['s','MI','ערפל',0,1,.01,'קצה נקי ← אור מאובך'],['s','SP','ניצוצות',0,1,.01,''],['c','STY','סגנון',[[0,'אור'],[1,'אנימה']]]]},
+    {n:'נשימה',i:[['s','BR','קצב נשימה',.03,.3,.01,'0.1 = שש נשימות בדקה'],['s','BD','עומק נשימה',0,1,.01,'']]}],
+ 1:[{n:'סוג הנוזל',i:[['c','LQ','',[[1,'בועות'],[0,'טיפה'],[2,'התזה'],[3,'שטוח']]],['s','GAP','בועות שנפרדות וחוזרות',0,1,.01,'גם בצביטה בשתי אצבעות'],['c','FC','חורים (בטיפה)',[[0,'שלמה'],[1,'חור'],[3,'שלושה']]]]},
+    {n:'צורה ותנועה',i:[['s','TH','עובי',0,1,.01,''],['s','TU','עיוות',0,1,.01,''],['s','SP','רטט',0,1.2,.01,''],['s','BR','נשימה וזרימה',.03,.5,.01,'']]},
+    {n:'חומר',i:[['s','STY','שקוף ← מראה',0,1,.01,''],['s','MI','ברק שמן',0,1,.01,''],['s','CO','כמה צבעים',0,1,.01,'מצבע אחד ועד ארבעה שזורמים בפנים']]}],
+ 2:[{n:'מבנה',i:[['s','FC','קשתות',1,8,1,''],['s','GAP','רווח בין הקשתות',0,1,.01,''],['s','CO','אורך קשת',0,1,.01,''],['s','TH','עובי קו',0,1,.01,'']]},
+    {n:'תנועה ואור',i:[['s','BR','סיבוב',.03,.5,.01,''],['s','TU','רעד',0,1,.01,''],['s','MI','זוהר',0,1,.01,''],['s','SP','שביטים וחלקיקים',0,1.2,.01,'']]}],
+ 3:[{n:'טבעות',i:[['s','FC','כמה טבעות',1,5,1,''],['s','GAP','רווח',0,1,.01,''],['s','TH','עובי',0,1,.01,''],['s','TU','גליות',0,1,.01,'']]},
+    {n:'חומר',i:[['s','STY','זכוכית ← מתכת',0,1,.01,''],['s','MI','כפור',0,1,.01,''],['s','BR','קצב נשימה',.03,.3,.01,''],['s','BD','עומק נשימה',0,1,.01,'']]}]};
+const slH=(k,lab,mn,mx,st,hint)=>{const v=S[k]==null?0:+S[k];return `<div class="sl"><label for="r_${k}">${lab}</label><output id="o_${k}">${k==='CO'&&(S.LANG||0)===1?(1+Math.floor(v*3.99)):fmt(v)}</output><input type="range" id="r_${k}" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}">${hint?`<small>${hint}</small>`:''}</div>`};
+const slS=s=>slH(s[0],s[2],s[3],s[4],s[5],s[7]);
+function buildPanel(){const LG=S.LANG||0;
+ $('sl1').innerHTML=SL.filter(s=>s[0]==='P'||s[0]==='TCH').map(slS).join('');$('sl2').innerHTML='';
+ $('sl3').innerHTML=SL.filter(s=>s[1]==='sl3').map(slS).join('');
+ $('colS').innerHTML='<div class="cols"><div>'+slH('CALM','מופרע ← שקט',0,1,.01,'בקצה השקט: רקע שמנת, דמות לבנה עם קו מתאר')+'</div><div>'+slS(SL.find(s=>s[0]==='VIV'))+'</div></div>';
+ $('langs').innerHTML=LANGS.map((n,i)=>`<button data-lang="${i}" aria-pressed="${LG===i}">${n}</button>`).join('');
+ $('vers').innerHTML=S.vers.map((v,i)=>`<button class="chip" data-ver="${i}">${esc2(v.name)}<span class="x" data-verx="${i}" aria-label="מחק">✕</span></button>`).join('')+(S.vers.length<5?'<button class="chip" data-vsave="1">+ שמור גרסה</button>':'')+(S.meetLook?'<button class="chip" data-vmeet="1">הדמות מהמפגש</button>':'');
+ $('shape').innerHTML=SPEC[LG].map(g=>`<div><div class="grp">${g.n}</div>${g.i.map(it=>it[0]==='c'?`<div class="sl"><label>${it[2]}</label><output></output><div class="row" style="grid-column:1/-1">${it[3].map(o=>`<button class="chip" data-ck="${it[1]}" data-cv="${o[0]}" aria-pressed="${Math.round(+S[it[1]]||0)===o[0]}">${o[1]}</button>`).join('')}</div></div>`:slH(it[1],it[2],it[3],it[4],it[5],it[6])).join('')}</div>`).join('');
+ $('pals').innerHTML=PAL.map((p,i)=>{const c=p[1]||S.custom;return `<button class="chip" data-p="${i}" aria-pressed="${S.pal===i}"><span class="sw" style="background:conic-gradient(${c.concat(c[0]).join(',')})"></span>${p[0]}</button>`}).join('')+`<button class="chip" data-mix="1">ערבב צבעים</button><button class="chip" data-shape="1">ערבב צורות</button>`;
  const pc=palColors();
  $('cust').className='row cust';
- $('cust').innerHTML=Array.from({length:8},(_,i)=>`<input type="color" data-c="${i}" value="${pc[i%pc.length]}" aria-label="צבע נים ${i+1}" ${i>=S.FC?'style="opacity:.35"':''}>`).join('');
- $('modes').innerHTML=[['STY',S.STY?'סגנון: אנימה':'סגנון: אור'],['light',S.light?'מסך בהיר':'מסך כהה'],['live',S.live?'מגיב להקלדה: פעיל':'מגיב להקלדה: כבוי'],['hap',S.hap?'רטט: פעיל':'רטט: כבוי'],['breath','נשימה מודרכת · 6 לדקה']].map(m=>`<button class="chip" data-m="${m[0]}" aria-pressed="${m[0]==='breath'?Math.abs(S.BR-.1)<.005:!!S[m[0]]}">${m[1]}</button>`).join('');
+ $('cust').innerHTML=Array.from({length:8},(_,i)=>`<input type="color" data-c="${i}" value="${pc[i%pc.length]}" aria-label="צבע ${i+1}" ${LG===0&&i>=S.FC?'style="opacity:.35"':''}>`).join('');
+ $('modes').innerHTML=[['light',S.light?'מסך בהיר':'מסך כהה'],['live',S.live?'מגיב להקלדה: פעיל':'מגיב להקלדה: כבוי'],['hap',S.hap?'רטט: פעיל':'רטט: כבוי'],['breath','נשימה מודרכת · 6 לדקה']].map(m=>`<button class="chip" data-m="${m[0]}" aria-pressed="${m[0]==='breath'?Math.abs(S.BR-.1)<.005:!!S[m[0]]}">${m[1]}</button>`).join('');
 }
+const esc2=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// small live pictures of the four languages, drawn only while the panel is open on "דמות"
+let TH=null,thN=0;
+function thumbs(t){const c=$('lth');if(!c)return;const P=$('panel');if(!P.classList.contains('on')||$('ptabs').querySelector('[aria-pressed=true]').dataset.pt!=='fig')return;
+ if(!TH){try{const x=c.getContext('webgl',{antialias:false,premultipliedAlpha:false});if(!x){TH=-1;return}
+  const src=FSRC.replace('precision highp float;','precision highp float;\n#define OF 2\n#define OM 2\n#define NSP 8\n');const sh=(ty,cd)=>{const o=x.createShader(ty);x.shaderSource(o,cd);x.compileShader(o);return o};
+  const p=x.createProgram();x.attachShader(p,sh(x.VERTEX_SHADER,VS));x.attachShader(p,sh(x.FRAGMENT_SHADER,src));x.linkProgram(p);if(!x.getProgramParameter(p,x.LINK_STATUS)){TH=-1;return}x.useProgram(p);
+  const b=x.createBuffer();x.bindBuffer(x.ARRAY_BUFFER,b);x.bufferData(x.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),x.STATIC_DRAW);const l=x.getAttribLocation(p,'v');x.enableVertexAttribArray(l);x.vertexAttribPointer(l,2,x.FLOAT,false,0,0);
+  const u={};'R OFF T P TH FC CO MI SP BR BD TU PA LT KI TT TCH DR DA STY VIV BG LANG TP TV PR CALM LQ K FP FQ'.split(' ').forEach(k=>u[k]=x.getUniformLocation(p,k));
+  const N=128,bb=new Uint8Array(N*N*4);for(let i=0;i<bb.length;i++)bb[i]=Math.random()*256|0;const tx=x.createTexture();x.activeTexture(x.TEXTURE0);x.bindTexture(x.TEXTURE_2D,tx);x.texImage2D(x.TEXTURE_2D,0,x.RGBA,N,N,0,x.RGBA,x.UNSIGNED_BYTE,bb);
+  x.texParameteri(x.TEXTURE_2D,x.TEXTURE_MIN_FILTER,x.LINEAR);x.texParameteri(x.TEXTURE_2D,x.TEXTURE_MAG_FILTER,x.LINEAR);x.texParameteri(x.TEXTURE_2D,x.TEXTURE_WRAP_S,x.REPEAT);x.texParameteri(x.TEXTURE_2D,x.TEXTURE_WRAP_T,x.REPEAT);
+  x.uniform1i(x.getUniformLocation(p,'NZ'),0);x.enable(x.SCISSOR_TEST);TH={x,u}}catch(_){TH=-1;return}}
+ if(TH===-1)return;const {x,u}=TH;const r=c.getBoundingClientRect();const d=Math.min(devicePixelRatio||1,1.5)*.7;const W=Math.round(r.width*d),H=Math.round(r.height*d);if(c.width!==W){c.width=W;c.height=H}
+ const w=Math.floor(W/4);S.looks[S.LANG||0]=pickShape(S);
+ for(let i=0;i<4;i++){const L=Object.assign({},DEFL[i]||{},S.looks[i]||{}),X=(3-i)*w;x.viewport(X,0,w,H);x.scissor(X,0,w,H);
+  x.uniform2f(u.R,w,H);x.uniform2f(u.OFF,X,0);x.uniform1f(u.T,t+i*2);['TH','CO','MI','SP','BR','BD','TU','VIV'].forEach(k=>x.uniform1f(u[k],+L[k]||0));x.uniform1f(u.P,1);x.uniform1f(u.FC,Math.round(L.FC||0));
+  x.uniform1f(u.STY,i?(+L.STY||0):(L.STY?1:0));x.uniform1f(u.LANG,i);x.uniform1f(u.LQ,L.LQ==null?1:L.LQ);x.uniform1f(u.DR,i?(L.GAP==null?.35:L.GAP):0);x.uniform1f(u.CALM,S.CALM||0);
+  x.uniform1f(u.PA,0);x.uniform1f(u.KI,0);x.uniform1f(u.TT,9);x.uniform1f(u.TCH,0);x.uniform1f(u.DA,0);x.uniform1f(u.PR,0);x.uniform2f(u.TP,9,9);x.uniform2f(u.TV,0,0);x.uniform1f(u.LT,S.light?1:0);
+  x.uniform3fv(u.K,K);x.uniform4fv(u.FP,FP);x.uniform4fv(u.FQ,FQ);x.uniform3fv(u.BG,S.light?[.957,.945,.925]:[.027,.035,.06]);x.drawArrays(x.TRIANGLES,0,3)}}
 buildPanel();
 function recolor(){Kt=targetK()}
 // ---------- colors: long press in the middle of the ring, then just move the finger ----------
@@ -1085,17 +1300,24 @@ $('panel').addEventListener('input',e=>{
  const c=e.target.dataset.c;
  if(c!=null){const pc=palColors();S.custom=Array.from({length:8},(_,i)=>pc[i%pc.length]);S.custom[+c]=e.target.value;S.pal=PAL.length-1;recolor();save();
   $('pals').querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===S.pal));return}
- const k=e.target.dataset.k;if(!k)return;const v=+e.target.value;S[k]=v;$('o_'+k).textContent=fmt(v);if(k in tgt)tgt[k]=v;
- if(k==='VOL')setVol();if(k==='TONE')setTone();if(k==='FC')buildPanel();save()});
+ const k=e.target.dataset.k;if(!k)return;const v=+e.target.value;S[k]=v;$('o_'+k).textContent=k==='CO'&&(S.LANG||0)===1?(1+Math.floor(v*3.99)):fmt(v);if(k in tgt)tgt[k]=v;
+ if(k==='CALM')uiL();if(k==='VOL')setVol();if(k==='TONE')setTone();if(k==='FC')buildPanel();save()});
 $('panel').addEventListener('click',e=>{
+ const tb=e.target.closest('[data-pt]');if(tb){$('ptabs').querySelectorAll('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b===tb));document.querySelectorAll('#panel .pt').forEach(x=>x.hidden=x.dataset.p!==tb.dataset.pt);return}
+ const lg=e.target.closest('[data-lang]');if(lg){setLang(+lg.dataset.lang);return}
+ const vx=e.target.closest('[data-verx]');if(vx){S.vers.splice(+vx.dataset.verx,1);save();buildPanel();return}
+ const vr=e.target.closest('[data-ver]');if(vr){const v=S.vers[+vr.dataset.ver];if(v){S.looks[v.LANG]=Object.assign({},v.look);if(v.custom){S.custom=v.custom.slice();S.pal=v.pal==null?PAL.length-1:v.pal;recolor()}if(v.CALM!=null)S.CALM=v.CALM;if((S.LANG||0)===v.LANG){Object.assign(S,v.look);for(const k in tgt)tgt[k]=S[k];save();buildPanel()}else setLang(v.LANG,true);show('נטען: '+v.name);TT=0;DS.log('ver_load')}return}
+ if(e.target.closest('[data-vsave]')){S.looks[S.LANG||0]=pickShape(S);S.vers.push({name:'גרסה '+(S.vers.length+1)+' · '+LANGS[S.LANG||0],LANG:S.LANG||0,look:pickShape(S),pal:S.pal,custom:palColors().slice(0,8),CALM:S.CALM||0,at:Date.now()});save();buildPanel();show('נשמר');DS.log('ver_save');return}
+ if(e.target.closest('[data-vmeet]')&&S.meetLook){const m=S.meetLook;S.looks[m.LANG]=Object.assign({},m.look);S.custom=m.custom.slice();S.pal=PAL.length-1;recolor();if((S.LANG||0)===m.LANG){Object.assign(S,m.look);for(const k in tgt)tgt[k]=S[k];save();buildPanel()}else setLang(m.LANG,true);show('הדמות מהמפגש');TT=0;return}
+ const ck=e.target.closest('[data-ck]');if(ck){const k=ck.dataset.ck,v=+ck.dataset.cv;if(k==='STY'&&(S.LANG||0)===0)S.STY=!!v;else S[k]=v;if(k in tgt)tgt[k]=v;if(k==='FC')cur.FC=v;save();buildPanel();TT=0;return}
  const p=e.target.closest('[data-p]'),m=e.target.closest('[data-m]'),mx=e.target.closest('[data-mix]');
  if(e.target.closest('[data-shape]')){S.seed=Math.floor(Math.random()*9999);traits(S.seed);save()}
  if(p){S.pal=+p.dataset.p;recolor();save();buildPanel()}
  if(mx){S.custom=Array.from({length:8},()=>{const h=Math.random()*360,s=.55+Math.random()*.4,l=.5+Math.random()*.2;const f=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)});S.pal=PAL.length-1;recolor();save();buildPanel()}
  if(m){const k=m.dataset.m;if(k==='breath'){S.BR=.1;tgt.BR=.1}else{S[k]=!S[k]}
-  document.documentElement.classList.toggle('light',S.light);save();buildPanel()}
+  uiL();save();buildPanel()}
 });
-document.documentElement.classList.toggle('light',S.light);
+uiL();
 
 // ---------- loop ----------
 let T=0,last=performance.now(),frame=0,lastPeak=0,prevBr=0,idle=0;
@@ -1128,10 +1350,13 @@ function loop(now){
  gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,T);
  ['P','TH','FC','CO','MI','SP','BR','BD','TU'].forEach(k=>gl.uniform1f(U[k],RM&&k==='TU'?0:cur[k]));
  gl.uniform1f(U.PA,PA);gl.uniform1f(U.KI,KI);gl.uniform1f(U.LT,S.light?1:0);
- gl.uniform1f(U.TT,TT);gl.uniform1f(U.TCH,S.TCH*(S._near||1));gl.uniform1f(U.DR,DR*S.TCH);gl.uniform1f(U.DA,DA);
- gl.uniform3fv(U.K,K);gl.uniform1f(U.STY,S.STY?1:0);gl.uniform1f(U.VIV,S.VIV);gl.uniform4fv(U.FP,FP);gl.uniform4fv(U.FQ,FQ);
+ const LG=S.LANG||0;if(LG&&down)TT=Math.min(TT,.15);IN.pr+=((down&&g&&g.mode!=='pinch'&&g.mode!=='wheel'?1:0)-IN.pr)*Math.min(1,dt*(down?2.2:3.5));IN.tv=[IN.tv[0]*Math.pow(.02,dt),IN.tv[1]*Math.pow(.02,dt)];
+ gl.uniform2f(U.OFF,0,0);gl.uniform1f(U.LANG,LG);gl.uniform2f(U.TP,IN.tp[0],IN.tp[1]);gl.uniform2f(U.TV,IN.tv[0],IN.tv[1]);gl.uniform1f(U.PR,IN.pr);gl.uniform1f(U.CALM,S.CALM||0);gl.uniform1f(U.LQ,S.LQ==null?1:S.LQ);
+ gl.uniform1f(U.TT,TT);gl.uniform1f(U.TCH,S.TCH*(S._near||1));gl.uniform1f(U.DR,LG?(S.GAP==null?.35:S.GAP):DR*S.TCH);gl.uniform1f(U.DA,DA);
+ gl.uniform3fv(U.K,K);gl.uniform1f(U.STY,LG?(+S.STY||0):(S.STY?1:0));gl.uniform1f(U.VIV,S.VIV);gl.uniform4fv(U.FP,FP);gl.uniform4fv(U.FQ,FQ);
  gl.uniform3fv(U.BG,S.light?[.957,.945,.925]:[.027,.035,.06]);
  gl.drawArrays(gl.TRIANGLES,0,3);
+ if((++thN)%2===0)thumbs(T);
 }
 let c2=null,x2=null;
 function draw2d(br){
@@ -1295,8 +1520,34 @@ if(Array.isArray(CFG.invites)&&CFG.invites.length){let ok=false;try{ok=localStor
 function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,meetId=D.meetId;if(!meetChar)return;const ch=meetChar();
  if(!ch){if(!localStorage.getItem('dase_meet_seen')){localStorage.setItem('dase_meet_seen','1');location.href='meet.html'}return}
  const id=meetId(ch);
- if(localStorage.getItem('dase_meet_logged')!==id){localStorage.setItem('dase_meet_logged',id);DS.log('meet',{lang:ch.lang||'',sig:ch.signature||'',miss:ch.miss,kept:(ch.kept||[]).join(' · ')})}
+ if(localStorage.getItem('dase_meet_logged')!==id){localStorage.setItem('dase_meet_logged',id);DS.log('meet',{lang:ch.lang||'',sig:ch.signature||'',miss:ch.miss,kept:(ch.kept||[]).join(' · ')});try{window.__daseRing&&window.__daseRing.applyChar(ch)}catch(_){}}
+ try{if(window.__daseRing&&!window.__daseRing.hasMeet())window.__daseRing.applyChar(ch)}catch(_){}
  if(localStorage.getItem('dase_open_for')!==id){localStorage.setItem('dase_open_for',id);setTimeout(()=>{if(!D.inJourney())D.openWords('auto')},1800)}}catch(_){}}
+// updates: a small "יש עדכון" chip, a progress bar, then "עודכן" with what changed
+(function(){const css=document.createElement('style');css.textContent=`#upd{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(8px);border-radius:20px;padding:7px 14px;min-height:38px;font-size:14px;display:none;color:var(--ink)}
+#upd.on{display:block}#updv{position:fixed;inset:0;z-index:31;display:none;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(6px)}
+#updv.on{display:flex}#updv .in{width:min(86vw,340px);text-align:center;display:grid;gap:12px}#updv .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}#updv .bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .25s}
+#updv ul{text-align:right;margin:0;padding-inline-start:18px;color:var(--mut);font-size:14px;line-height:1.6}#updv button{border:1px solid var(--line);background:transparent;border-radius:20px;min-height:42px;padding:6px 16px;color:var(--ink)}`;document.head.appendChild(css);
+ document.body.insertAdjacentHTML('beforeend','<button id="upd"></button><div id="updv" role="dialog"><div class="in"><b id="updt"></b><div class="bar"><i id="updb"></i></div><ul id="updn"></ul><div><button id="updok" hidden>סגור</button></div></div></div>');
+ const newer=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false};
+ let NV=null,NN=[];
+ async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
+  if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
+ $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
+  const files=['./','index.html','meet.html','ds.js','config.js','manifest.webmanifest','sw.js'];let k=0;
+  const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
+  for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
+   k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
+  try{const rg=await navigator.serviceWorker.getRegistration();rg&&rg.update()}catch(_){}
+  try{localStorage.setItem('dase_upd_from',CFG.version||'')}catch(_){}
+  setTimeout(()=>location.reload(),400)};
+ $('updok').onclick=()=>$('updv').classList.remove('on');
+ // after the reload: say it finished, and what changed
+ try{const seen=localStorage.getItem('dase_seen_v');if(seen&&seen!==CFG.version){$('updv').classList.add('on');$('updt').textContent='עודכן ל-'+CFG.version;$('updb').style.width='100%';
+  $('updn').innerHTML=(CFG.notes||[]).map(x=>'<li>'+String(x).replace(/[<>&]/g,'')+'</li>').join('');$('updok').hidden=false;DS.log('upd_done',{v:CFG.version,from:seen})}
+  localStorage.setItem('dase_seen_v',CFG.version||'')}catch(_){}
+ if(CFG.hosted){setTimeout(check,5000);setInterval(check,30*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})}
+})();
 // offline + home screen support, only on the real hosted address
 if(CFG.hosted&&'serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 })();
@@ -1346,6 +1597,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  m_copy:e=>'העתקת הודעה '+e.m+' לבינה',m_apply:e=>e.ok?'הדבקת תשובה מ'+e.ai+': איכות '+e.score+', '+e.items+' פריטים':'הדבקת תשובה שלא נקראה ('+({format:'פורמט',no_history:'לבינה אין היסטוריה',step1:'זו הייתה תשובה לשלב 1',other_request:'תשובה לבקשה אחרת'}[e.why]||e.why)+')',
  m_save:e=>'נשמר במראה: '+e.added+' חדשים, '+e.merged+' מוזגו',m_state:e=>'סימנת פריט ('+e.kind+'): '+({confirmed:'נכון',rejected:'לא נכון',unlock:'שחרור נעילה'}[e.st]||e.st),m_fix:e=>'תיקנת עוצמה של פריט ('+e.kind+')',m_pairs:e=>'אוחדו '+e.n+' כפילויות',
  meet:e=>'מפגש ראשון: דמות '+(e.lang||'')+(e.kept?' ('+e.kept+')':''),open_show:e=>'הוצעו מילים מהמפגש ('+(e.src==='ai'?'מהבינה':'מקומי')+')',open_pick:e=>'בחרת מילה מהמפגש ('+(e.src==='ai'?'של הבינה':'מקומית')+'), מקום '+(e.at+1),
+ lang:e=>'החלפת שפת דמות: '+(['נימים','נוזלית','קווית','ריאלית'][e.l]||e.l),ver_save:()=>'שמרת גרסה של הדמות',ver_load:()=>'טענת גרסה של הדמות',upd_start:e=>'התחיל עדכון ל-'+e.to,upd_done:e=>'עודכן מ-'+e.from+' ל-'+e.v,
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
  ring:e=>'נגיעות בטבעת: '+Object.entries(e).filter(([k])=>k!=='t'&&k!=='ev').map(([k,v])=>({tap:'הקשה',double:'הקשה כפולה',drag:'גרירה',hold:'החזקה',wheel:'צבעים',pinch:'צביטה'}[k]||k)+' '+v).join(', '),
