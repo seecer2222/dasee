@@ -43,7 +43,7 @@
       if (!CFG.ai) { setTimeout(function () { window.__daseAiReply && window.__daseAiReply(id, null); }, 0); return; }
       var c = new AbortController(); AIQ[id] = c; var t = setTimeout(function () { c.abort(); }, 44000);
       fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
-        body: JSON.stringify({ phase: 'game', game: page, prompt: String(prompt).slice(0, 14000) }) })
+        body: JSON.stringify({ phase: 'game', game: page, prompt: String(prompt).slice(0, 12000) }) })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) { var txt = j && j.text ? j.text : null; if (txt) { var m = txt.match(/\{[\s\S]*\}/); txt = m ? m[0] : txt; } window.__daseAiReply && window.__daseAiReply(id, txt); })
         .catch(function () { window.__daseAiReply && window.__daseAiReply(id, null); })

@@ -197,7 +197,7 @@ body.inj .stage{display:none}
 
 
 <style>
-#panel{position:fixed;inset-inline:0;bottom:0;max-height:72vh;overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 18px 28px;z-index:5;transform:translateY(105%);transition:transform .45s}
+#panel{position:fixed;inset-inline:0;bottom:0;max-height:60vh;overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 18px 28px;z-index:5;transform:translateY(105%);transition:transform .45s}
 #panel.on{transform:none}
 #panel h2{font:500 20px Rubik,sans-serif;margin:0 0 4px}
 .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -354,7 +354,7 @@ float dropS(vec2 p,float Rb){float r=length(p),a=atan(p.y,p.x);
  float trem=SPe*(.006*sin(a*11.+T*(9.+SP*8.))+.004*sin(a*17.-T*13.));
  vec2 q=p-TP;float g=exp(-dot(q,q)/.012);float tl=length(TP);vec2 td=TP/max(tl,1e-3);vec2 pd=p/max(r,1e-3);
  float live=TCH*exp(-TT*.35);
- float pull=clamp(tl-Rb,0.,.35)*pow(max(dot(pd,td),0.),6.)*.75*live*(.35+PR*.65);
+ float pull=clamp(tl-Rb,0.,.35)*pow(max(dot(pd,td),0.),6.)*.75*live*(.35+PR*.65)*step(tl,1.);
  float dent=PR*.06*g*step(tl,Rb*1.15);
  float wv=length(TV);float smear=max(dot(pd,TV/max(wv,1e-3)),0.)*min(wv,1.5)*.035*TCH;
  float d=r-(Rb*(1.-.08*PR)+slow+trem+pull+smear)+dent;
@@ -438,7 +438,7 @@ vec3 neonL(vec2 p,float R0,out vec3 ab){float r=length(p),a=atan(p.y,p.x);vec3 c
   float ext=mix(.45,.97,CO)*(.8+.2*fq.w);
   float ang=mod((aq-rot)*ds,6.2832)/6.2832;
   float wob=TU*.012*sin(aq*(3.+fi)+T*.7*fq.y+fq.z);
-  {float tl=length(TP),ta=atan(TP.y,TP.x),dg=abs(atan(sin(aq-ta),cos(aq-ta)));wob+=(tl-ri)*.55*exp(-dg*dg*6.)*TCH*exp(-TT*.45)*(.3+PR*.7)+exp(-TT*2.)*TCH*.012*sin(aq*6.+TT*20.+fi);}
+  {float tl=length(TP),ta=atan(TP.y,TP.x),dg=abs(atan(sin(aq-ta),cos(aq-ta)));wob+=(tl-ri)*.55*exp(-dg*dg*6.)*TCH*exp(-TT*.45)*(.3+PR*.7)*step(tl,1.)+exp(-TT*2.)*TCH*.012*sin(aq*6.+TT*20.+fi);}
   float d=abs(rq-ri-wob);
   float m=ang<ext?pow(ang/ext,1.4):0.;
   float core=exp(-d*d/(w*w)),glow=(w*.9)/(d+.003)*(.22+MI*.6);
@@ -647,7 +647,8 @@ const vib=ms=>{if(S.hap&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}}
 let RC={};setInterval(()=>{if(Object.keys(RC).length){DS.log('ring',RC);RC={}}},60000);
 let down=false,g=null,lastTap=0,holdT=null,saveT=null;const ptr=new Map();
 const m0=()=>Math.min(innerWidth,innerHeight);
-function ringPos(x,y){const m=m0(),cx=innerWidth/2,cy=innerHeight/2-.06*m;const px=(x-cx)/m,py=-(y-cy)/m;return{r:Math.hypot(px,py),a:Math.atan2(py,px)}}
+let VISPH=0;// css px hidden by the open panel; the figure is drawn in the space above it
+function ringPos(x,y){const H=innerHeight-VISPH,m=Math.min(innerWidth,H),cx=innerWidth/2,cy=H/2-.06*m;const px=(x-cx)/m,py=-(y-cy)/m;return{r:Math.hypot(px,py),a:Math.atan2(py,px)}}
 const c01=v=>Math.max(0,Math.min(1,v));const pct=v=>Math.round(v*100)+'%';
 function show(t,ms){const e=$('echo');e.style.opacity=1;e.textContent=t;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,ms||1400)}
 function setP(k,v){S[k]=v;if(k in tgt)tgt[k]=v;const r=$('r_'+k);if(r){r.value=v;$('o_'+k).textContent=fmt(v)}clearTimeout(saveT);saveT=setTimeout(save,400)}
@@ -1347,11 +1348,13 @@ function loop(now){
  if(prevBr<.985&&br>=.985&&now-lastPeak>2000){lastPeak=now;vib(10)}prevBr=br;
  audioFrame(br);
  if(!GLOK){draw2d(br);return}
- gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,T);
+ {const P=$('panel');const on=P.classList.contains('on');const ph=on?Math.min(innerHeight*.75,P.getBoundingClientRect().height):0;VISPH+=(ph-VISPH)*Math.min(1,dt*6);if(!on&&VISPH<1)VISPH=0;}
+ const phd=Math.round(VISPH*cv.height/innerHeight);if(phd>0){gl.viewport(0,0,cv.width,cv.height);gl.clearColor(...(S.light?[.957,.945,.925,1]:[.027,.035,.06,1]));gl.clear(gl.COLOR_BUFFER_BIT)}gl.viewport(0,phd,cv.width,cv.height-phd);
+ gl.uniform2f(U.R,cv.width,cv.height-phd);gl.uniform1f(U.T,T);
  ['P','TH','FC','CO','MI','SP','BR','BD','TU'].forEach(k=>gl.uniform1f(U[k],RM&&k==='TU'?0:cur[k]));
  gl.uniform1f(U.PA,PA);gl.uniform1f(U.KI,KI);gl.uniform1f(U.LT,S.light?1:0);
  const LG=S.LANG||0;if(LG&&down)TT=Math.min(TT,.15);IN.pr+=((down&&g&&g.mode!=='pinch'&&g.mode!=='wheel'?1:0)-IN.pr)*Math.min(1,dt*(down?2.2:3.5));IN.tv=[IN.tv[0]*Math.pow(.02,dt),IN.tv[1]*Math.pow(.02,dt)];
- gl.uniform2f(U.OFF,0,0);gl.uniform1f(U.LANG,LG);gl.uniform2f(U.TP,IN.tp[0],IN.tp[1]);gl.uniform2f(U.TV,IN.tv[0],IN.tv[1]);gl.uniform1f(U.PR,IN.pr);gl.uniform1f(U.CALM,S.CALM||0);gl.uniform1f(U.LQ,S.LQ==null?1:S.LQ);
+ gl.uniform2f(U.OFF,0,phd);gl.uniform1f(U.LANG,LG);gl.uniform2f(U.TP,IN.tp[0],IN.tp[1]);gl.uniform2f(U.TV,IN.tv[0],IN.tv[1]);gl.uniform1f(U.PR,IN.pr);gl.uniform1f(U.CALM,S.CALM||0);gl.uniform1f(U.LQ,S.LQ==null?1:S.LQ);
  gl.uniform1f(U.TT,TT);gl.uniform1f(U.TCH,S.TCH*(S._near||1));gl.uniform1f(U.DR,LG?(S.GAP==null?.35:S.GAP):DR*S.TCH);gl.uniform1f(U.DA,DA);
  gl.uniform3fv(U.K,K);gl.uniform1f(U.STY,LG?(+S.STY||0):(S.STY?1:0));gl.uniform1f(U.VIV,S.VIV);gl.uniform4fv(U.FP,FP);gl.uniform4fv(U.FQ,FQ);
  gl.uniform3fv(U.BG,S.light?[.957,.945,.925]:[.027,.035,.06]);

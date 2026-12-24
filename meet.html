@@ -1752,7 +1752,8 @@
     const $=i=>document.getElementById(i);
     const root=$('s3'),cv=$('s3cv');let gl=null;
     const FSRC=`precision highp float;
-uniform vec2 R;uniform vec2 OFF;uniform float T,P,TH,FC,CO,MI,SP,BR,BD,TU,PA,LT,KI,TT,TCH,DR,DA,STY,VIV;uniform vec3 K[8];uniform vec4 FP[8],FQ[8];uniform vec3 BG;uniform sampler2D NZ;uniform float LANG;
+uniform vec2 R;uniform vec2 OFF;uniform float T,P,TH,FC,CO,MI,SP,BR,BD,TU,PA,LT,KI,TT,TCH,DR,DA,STY,VIV;uniform vec3 K[8];uniform vec4 FP[8],FQ[8];uniform vec3 BG;uniform sampler2D NZ;uniform float LANG;uniform vec2 TP,TV;uniform float PR,CALM,LQ;
+const vec3 CREAM=vec3(.965,.95,.925);
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 // smooth value noise from a random texture: one lookup instead of four hashes
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(NZ,(i+f+.5)/256.).r;}
@@ -1763,37 +1764,82 @@ vec3 envS(vec3 d){float sky=smoothstep(-.35,.95,d.y);vec3 c=mix(vec3(.04,.045,.0
  vec2 a=d.xy-vec2(-.45,.55),b=d.xy-vec2(.55,.3);c+=vec3(1.)*exp(-dot(a,a)*14.)*1.5+vec3(.9,.95,1.)*exp(-dot(b,b)*30.)*.7;return c;}
 float dropS(vec2 p,float Rb){float r=length(p),a=atan(p.y,p.x);
  float slow=TU*(.035*sin(a*2.+T*.35)+.022*sin(a*3.-T*.27)+.014*sin(a*5.+T*.5));
- float trem=SP*(.006*sin(a*11.+T*(9.+SP*8.))+.004*sin(a*17.-T*13.));
- float d=r-(Rb+slow+trem);
+ float SPe=SP+exp(-TT*2.6)*TCH*.6;
+ float trem=SPe*(.006*sin(a*11.+T*(9.+SP*8.))+.004*sin(a*17.-T*13.));
+ vec2 q=p-TP;float g=exp(-dot(q,q)/.012);float tl=length(TP);vec2 td=TP/max(tl,1e-3);vec2 pd=p/max(r,1e-3);
+ float live=TCH*exp(-TT*.35);
+ float pull=clamp(tl-Rb,0.,.35)*pow(max(dot(pd,td),0.),6.)*.75*live*(.35+PR*.65)*step(tl,1.);
+ float dent=PR*.06*g*step(tl,Rb*1.15);
+ float wv=length(TV);float smear=max(dot(pd,TV/max(wv,1e-3)),0.)*min(wv,1.5)*.035*TCH;
+ float d=r-(Rb*(1.-.08*PR)+slow+trem+pull+smear)+dent;
  if(FC>.5&&FC<1.5){float rh=Rb*(.36+.12*(1.-TH))+TU*.02*sin(a*3.+T*.4)+trem*.6;d=max(d,rh-r);}
  if(FC>1.5){for(int i=0;i<3;i++){float fi=float(i);float an=fi*2.0944+T*.08;vec2 hc=vec2(cos(an),sin(an))*Rb*.48;float rh=Rb*.17*(1.+.15*sin(T*.6+fi*2.));d=max(d,rh-length(p-hc));}}
  return d;}
-float dropH(vec2 p,float Rb,float T0){float k=clamp(-dropS(p,Rb)/T0,0.,1.);return T0*sqrt(k*(2.-k));}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float bodyS(vec2 p,float Rb){float r=length(p),a=atan(p.y,p.x);
+ float w=TU*(.04*sin(a*2.+T*.3)+.03*sin(a*3.-T*.23)+.02*sin(a*5.+T*.41))+(SP+exp(-TT*2.6)*TCH*.6)*.006*sin(a*11.+T*12.);
+ vec2 q=p-TP;float dent=PR*.06*exp(-dot(q,q)/.012)*step(length(TP),Rb*1.15);
+ float d=r-(Rb*.8*(1.-.08*PR)+w)+dent;
+ for(int i=0;i<3;i++){float fi=float(i);float an=T*(.12+.05*fi)*(1.+BR)+fi*2.1;vec2 c=vec2(cos(an),sin(an))*Rb*(.3+.1*TU);d=smin(d,length(p-c)-Rb*.58+dent,.12);}
+ return d;}
+float splashS(vec2 p,float Rb){float r=length(p),a=atan(p.y,p.x);vec2 dir=vec2(cos(a),sin(a));
+ float R1=Rb*1.12+TU*.03*sin(a*3.+T*.3)+(SP+exp(-TT*2.6)*TCH*.6)*.005*sin(a*13.+T*11.);
+ float th=(.026+TH*.05)*(.6+.8*fbmF(dir*2.+vec2(T*.05,1.)));
+ float spk=smoothstep(.48,.75,fbmF(dir*4.+vec2(-T*.05,T*.035)))*(.05+TU*.09);
+ float d=abs(r-R1)-th;
+ d=smin(d,max(r-(R1+th+spk),R1-r),.035);
+ vec2 q=p-TP;d-=PR*.03*exp(-dot(q,q)/.01);
+ return d;}
+float blobS(vec2 p,float Rb){
+ float d=LQ<.5?dropS(p,Rb):(LQ>1.5&&LQ<2.5)?splashS(p,Rb):bodyS(p,Rb);
+ float nb=floor(DR*7.+.5);float base=(LQ>1.5&&LQ<2.5)?1.25:.55;
+ for(int i=0;i<7;i++){float fi=float(i);if(fi>=nb)break;vec4 fp=FP[i],fq=FQ[i];
+  float cyc=.5+.5*sin(T*(.16+.12*fq.y)*(1.+BR*2.)+fq.z*2.);
+  float an=fq.z*3.+T*(.07+.09*fq.y)*(mod(fi,2.)<.5?1.:-1.);
+  vec2 c=vec2(cos(an),sin(an))*Rb*(base+cyc*(.45+DR*.8));
+  float rr=Rb*(.1+.12*fp.y/1.25)*(1.-.35*cyc);
+  d=smin(d,length(p-c)-rr,.05*(1.-cyc*.75)+.006);}
+ d=smin(d,length(p-TP)-.05*PR,.09*PR+.001);
+ return d;}
+float blobH(vec2 p,float Rb,float T0){float k=clamp(-blobS(p,Rb)/T0,0.,1.);return T0*sqrt(k*(2.-k));}
 vec4 liquidL(vec2 p,float R0,inout vec3 bg){float r=length(p),a=atan(p.y,p.x);
- float shk=exp(-TT*1.4)*TCH;float Rb=R0*.82;float T0=.035+TH*.07;
- float sd=dropS(p,Rb);vec3 col0=K[3];
- // ripples on the water around the drop
+ float shk=exp(-TT*1.4)*TCH;float Rb=R0*.82;float T0=((LQ>.5&&LQ<1.5)?.085:LQ>2.5?.05:.035+TH*.07)*(1.+PR*.6);
+ float sd=blobS(p,Rb);vec3 col0=K[3];
  float o1=max(sd,0.);
- float rip=.35*sin(o1*80.-T*2.2)*exp(-o1*12.)*(.3+SP)+shk*1.2*sin(o1*70.-TT*9.)*exp(-abs(o1-TT*.25)*14.);
- bg+=(LT>.5?-.05:.07)*mix(col0,vec3(1.),.4)*max(rip,0.)*smoothstep(0.,.01,o1);
+ if(LQ<1.5){float rip=.35*sin(o1*80.-T*2.2)*exp(-o1*12.)*(.3+SP)+shk*1.2*sin(o1*70.-TT*9.)*exp(-abs(o1-TT*.25)*14.);
+  bg+=(LT>.5?-.05:.07)*mix(col0,vec3(1.),.4)*max(rip,0.)*smoothstep(0.,.01,o1)*(1.-CALM);}
  if(sd>.004)return vec4(0.);
- float e=.002;float h0=dropH(p,Rb,T0),hx=dropH(p+vec2(e,0.),Rb,T0),hy=dropH(p+vec2(0.,e),Rb,T0);
+ float e=.002;float h0=blobH(p,Rb,T0),hx=blobH(p+vec2(e,0.),Rb,T0),hy=blobH(p+vec2(0.,e),Rb,T0);
  vec3 nn=normalize(vec3(-(hx-h0)/e,-(hy-h0)/e,1.));float k=h0/T0;
- // dominant colours flowing inside: 1 to 4 of them
  float CN=1.+floor(CO*3.99);
  float fl=fbmF(p*2.4+vec2(T*.05,-T*.04)*(1.+BR*3.)+fbmF(p*1.6-T*.03)*1.5);
- float f=clamp(fl*1.6-.3,0.,1.)*(CN-1.);
+ if(LQ>1.5&&LQ<2.5)fl=.5+.5*sin(a+T*.12+fbmF(p*3.)*2.5);
+ float f=clamp(fl*1.6-.3,0.,1.)*(CN-1.);if(LQ>1.5&&LQ<2.5)f=fl*(CN-1.);
  vec3 c=mix(K[0],K[2],clamp(f,0.,1.));c=mix(c,K[5],clamp(f-1.,0.,1.));c=mix(c,K[7],clamp(f-2.,0.,1.));
  c=CN<1.5?col0:c;
+ vec2 tq=p-TP;c=mix(c,c.gbr*1.1,exp(-dot(tq,tq)/.02)*TCH*exp(-TT*.4)*(.5+PR*.5));
  vec3 L=normalize(vec3(-.45,.55,.7));float dif=max(dot(nn,L),0.);
  float spec=pow(max(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.),70.)*1.3;
  float fr=.03+.97*pow(1.-nn.z,3.);vec3 rd=reflect(vec3(0.,0.,-1.),nn);
- vec3 water=LT>.5?bg*mix(vec3(1.),c,.35+.45*k)*(.85+.15*dif)+envS(rd)*fr*.3+vec3(spec)
-                  :c*(.18+.5*dif)*(.4+.6*k)+c*.25*k+envS(rd)*fr*.9+vec3(spec);
- vec3 merc=envS(rd)*mix(vec3(1.),c*1.25+.2,.35)+vec3(spec)*.4;
- vec3 irid=.5+.5*cos(6.2832*(k*1.2+fr*2.+fl+vec3(0.,.33,.67)));
- vec3 o=mix(water,merc,STY);o=mix(o,o*.5+irid*(.25+.5*(1.-k)),MI*.8);
- return vec4(o*mix(.3,1.,P)*VIV,smoothstep(.003,-.002,sd));}
+ vec3 o;
+ if(LQ<.5){
+  vec3 water=LT>.5?bg*mix(vec3(1.),c,.35+.45*k)*(.85+.15*dif)+envS(rd)*fr*.3+vec3(spec):c*(.18+.5*dif)*(.4+.6*k)+c*.25*k+envS(rd)*fr*.9+vec3(spec);
+  vec3 merc=envS(rd)*mix(vec3(1.),c*1.25+.2,.35)+vec3(spec)*.4;
+  vec3 irid=.5+.5*cos(6.2832*(k*1.2+fr*2.+fl+vec3(0.,.33,.67)));
+  o=mix(water,merc,STY);o=mix(o,o*.5+irid*(.25+.5*(1.-k)),MI*.8);}
+ else if(LQ<1.5){ // soap / glass bubbles: see-through, thin-film colours on the edges
+  vec3 film=.5+.5*cos(6.2832*(fr*1.3+nn.x*.35+nn.y*.25+vec3(0.,.33,.67)+K[3].r*2.+T*.02));film=mix(film,c,.45-.3*MI);
+  vec3 env=envS(rd);
+  o=LT>.5?bg*(.86+.1*k)+film*(.12+.7*fr)+env*fr*.25*STY+vec3(spec):bg*.3+film*(.22+.95*fr)+c*(.18+.2*k)+env*fr*(.2+.6*STY)+vec3(spec)*1.2;}
+ else if(LQ<2.5){ // thick glossy paint
+  o=c*(.32+.78*dif)+vec3(spec)*1.1+c*fr*.35+envS(rd)*fr*.25*STY;}
+ else{ // flat, layered, no light: shapes and colour
+  float sd2=blobS(p*1.07+vec2(.012,-.018),Rb);
+  o=mix(c*.72,mix(c*1.12+.06,vec3(1.),.08),smoothstep(.003,-.002,sd2));
+  o+=vec3(.9)*smoothstep(.002,-.002,blobS((p-vec2(-.06,.07))*2.2,Rb))*.18;}
+ o*=mix(.3,1.,P)*VIV;
+ vec3 cb=mix(vec3(.9),vec3(1.),dif*.7+.3)+vec3(spec)*.25;if(LQ>2.5)cb=vec3(.99);cb=mix(cb,vec3(.5,.49,.48),smoothstep(-.012,-.003,sd));o=mix(o,cb,CALM);
+ return vec4(o,smoothstep(.003,-.002,sd));}
 vec3 neonL(vec2 p,float R0,out vec3 ab){float r=length(p),a=atan(p.y,p.x);vec3 col=vec3(0.);ab=vec3(0.);
  float w=.0012+TH*.006,sp=.006+DR*.05;
  for(int i=0;i<8;i++){float fi=float(i);if(fi>=FC)break;vec4 fp=FP[i],fq=FQ[i];
@@ -1806,6 +1852,7 @@ vec3 neonL(vec2 p,float R0,out vec3 ab){float r=length(p),a=atan(p.y,p.x);vec3 c
   float ext=mix(.45,.97,CO)*(.8+.2*fq.w);
   float ang=mod((aq-rot)*ds,6.2832)/6.2832;
   float wob=TU*.012*sin(aq*(3.+fi)+T*.7*fq.y+fq.z);
+  {float tl=length(TP),ta=atan(TP.y,TP.x),dg=abs(atan(sin(aq-ta),cos(aq-ta)));wob+=(tl-ri)*.55*exp(-dg*dg*6.)*TCH*exp(-TT*.45)*(.3+PR*.7)*step(tl,1.)+exp(-TT*2.)*TCH*.012*sin(aq*6.+TT*20.+fi);}
   float d=abs(rq-ri-wob);
   float m=ang<ext?pow(ang/ext,1.4):0.;
   float core=exp(-d*d/(w*w)),glow=(w*.9)/(d+.003)*(.22+MI*.6);
@@ -1822,6 +1869,7 @@ vec3 neonL(vec2 p,float R0,out vec3 ab){float r=length(p),a=atan(p.y,p.x);vec3 c
  float pr=mix(.25,1.,P);ab*=pr;return col*pr;}
 vec4 ringR(vec2 p,float R0,float tr,float ph,vec3 bg0){float r=length(p),a=atan(p.y,p.x);vec2 dir=vec2(cos(a),sin(a));
  float wob=TU*.025*sin(a*3.+T*.25+ph)+TU*.012*sin(a*5.-T*.18+ph*2.);
+ {float ta=atan(TP.y,TP.x),dg=abs(atan(sin(a-ta),cos(a-ta)));wob+=exp(-TT*1.8)*TCH*.03*sin(a*3.+ph*2.+TT*22.)+(length(TP)-R0)*.3*exp(-dg*dg*5.)*PR;}
  float d=r-(R0+wob),ad=abs(d);if(ad>tr+.004)return vec4(0.);
  float z=sqrt(max(tr*tr-d*d,0.));vec3 nn=normalize(vec3(dir*d,z+1e-4));
  vec3 rd=reflect(vec3(0.,0.,-1.),nn);float fr=.04+.96*pow(1.-nn.z,5.);vec3 tint=K[3];
@@ -1830,7 +1878,8 @@ vec4 ringR(vec2 p,float R0,float tr,float ph,vec3 bg0){float r=length(p),a=atan(
  glass=mix(glass,mix(vec3(.85,.9,.95),tint,.3)*(.45+.55*nn.z)+envS(rd)*.12,MI*.8);
  vec3 c=mix(glass,metal,STY);
  vec3 L=normalize(vec3(-.45,.55,.7));c+=vec3(1.)*pow(max(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.),mix(80.,12.,MI))*mix(1.2,.35,MI);
- return vec4(c*VIV*mix(.3,1.,P),smoothstep(tr+.002,tr-.002,ad));}
+ c*=VIV*mix(.3,1.,P);vec3 cb=mix(vec3(.9),vec3(1.),nn.z*.6+.4)+vec3(1.)*pow(max(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.),40.)*.2;cb=mix(cb,vec3(.5,.49,.48),smoothstep(tr-.009,tr-.002,ad));c=mix(c,cb,CALM);
+ return vec4(c,smoothstep(tr+.002,tr-.002,ad));}
 vec4 realL(vec2 p,float R0,inout vec3 bg){float n=max(FC,1.);float tr=(.02+TH*.07)/mix(1.,1.7,step(1.5,n));
  vec3 bg0=bg;float shd=0.;vec3 col=vec3(0.);float al=0.;
  for(int i=0;i<5;i++){float fi=float(i);if(fi>=n)break;vec4 fq=FQ[i];
@@ -1839,13 +1888,14 @@ vec4 realL(vec2 p,float R0,inout vec3 bg){float n=max(FC,1.);float tr=(.02+TH*.0
   vec2 ps=p-cc-vec2(.022,-.038);float ds=abs(length(ps)-Ri)-tr*.8;shd=max(shd,exp(-max(ds,0.)*max(ds,0.)/.0016));
   vec4 rc=ringR(p-cc,Ri,tr,fq.z,bg0);col=mix(col,rc.rgb,rc.a);al=max(al,rc.a);}
  bg*=1.-(LT>.5?.32:.6)*shd;return vec4(col/max(al,1e-3),al);}
+vec3 calmI(float I){float core=smoothstep(.45,.9,I),rim=smoothstep(.14,.42,I);return mix(CREAM-vec3(.31,.32,.34)*rim*(1.-core),vec3(1.),core);}
 void main(){
  vec2 p=(gl_FragCoord.xy-OFF-.5*R)/min(R.x,R.y);
  p.y-=.06;
  float r=length(p),a=atan(p.y,p.x);vec2 dir=vec2(cos(a),sin(a));
- if(LANG>.5){float shk=exp(-TT*1.6)*TCH;float R0=.28*(1.+BD*.05*sin(T*BR*6.2832))+shk*.02;vec3 bg=BG,o;
+ if(LANG>.5){float shk=exp(-TT*1.6)*TCH;float R0=.28*(1.+BD*.05*sin(T*BR*6.2832))+shk*.02;vec3 bg=mix(BG,CREAM,CALM),o;
   if(LANG<1.5){if(LT<.5)bg+=K[3]*.035*exp(-r*r*5.);vec4 L=liquidL(p,R0,bg);o=mix(bg,L.rgb+(LT<.5?vec3(0.):vec3(0.)),L.a);}
-  else if(LANG<2.5){vec3 ab;vec3 c=neonL(p,R0,ab);c=max(vec3(0.),mix(vec3(dot(c,vec3(.3,.59,.11))),c,VIV));float mx=max(max(c.r,c.g),c.b)+1e-4;vec3 tm=c/mx*(1.-exp(-mx*1.8))+vec3(max(0.,mx-1.5)*.07);o=LT>.5?BG*exp(-ab*1.5*VIV):BG+tm;}
+  else if(LANG<2.5){vec3 ab;vec3 c=neonL(p,R0,ab);c=max(vec3(0.),mix(vec3(dot(c,vec3(.3,.59,.11))),c,VIV));float mx=max(max(c.r,c.g),c.b)+1e-4;vec3 tm=c/mx*(1.-exp(-mx*1.8))+vec3(max(0.,mx-1.5)*.07);o=LT>.5?BG*exp(-ab*1.5*VIV):BG+tm;o=mix(o,calmI(mx),CALM);}
   else{bg+=LT>.5?vec3(.03)*exp(-r*r*3.):vec3(.05,.055,.065)*exp(-r*r*3.);vec4 L=realL(p,R0,bg);o=mix(bg,L.rgb,L.a);}
   gl_FragColor=vec4(o,1.);return;}
  float br=sin(T*BR*6.2832);
@@ -1912,6 +1962,7 @@ void main(){
  vec3 o;
  if(LT>.5)o=BG*exp(-ab*1.5*VIV);
  else{o=BG+tm;if(STY>.5)o+=avg*.045*smoothstep(.8,0.,r);}
+ o=mix(o,calmI(mx),CALM);
  gl_FragColor=vec4(o,1.);
 }`;
     const VS='attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}';
@@ -1965,7 +2016,7 @@ void main(){
       if(lang===0){Object.assign(L,{TH:.3,FC:5,CO:.55,MI:.45,SP:.5,BR:.18,TU:.35});
         if(sig==='sweep')Object.assign(L,{FC:6,CO:.3,TU:.65,TH:.38,MI:.65,BR:.1,SP:.35});
         if(sig==='tap')Object.assign(L,{FC:7,CO:.85,TU:.12,TH:.18,MI:.3,BR:.32,SP:.85})}
-      if(lang===1){Object.assign(L,{TH:.4,FC:0,CO:.35,MI:.1,SP:.25,BR:.15,TU:.3});
+      if(lang===1){Object.assign(L,{TH:.4,FC:0,CO:.5,MI:.1,SP:.25,BR:.15,TU:.35,LQ:1,GAP:.45});
         if(sig==='sweep')Object.assign(L,{TU:.6,SP:.2,BR:.25});if(sig==='tap')Object.assign(L,{TU:.15,SP:.7})}
       if(lang===2){Object.assign(L,{TH:.3,FC:3,CO:.45,MI:.12,SP:.5,BR:.2,TU:.2});
         if(sig==='sweep')Object.assign(L,{FC:4,CO:.25,TU:.45,BR:.14});if(sig==='tap')Object.assign(L,{FC:2,CO:.75,SP:.85,BR:.3})}
@@ -1981,7 +2032,7 @@ void main(){
     const BY={
       0:[{name:'חומר',opts:[['זכוכית',{STY:0,MI:.15,TH:.14,VIV:1.25,SP:.6}],['עשן',{MI:.95,CO:.25,TH:.5,VIV:.75,SP:.2}],['משי',{CO:.9,TU:'=.08',TH:.12,MI:.35,SP:.3}],['מתכת',{STY:1,VIV:1.3,SP:.25,TH:.22}]]},
          {name:'כיוון',opts:[...CL,['צפופה',{FC:8,CO:.92}],['פתוחה',{FC:3,CO:.25}]]},COLOR],
-      1:[{name:'צורה',opts:[['שלמה',{FC:0}],['חור',{FC:1}],['חורים',{FC:3}],['מעוותת',{TU:'=.85'}]]},
+      1:[{name:'צורה',opts:[['בועות',{LQ:1,FC:0}],['טיפה',{LQ:0,FC:0}],['טיפה עם חור',{LQ:0,FC:1}],['התזה',{LQ:2,FC:0}]]},
          {name:'תנועה',opts:[['רגועה',{SP:'=0',TU:-.1,BR:-.06}],['רוטטת',{SP:'=.9'}],['נושמת',{BR:+.15,SP:'=.05'}],['זורמת',{TU:+.3,BR:+.12}]]},
          {name:'חומר',opts:[['מים',{STY:0,MI:0}],['שמן',{STY:.15,MI:.9}],['כספית',{STY:1,MI:0}],["ג'לי",{STY:0,MI:.2,TH:.85}]]},
          {name:'צבעים',opts:[['אחד',{CO:0}],['שניים',{CO:.35}],['קשת',{CO:1,HS:.75}],['הפוך',{HUE:+.5}]]}],
@@ -2003,7 +2054,7 @@ void main(){
       PRG=gl.createProgram();gl.attachShader(PRG,sh(gl.VERTEX_SHADER,VS));gl.attachShader(PRG,sh(gl.FRAGMENT_SHADER,src));gl.linkProgram(PRG);gl.useProgram(PRG);
       const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
       const loc=gl.getAttribLocation(PRG,'v');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-      'R OFF T P TH FC CO MI SP BR BD TU PA LT KI TT TCH DR DA STY VIV BG K FP FQ LANG'.split(' ').forEach(k=>U[k]=gl.getUniformLocation(PRG,k));
+      'R OFF T P TH FC CO MI SP BR BD TU PA LT KI TT TCH DR DA STY VIV BG K FP FQ LANG TP TV PR CALM LQ'.split(' ').forEach(k=>U[k]=gl.getUniformLocation(PRG,k));
       const N=256,bb=new Uint8Array(N*N);for(let i=0;i<bb.length;i++)bb[i]=Math.random()*256|0;const tx=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tx);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,N,N,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,bb);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.uniform1i(gl.getUniformLocation(PRG,'NZ'),0);
@@ -2015,7 +2066,7 @@ void main(){
     function draw(L,x,y,w,h,t,tt,tch){gl.viewport(x,y,w,h);gl.scissor(x,y,w,h);
       gl.uniform2f(U.R,w,h);gl.uniform2f(U.OFF,x,y);gl.uniform1f(U.T,t);
       ['P','TH','CO','MI','SP','BR','BD','TU','STY','VIV'].forEach(k=>gl.uniform1f(U[k],L[k]));gl.uniform1f(U.FC,Math.round(L.FC));gl.uniform1f(U.LANG,L.LANG||0);
-      gl.uniform1f(U.PA,0);gl.uniform1f(U.LT,lite?1:0);gl.uniform1f(U.KI,0);gl.uniform1f(U.TT,tt);gl.uniform1f(U.TCH,tch);gl.uniform1f(U.DR,(L.LANG===2||L.LANG===3)?(L.GAP||0):0);gl.uniform1f(U.DA,0);
+      gl.uniform1f(U.PA,0);gl.uniform1f(U.LT,lite?1:0);gl.uniform1f(U.KI,0);gl.uniform1f(U.TT,tt);gl.uniform1f(U.TCH,tch);gl.uniform1f(U.DR,(L.LANG>=1)?(L.GAP||0):0);gl.uniform2f(U.TP,9,9);gl.uniform2f(U.TV,0,0);gl.uniform1f(U.PR,0);gl.uniform1f(U.CALM,0);gl.uniform1f(U.LQ,L.LQ==null?1:L.LQ);gl.uniform1f(U.DA,0);
       gl.uniform3fv(U.K,pal(L));gl.uniform4fv(U.FP,FP);gl.uniform4fv(U.FQ,FQ);gl.uniform3f(U.BG,...(lite?[.93,.945,.957]:[.02,.027,.047]));
       gl.drawArrays(gl.TRIANGLES,0,3)}
     // layout: the main figure in the upper part, four live suggestions in a row below it
@@ -2025,7 +2076,7 @@ void main(){
       $('s3labs').innerHTML=R.opts.map((o,i)=>`<span data-i="${i}" style="left:${(sl[i].x+sl[i].w/2)*k}px;top:${innerHeight-(sl[i].y)*k+4}px">${o[0]}</span>`).join('')}
     let t0=0,birth=0,touchT=-9,last=0,langFade=1;
     function frame(n){if(!running)return;const t=(n-t0)/1000;const dt=Math.min(.05,(n-last)/1000);last=n;
-      if(cur.LANG!==tgt.LANG){cur=Object.assign({},tgt);langFade=0}langFade=Math.min(1,langFade+dt*1.6);SND.tick(dt);
+      if(cur.LANG!==tgt.LANG){cur=Object.assign({},tgt);langFade=0}cur.LQ=tgt.LQ;langFade=Math.min(1,langFade+dt*1.6);SND.tick(dt);
       for(const k of KEYS){const a=cur[k],b=tgt[k];if(k==='HUE'){let d=((b-a+1.5)%1)-.5;cur[k]=((a+d*Math.min(1,dt*3))%1+1)%1}else cur[k]=a+(b-a)*Math.min(1,dt*3)}
       birth=Math.min(1,birth+dt*.45);
       gl.enable(gl.SCISSOR_TEST);gl.viewport(0,0,cv.width,cv.height);gl.scissor(0,0,cv.width,cv.height);

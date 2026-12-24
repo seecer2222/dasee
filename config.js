@@ -1,7 +1,7 @@
 /* DaSE settings for this address. The coding agent fills clientId after the Google key is made. */
 window.DASE_CFG = {
-  version: '0.2.2',
-  notes: ["עולמות: המשחקים מהאפליקציה באנדרואיד עכשיו גם כאן — בועות, אריחים, מה לא למכירה", "כל משחק נשמר, וסיכום קצר שלו נכנס לדרייב", "הבינה בונה את המילים במשחקים גם בלי המחשב"],
+  version: '0.2.3',
+  notes: ["כשפאנל הכוונון פתוח, הדמות עולה למעלה ונשארת גלויה", "במפגש הראשון: הנוזלית החדשה, עם בועות, טיפה והתזה", "תיקונים קטנים בבועות", "הגנה על השרת מפני שימוש לרעה"],
   hosted: true,             // true on the real address: turns on offline + home-screen support
   owner: 'seecer.2222@gmail.com',  // whose Drive receives testers' shared journals
   ai: 'https://api.dasee.me',   // the small middleman that asks Claude (Cloudflare Worker)
