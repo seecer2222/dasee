@@ -110,7 +110,10 @@
   const LOGK = 'dase_log';
   let logBuf = rd(LOGK, []), logDirty = false, logId = rd('dase_log_id', null);
   const quiet = {};
+  // the game pages have no log of their own: they leave numbers about AI calls in dase_log_x, and they join here
+  function pull() { const x = rd('dase_log_x', []); if (!x.length) return; wr('dase_log_x', []); logBuf = logBuf.concat(x); logDirty = true; }
   function log(ev, d) {
+    pull();
     const e = Object.assign({ t: now(), ev }, d || {});
     if (ev === 'sync_err' || ev === 'err' || ev === 'slow') { const k = ev === 'slow' ? ev : ev + JSON.stringify(d || {}); if (now() - (quiet[k] || 0) < 300000) return; quiet[k] = now(); } // same error at most every 5 min
     logBuf.push(e); if (logBuf.length > 3000) logBuf = logBuf.slice(-3000);
@@ -150,16 +153,22 @@
   const emit = () => { try { G.dispatchEvent(new CustomEvent('dase-sync', { detail: Object.assign({}, st) })); } catch (_) {} };
   const say = m => { st.msg = m; emit(); };
 
+  // loaded ahead of time: iPhone's Safari opens Google's window only straight from the touch, not after a wait for a script
+  let gis = null;
   function loadGIS() {
-    return new Promise((res, rej) => {
+    if (gis) return gis;
+    gis = new Promise((res, rej) => {
       if (G.google && G.google.accounts) return res();
       const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
       s.onload = () => res(); s.onerror = () => rej(new Error('gis')); document.head.appendChild(s);
     });
+    gis.catch(() => { gis = null; });
+    return gis;
   }
+  if (G.document && CFG().clientId) setTimeout(() => { loadGIS().catch(() => {}); }, 2500);
   async function signIn(silent) {
     if (!CFG().clientId) { say('הכניסה עם גוגל עוד לא הופעלה בגרסה הזו.'); return false; }
-    await loadGIS();
+    if (!(G.google && G.google.accounts)) { try { await loadGIS(); } catch (_) { say(silent ? '' : 'אין חיבור לגוגל כרגע. נסה שוב בעוד רגע.'); return false; } }
     return new Promise(res => {
       tc = G.google.accounts.oauth2.initTokenClient({
         client_id: CFG().clientId,

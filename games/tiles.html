@@ -421,7 +421,7 @@ function ticks(){var w=$('p3w');[5,10,15,20,25].forEach(function(n){var t=docume
 
 /* ---------------------------------------------------------------- sound (soft tone on each commit; off by default) */
 var AC=null;
-function tone(w){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
+function tone(w){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'&&AC.resume)AC.resume();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
  o.type='sine';o.frequency.value=300+(w.a+1)*120+(w.v+1)*30;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.045,t+0.05);g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.75)}catch(e){}}
 function sndBtn(){var b=$('snd');b.innerHTML=CFG.sound?'🔉':'🔇';b.setAttribute('aria-label',tx(CFG.sound?'soundOn':'soundOff'));b.title=b.getAttribute('aria-label')}

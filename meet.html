@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>דאסי - DaSE|e · מפגש ראשון</title>
   <meta name="claude:search" content="A first meeting with no words: a real water surface where touch makes waves that travel and interfere. After a few touches a quiet light under the water starts to pulse with its own rhythm, and later an unlabeled pad lets you make the water lighter or heavier. Dark and light versions; raw touch data stays on the device.">
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -235,6 +234,13 @@
     .delta-neg { color: #fda4af; }
     .delta-zero { color: #7c93ab; }
   </style>
+  <link rel="stylesheet" href="meet.tw.css" />
+  <style>
+/* iPhone / iPad only: no page zoom when a field is opened, no text selection or callout bubble on a long touch */
+@supports (-webkit-touch-callout:none){input,textarea,select{font-size:16px}canvas,button{-webkit-user-select:none;-webkit-touch-callout:none}}
+@supports (-webkit-touch-callout:none){body{-webkit-user-select:none;-webkit-touch-callout:none}}
+#liquidCanvas{height:100%}
+</style>
 </head>
 <body>
   <div id="errBox" style="display:none;position:fixed;inset:auto 10px 10px 10px;z-index:99;background:#300;color:#fdd;font:12px/1.4 monospace;padding:10px;border-radius:10px;white-space:pre-wrap;direction:ltr;text-align:left"></div>
@@ -789,6 +795,7 @@
           if (this.ctx) return;
           const AudioCtx = window.AudioContext || window.webkitAudioContext; if (!AudioCtx) return;
           const c = this.ctx = new AudioCtx();
+          ['touchend', 'click'].forEach(k => document.addEventListener(k, () => { if (this.enabled && c.state !== 'running') c.resume().catch(() => {}); }, { passive: true }));
           this.master = c.createGain(); this.master.gain.value = 0.32;
           this.filter = c.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.frequency.value = 2200; this.filter.Q.value = 0.4;
           const delay = c.createDelay(1.0); delay.delayTime.value = 0.27;
@@ -1668,6 +1675,15 @@
           }
         }
 
+        // until the very first touch: a soft double ripple from the middle, so the empty water is seen to be alive. No words, and it is not counted as a touch.
+        if (session.initialLatencyMs === null && !window.__waterPaused) {
+          if (!session.hintAt) session.hintAt = now + 900;
+          if (now >= session.hintAt) {
+            session.hintRipples = (session.hintRipples || 0) + 1; session.hintAt = now + 3400;
+            disturb(0.5, 0.46, 9, 1.5); setTimeout(() => { if (session.initialLatencyMs === null) disturb(0.5, 0.46, 7, 1.1); }, 420);
+          }
+        }
+
         { const el = now - session.startTime, idleN = session.lastActionEndTime ? now - session.lastActionEndTime : 0;
           const met = (session.echoes >= 1 ? 1 : 0) + (session.leads >= 1 ? 1 : 0) + (session.mimics >= 1 ? 1 : 0) + (session.daseHolds >= 1 ? 1 : 0);
           const enough = (tunedAt && session.stage >= 3 && now - tunedAt > 2500) || (el > 60000 && met >= 2) || el > 120000;
@@ -1968,6 +1984,8 @@ void main(){
     const VS='attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}';
 
     // ---- sound for screen 3: a calm bed under everything, soft answers to touches, a small panel ----
+    // iPhone: wake the sound on the end of a touch (after a call or a locked screen it stops)
+    ['touchend','click'].forEach(k=>document.addEventListener(k,()=>{if(SND.on&&SND.ctx&&SND.ctx.state!=='running')SND.ctx.resume().catch(()=>{})},{passive:true}));
     const SND={ctx:null,on:false,pad:[],tpl:'מים',vol:.6,bg:.5,fx:.4,changes:[],bellT:2,t0:0,
       load(){try{const v=JSON.parse(localStorage.getItem('dase_sound_v1')||'null');if(v){this.tpl=v.tpl??this.tpl;this.vol=v.vol??this.vol;this.bg=v.bg??this.bg;this.fx=v.fx??this.fx}}catch(_){}},
       save(){try{localStorage.setItem('dase_sound_v1',JSON.stringify({tpl:this.tpl,vol:this.vol,bg:this.bg,fx:this.fx}))}catch(_){}},

@@ -35,6 +35,10 @@
   var lab = function (x) { return typeof x === 'string' ? x : (x && (x.label || x.l || x.t)) || null; };
   var picks = function (arr) { return (arr || []).map(lab).filter(Boolean).slice(0, 30).map(function (p) { return { pick: p }; }); };
 
+  // numbers about each AI call (time, size, cost, cut or not), never the words. ds.js adds them to the activity log.
+  function used(ph, j, t0, st) { var u = (j && j.u) || {}, a = rd('dase_log_x', []);
+    a.push({ t: Date.now(), ev: 'ai', ph: ph, g: page, ok: j && j.text ? 1 : 0, ms: Date.now() - t0, st: st == null ? null : st, k: u.kind || null, ln: u.line || null, tin: u.in == null ? null : u.in, tout: u.out == null ? null : u.out, usd: u.usd == null ? null : u.usd, cut: u.cut == null ? null : u.cut });
+    wr('dase_log_x', a.slice(-300)); }
   var AIQ = {}, HOLD = page === 'tiles', HELD = [], INTENT = null, GUESS = { n: 0, hit: 0, mode: null };
   var glow = function (k, n, why) { try { window.Glow && window.Glow.add(k, n, why, page); } catch (_) {} };
   window.DaseAndroid = {
@@ -43,12 +47,12 @@
     aiRequest: function (id, prompt) {
       if (!CFG.ai) { setTimeout(function () { window.__daseAiReply && window.__daseAiReply(id, null); }, 0); return; }
       if (HOLD) { HELD.push(id); return; }
-      var c = new AbortController(); AIQ[id] = c; busy(1); var t = setTimeout(function () { c.abort(); }, 44000);
+      var c = new AbortController(); AIQ[id] = c; busy(1); var t0 = Date.now(), st = null; var t = setTimeout(function () { c.abort(); }, 44000);
       fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
         body: JSON.stringify({ phase: 'game', game: page, prompt: String(prompt).slice(0, 12000) }) })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { var txt = j && j.text ? j.text : null; if (txt) { var m = txt.match(/\{[\s\S]*\}/); txt = m ? m[0] : txt; } window.__daseAiReply && window.__daseAiReply(id, txt); })
-        .catch(function () { window.__daseAiReply && window.__daseAiReply(id, null); })
+        .then(function (r) { st = r.status; return r.ok ? r.json() : null; })
+        .then(function (j) { used('game', j, t0, st); var txt = j && j.text ? j.text : null; if (txt) { var m = txt.match(/\{[\s\S]*\}/); txt = m ? m[0] : txt; } window.__daseAiReply && window.__daseAiReply(id, txt); })
+        .catch(function () { used('game', null, t0, st); window.__daseAiReply && window.__daseAiReply(id, null); })
         .then(function () { clearTimeout(t); delete AIQ[id]; busy(-1); });
     },
     // bubbles
@@ -127,12 +131,12 @@
     try { if (navigator.clipboard) navigator.clipboard.writeText = orig; } catch (_) {}
     if (!text) { try { var o = document.getElementById('jsonOut'); if (o && o.value) text = o.value; } catch (_) {} }
     if (!text) return;
-    btn.disabled = true; busy(1);
+    btn.disabled = true; busy(1); var t0 = Date.now(), st = null;
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 60000);
     fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal, body: JSON.stringify({ phase: 'door', game: page, prompt: text.slice(0, 12000) }) })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.text) { PENDING_PASTE = j.text; keepRaw('door_ask', uid(), { game: page, chars: text.length }); glow('g', 1, 'שאלת את דאסי'); paste.click(); } else alert('דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב, או להעתיק לבינה אחרת.'); })
-      .catch(function () { alert('אין חיבור כרגע. אפשר לנסות שוב בעוד רגע.'); })
+      .then(function (r) { st = r.status; return r.ok ? r.json() : null; })
+      .then(function (j) { used('door', j, t0, st); if (j && j.text) { PENDING_PASTE = j.text; keepRaw('door_ask', uid(), { game: page, chars: text.length }); glow('g', 1, 'שאלת את דאסי'); paste.click(); } else alert('דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב, או להעתיק לבינה אחרת.'); })
+      .catch(function () { used('door', null, t0, st); alert('אין חיבור כרגע. אפשר לנסות שוב בעוד רגע.'); })
       .then(function () { clearTimeout(t); busy(-1); btn.disabled = false; });
   }
   function addAsk() {
@@ -170,6 +174,8 @@
     var t = n.nodeType === 3 ? n : (n.childNodes && n.childNodes.length === 1 && n.childNodes[0].nodeType === 3 ? n.childNodes[0] : null);
     if (t && (WAIT.test(t.textContent) || (Date.now() - ASKING < 1500 && /^\s*(הועתק|Copied)/.test(t.textContent)))) t.textContent = ''; }); }); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
+  // iPhone / iPad only: a field smaller than 16px makes Safari zoom the page and stay zoomed
+  (function () { var st = document.createElement('style'); st.textContent = '@supports (-webkit-touch-callout:none){input,textarea,select{font-size:16px!important}canvas,button{-webkit-user-select:none;-webkit-touch-callout:none}}'; document.head.appendChild(st); })();
   // a way home, on every game page
   function home() {
     if (document.getElementById('daseHome')) return;
@@ -242,12 +248,12 @@
     var paint = function () { box.innerHTML = TALK.map(function (m) { return '<div class="d5m ' + m.who + '">' + esc(m.t) + '</div>'; }).join(''); box.scrollTop = 1e6; };
     var send = function (text) {
       if (!CFG.ai) { TALK.push({ who: 'ds', t: EN ? 'No connection to DaSE right now.' : 'אין חיבור לדאסי כרגע.' }); paint(); return; }
-      if (text) TALK.push({ who: 'me', t: text }); paint(); busy(1);
+      if (text) TALK.push({ who: 'me', t: text }); paint(); busy(1); var t0 = Date.now(), st = null;
       var ctx = ''; try { var S = window.TILES && window.TILES.state && window.TILES.state(); if (S && S.picked && S.picked.length) ctx = (EN ? 'picked so far: ' : 'בחר עד עכשיו: ') + S.picked.slice(-6).join(', '); } catch (_) {}
       fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phase: 'talk', game: page, intent: intentLabel || INTENT || '', text: text || '', context: ctx }) })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { TALK.push({ who: 'ds', t: j && j.text ? j.text : (EN ? 'DaSE could not answer now. Try again in a moment.' : 'דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב בעוד רגע.') }); keepRaw('talk', uid(), { game: page, intent: INTENT, chars: (text || '').length }); })
-        .catch(function () { TALK.push({ who: 'ds', t: EN ? 'No connection right now.' : 'אין חיבור כרגע.' }); })
+        .then(function (r) { st = r.status; return r.ok ? r.json() : null; })
+        .then(function (j) { used('talk', j, t0, st); TALK.push({ who: 'ds', t: j && j.text ? j.text : (EN ? 'DaSE could not answer now. Try again in a moment.' : 'דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב בעוד רגע.') }); keepRaw('talk', uid(), { game: page, intent: INTENT, chars: (text || '').length }); })
+        .catch(function () { used('talk', null, t0, st); TALK.push({ who: 'ds', t: EN ? 'No connection right now.' : 'אין חיבור כרגע.' }); })
         .then(function () { busy(-1); paint(); });
     };
     w.onclick = function (e) { if (e.target === w || e.target.closest('[data-x]')) { w.remove(); return; } if (e.target.closest('[data-send]') && inp.value.trim()) { var v = inp.value.trim(); inp.value = ''; send(v); } };

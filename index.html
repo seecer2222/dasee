@@ -21,6 +21,11 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid #ffc145;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* iPhone / iPad only: no page zoom when a field is opened, no text selection or callout bubble on a long touch */
+@supports (-webkit-touch-callout:none){input,textarea,select{font-size:max(16px,var(--fs,16px))!important}canvas,button{-webkit-user-select:none;-webkit-touch-callout:none}}
+@supports (-webkit-touch-callout:none){#field{--fs:20px}#icode{--fs:18px}}
+/* older iPhones (before iOS 16.2) do not know color-mix */
+@supports not (color:color-mix(in srgb,red 50%,blue)){#invite,#updv,#jopts button{background:var(--panel)!important}}
 </style>
 </head>
 <body>
@@ -642,6 +647,8 @@ snd.addEventListener('pointerup',()=>{if(sd&&!sd.m){
  sd=null});
 snd.style.opacity=.45;$('vmini').value=S.VOL;
 $('vmini').addEventListener('input',e=>{S.VOL=+e.target.value;if(!A.ctx)startAudio();setVol();readout();save()});
+// iPhone allows sound only from the end of a touch, and stops it after a call or a locked screen: wake it on every touch end
+['touchend','click'].forEach(k=>document.addEventListener(k,()=>{if(A.ctx&&A.on&&A.ctx.state!=='running')A.ctx.resume().catch(()=>{})},{passive:true}));
 document.addEventListener('visibilitychange',()=>{if(!A.ctx)return;document.hidden?A.ctx.suspend():A.on&&A.ctx.resume()});
 const vib=ms=>{if(S.hap&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}};
 
@@ -818,7 +825,7 @@ const REV={};for(const w in LX)LX[w].r.forEach(x=>{(REV[x]=REV[x]||[]).push(w)})
 const typeOf=w=>LX[w]?LX[w].t:(J&&J.kinds&&J.kinds[w]==='f'?'f':'l');const valOf=w=>LX[w]?LX[w].v:0;
 // live listening: the journey asks Claude (through our small middleman) for the next options; the local word map is the fallback
 async function askAI(body,ms){const AI=(window.DASE_CFG||{}).ai;if(!AI)return null;const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),t0=performance.now();
- try{const r=await fetch(AI+'/journey',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});const j=r.ok?await r.json():null;DS.log('ai',{ph:body.phase||'next',ok:j?1:0,ms:Math.round(performance.now()-t0),st:r.status});return j}
+ try{const r=await fetch(AI+'/journey',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});const j=r.ok?await r.json():null,u=(j&&j.u)||{};DS.log('ai',{ph:body.phase||'next',ok:j?1:0,ms:Math.round(performance.now()-t0),st:r.status,k:u.kind??null,ln:u.line??null,tin:u.in??null,tout:u.out??null,usd:u.usd??null,cut:u.cut??null});return j}
  catch(e){DS.log('ai',{ph:body.phase||'next',ok:0,ms:Math.round(performance.now()-t0),err:String(e.name||'').slice(0,20)});return null}finally{clearTimeout(t)}}
 const DOORS=['זיכרון','גוף','מישהו קרוב','רצון','פחד','שקט'];
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -1569,7 +1576,7 @@ function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,mee
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1635,6 +1642,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  lang:e=>'החלפת שפת דמות: '+(['נימים','נוזלית','קווית','ריאלית'][e.l]||e.l),ver_save:()=>'שמרת גרסה של הדמות',ver_load:()=>'טענת גרסה של הדמות',upd_start:e=>'התחיל עדכון ל-'+e.to,upd_done:e=>'עודכן מ-'+e.from+' ל-'+e.v,
  surprise:e=>'הופיעה הפתעה ('+({old:'מילה ישנה',contra:'סתירה',world:'עולם שלא ביקרת'}[e.k]||e.k)+')',surprise_go:()=>'נכנסת להפתעה',
  worlds:()=>'נפתחו העולמות',world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה'}[e.g]||e.g),
+ ai:e=>'פנייה לדאסי ('+({next:'מסע',end:'סיום מסע',open:'מילים ראשונות',door:'שאל את דאסי',talk:'שיחה',round:'סיבוב בועות',tiles:'אריחים',insight:'סיכום בועות',topic:'נושא חדש',game:'עולם'}[e.k||e.ph]||e.ph)+'): '+(e.ms/1000).toFixed(1)+' שנ׳'+(e.usd!=null?', '+(e.usd*100).toFixed(1)+' סנט':'')+(e.ok?'':' · לא הגיעה תשובה')+(e.cut?' · נקטעה':''),
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
  ring:e=>'נגיעות בטבעת: '+Object.entries(e).filter(([k])=>k!=='t'&&k!=='ev').map(([k,v])=>({tap:'הקשה',double:'הקשה כפולה',drag:'גרירה',hold:'החזקה',wheel:'צבעים',pinch:'צביטה'}[k]||k)+' '+v).join(', '),
