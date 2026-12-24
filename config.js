@@ -1,7 +1,7 @@
 /* DaSE settings for this address. The coding agent fills clientId after the Google key is made. */
 window.DASE_CFG = {
-  version: '0.2.3',
-  notes: ["כשפאנל הכוונון פתוח, הדמות עולה למעלה ונשארת גלויה", "במפגש הראשון: הנוזלית החדשה, עם בועות, טיפה והתזה", "תיקונים קטנים בבועות", "הגנה על השרת מפני שימוש לרעה"],
+  version: '0.2.4',
+  notes: ["במשחקים: במקום \"הבינה מחשבת\" — דאסי חיה על המסך", "\"✦ שאל את דאסי\" בסוף בועות ואריחים: השערות ומילים חוזרות אוטומטית", "מילים מהמשחקים הקודמים חוזרות בבועות, ואחת מהן היא הפתעה מהעבר", "פעם ביום: הפתעה קטנה בכניסה, מתוך מה שבאמת קרה"],
   hosted: true,             // true on the real address: turns on offline + home-screen support
   owner: 'seecer.2222@gmail.com',  // whose Drive receives testers' shared journals
   ai: 'https://api.dasee.me',   // the small middleman that asks Claude (Cloudflare Worker)

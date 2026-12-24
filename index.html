@@ -866,7 +866,24 @@ async function openWords(how){const ch=meetChar();if(!ch)return false;hideNeed()
   OPEN={src:'ai',how,listen:r.listen||'',opts:r.options.map(o=>({t:o.t,why:o.why||'',k:o.k})),local:mine.opts.map(o=>o.t),at:performance.now(),meet:mine.meet};
   drawOpen();if(r.listen)show(r.listen,4500);DS.log('open_show',{how,src:'ai'})}
  return true}
-window.__dase={openWords:(h)=>openWords(h),inJourney:()=>!!J,meetChar,meetId};
+// ---------- a surprise on entering: one a day, never the same kind twice in a row, built only from what really happened ----------
+function surprise(){try{
+ const day=new Date().toDateString();if(localStorage.getItem('dase_surprise_day')===day)return false;
+ const J0=JSON.parse(localStorage.getItem('dase_journeys')||'[]'),now=Date.now(),kinds=[];
+ const recent=new Set(),old=[];J0.forEach(x=>{const age=now-(x.ts||0);(x.steps||[]).forEach(st=>{if(!st.pick)return;if(age<2*864e5)recent.add(st.pick);else if(age<30*864e5)old.push({w:st.pick,d:Math.max(2,Math.round(age/864e5))})})});
+ const olds=old.filter(o=>!recent.has(o.w));if(olds.length){const o=olds[Math.random()*olds.length|0];kinds.push({k:'old',t:'לפני '+o.d+' ימים בחרת "'+o.w+'". זה עוד כאן?',act:()=>commit(o.w)})}
+ const raw=JSON.parse(localStorage.getItem('dase_games_raw')||'[]').filter(x=>x.kind==='play_v1'&&x.data&&x.data.offers).slice(-1)[0];
+ if(raw){const d=raw.data,it={};((d.pack&&d.pack.items)||[]).forEach(i=>it[i.stimulus_id]=i.attrs&&i.attrs.he);
+  const c=Object.keys(d.offers||{}).filter(k=>{const o=d.offers[k];return o.mode==='sacred'&&o.price&&o.price!=='l3'});
+  if(c.length){const k=c[Math.random()*c.length|0];kinds.push({k:'contra',t:'סימנת "'+(it[k]||k)+'" כלא למכירה, ובהצעה הסכמת. מה זה אומר לך?',act:()=>commit(it[k]||k)})}}
+ const last={};J0.filter(x=>x.kind==='game').forEach(x=>last[x.game]=Math.max(last[x.game]||0,x.ts||0));
+ const W={bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה'};const stale=Object.keys(W).filter(g=>now-(last[g]||0)>3*864e5);
+ if(stale.length){const g=stale[Math.random()*stale.length|0];kinds.push({k:'world',t:'מזמן לא היית ב"'+W[g]+'". סיבוב אחד?',act:()=>{location.href='games/'+g+'.html'}})}
+ const lastK=localStorage.getItem('dase_surprise_kind');let pick=kinds.filter(x=>x.k!==lastK);if(!pick.length)pick=kinds;if(!pick.length)return false;
+ const sp=pick[Math.random()*pick.length|0];localStorage.setItem('dase_surprise_day',day);localStorage.setItem('dase_surprise_kind',sp.k);
+ $('sugs').innerHTML='<button data-sp="1" style="border-color:rgba(190,160,255,.55);animation-delay:.1s">✦ '+esc(sp.t)+'</button>';
+ $('sugs').querySelector('[data-sp]').onclick=()=>{DS.log('surprise_go',{k:sp.k});$('sugs').innerHTML='';sp.act()};DS.log('surprise',{k:sp.k});return true}catch(_){return false}}
+window.__dase={openWords:(h)=>openWords(h),inJourney:()=>!!J,meetChar,meetId,surprise};
 const JW=$('journey'),JC=$('jcenter'),JO=$('jopts');
 let J=null;
 function ringC(){const m=m0();return{x:innerWidth/2,y:innerHeight/2-.06*m,m}}
@@ -1525,7 +1542,8 @@ function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,mee
  const id=meetId(ch);
  if(localStorage.getItem('dase_meet_logged')!==id){localStorage.setItem('dase_meet_logged',id);DS.log('meet',{lang:ch.lang||'',sig:ch.signature||'',miss:ch.miss,kept:(ch.kept||[]).join(' · ')});try{window.__daseRing&&window.__daseRing.applyChar(ch)}catch(_){}}
  try{if(window.__daseRing&&!window.__daseRing.hasMeet())window.__daseRing.applyChar(ch)}catch(_){}
- if(localStorage.getItem('dase_open_for')!==id){localStorage.setItem('dase_open_for',id);setTimeout(()=>{if(!D.inJourney())D.openWords('auto')},1800)}}catch(_){}}
+ if(localStorage.getItem('dase_open_for')!==id){localStorage.setItem('dase_open_for',id);setTimeout(()=>{if(!D.inJourney())D.openWords('auto')},1800)}
+ else setTimeout(()=>{if(!D.inJourney()&&!document.querySelector('#sugs button')&&D.surprise)D.surprise()},2200)}catch(_){}}
 // worlds: the games from DaSE|e, running here through the bridge stand-in (games/shim.js)
 (function(){const W=[['bubbles','בועות','כדור של מילים שמסתובב. ✓ מה כן, ✕ מה לא, והבינה בונה את הסיבוב הבא לפי המסלול שלך.'],
  ['tiles','אריחים','12 תחושות על לוח. כל בחירה מחליפה את הלוח: קרוב, ההפך, והצד. גם בנוזל ובלחיצה טעונה.'],
@@ -1613,6 +1631,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  m_save:e=>'נשמר במראה: '+e.added+' חדשים, '+e.merged+' מוזגו',m_state:e=>'סימנת פריט ('+e.kind+'): '+({confirmed:'נכון',rejected:'לא נכון',unlock:'שחרור נעילה'}[e.st]||e.st),m_fix:e=>'תיקנת עוצמה של פריט ('+e.kind+')',m_pairs:e=>'אוחדו '+e.n+' כפילויות',
  meet:e=>'מפגש ראשון: דמות '+(e.lang||'')+(e.kept?' ('+e.kept+')':''),open_show:e=>'הוצעו מילים מהמפגש ('+(e.src==='ai'?'מהבינה':'מקומי')+')',open_pick:e=>'בחרת מילה מהמפגש ('+(e.src==='ai'?'של הבינה':'מקומית')+'), מקום '+(e.at+1),
  lang:e=>'החלפת שפת דמות: '+(['נימים','נוזלית','קווית','ריאלית'][e.l]||e.l),ver_save:()=>'שמרת גרסה של הדמות',ver_load:()=>'טענת גרסה של הדמות',upd_start:e=>'התחיל עדכון ל-'+e.to,upd_done:e=>'עודכן מ-'+e.from+' ל-'+e.v,
+ surprise:e=>'הופיעה הפתעה ('+({old:'מילה ישנה',contra:'סתירה',world:'עולם שלא ביקרת'}[e.k]||e.k)+')',surprise_go:()=>'נכנסת להפתעה',
  worlds:()=>'נפתחו העולמות',world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה'}[e.g]||e.g),
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
