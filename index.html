@@ -50,7 +50,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffc145;outline-offse
 <canvas id="gl" aria-label="טבעת אור חיה"></canvas>
 <div class="top">
  <div class="vol"><button class="ib" id="snd" aria-label="סאונד: לחיצה מפעילה, גרירה לצדדים עוצמה, למעלה ולמטה גוון" title="לחיצה: הפעלה · גרירה לצדדים: עוצמה · למעלה/למטה: גוון">♪</button><input type="range" id="vmini" min="0" max="1" step=".01" aria-label="עוצמה"><span id="vread"></span></div>
- <span style="display:flex;gap:4px;align-items:center"><button class="tag" id="tagm" style="background:none;border:1px solid var(--line);border-radius:18px;padding:0 10px;min-height:40px;cursor:pointer" title="המראה שלי">המראה</button><button class="tag" id="tagn" style="background:none;border:1px solid var(--line);border-radius:18px;padding:0 10px;min-height:40px;cursor:pointer" title="NBZ">NBZ</button></span>
+ <span style="display:flex;gap:4px;align-items:center"><button class="tag" id="tagw" style="background:none;border:1px solid var(--line);border-radius:18px;padding:0 10px;min-height:40px;cursor:pointer" title="עולמות: המשחקים">עולמות</button><button class="tag" id="tagm" style="background:none;border:1px solid var(--line);border-radius:18px;padding:0 10px;min-height:40px;cursor:pointer" title="המראה שלי">המראה</button><button class="tag" id="tagn" style="background:none;border:1px solid var(--line);border-radius:18px;padding:0 10px;min-height:40px;cursor:pointer" title="NBZ">NBZ</button></span>
  <button class="ib" id="acctb" aria-label="החשבון והסנכרון" title="החשבון והסנכרון">☁</button>
  <button class="ib" id="tune" aria-label="כוונון" title="כוונון">☰</button>
 </div>
@@ -1523,6 +1523,18 @@ function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,mee
  if(localStorage.getItem('dase_meet_logged')!==id){localStorage.setItem('dase_meet_logged',id);DS.log('meet',{lang:ch.lang||'',sig:ch.signature||'',miss:ch.miss,kept:(ch.kept||[]).join(' · ')});try{window.__daseRing&&window.__daseRing.applyChar(ch)}catch(_){}}
  try{if(window.__daseRing&&!window.__daseRing.hasMeet())window.__daseRing.applyChar(ch)}catch(_){}
  if(localStorage.getItem('dase_open_for')!==id){localStorage.setItem('dase_open_for',id);setTimeout(()=>{if(!D.inJourney())D.openWords('auto')},1800)}}catch(_){}}
+// worlds: the games from DaSE|e, running here through the bridge stand-in (games/shim.js)
+(function(){const W=[['bubbles','בועות','כדור של מילים שמסתובב. ✓ מה כן, ✕ מה לא, והבינה בונה את הסיבוב הבא לפי המסלול שלך.'],
+ ['tiles','אריחים','12 תחושות על לוח. כל בחירה מחליפה את הלוח: קרוב, ההפך, והצד. גם בנוזל ובלחיצה טעונה.'],
+ ['values','מה לא למכירה','15 דברים שאנשים מחזיקים בהם. ממיינים, מקבלים הצעות, ובוחרים בין שני דברים יקרים. בסוף כמה השערות, וחלקן פיתיונות.']];
+ const css=document.createElement('style');css.textContent=`#worlds{position:fixed;inset-inline:0;bottom:0;max-height:80vh;overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 18px 26px;z-index:8;transform:translateY(105%);transition:transform .4s}
+#worlds.on{transform:none}#worlds h2{font:500 20px Rubik,sans-serif;margin:0}#worlds .w{display:block;width:100%;text-align:right;border:1px solid var(--line);background:transparent;border-radius:16px;padding:12px 14px;margin:8px 0;color:var(--ink);cursor:pointer}
+#worlds .w b{font-weight:500;font-size:17px}#worlds .w small{display:block;color:var(--mut);font-size:13.5px;margin-top:3px;line-height:1.45}`;document.head.appendChild(css);
+ document.body.insertAdjacentHTML('beforeend','<section id="worlds" aria-label="עולמות"><div class="ph" style="display:flex;justify-content:space-between;align-items:center"><h2>עולמות</h2><button class="ib" id="wclose" aria-label="סגור">×</button></div><div id="wlist"></div><small style="color:var(--mut);display:block;margin-top:6px">המשחקים נשמרים בדפדפן הזה, וסיכום קצר של כל משחק נכנס לדרייב שלך. בדרך: המסע של 6 צעדים, ומעבדת החיבור.</small></section>');
+ $('wlist').innerHTML=W.map(w=>`<button class="w" data-w="${w[0]}"><b>${w[1]}</b><small>${w[2]}</small></button>`).join('');
+ $('tagw').onclick=()=>{$('worlds').classList.add('on');DS.log('worlds')};$('wclose').onclick=()=>$('worlds').classList.remove('on');
+ $('wlist').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;DS.log('world',{g:b.dataset.w});location.href='games/'+b.dataset.w+'.html'});
+})();
 // updates: a small "יש עדכון" chip, a progress bar, then "עודכן" with what changed
 (function(){const css=document.createElement('style');css.textContent=`#upd{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(8px);border-radius:20px;padding:7px 14px;min-height:38px;font-size:14px;display:none;color:var(--ink)}
 #upd.on{display:block}#updv{position:fixed;inset:0;z-index:31;display:none;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(6px)}
@@ -1534,7 +1546,7 @@ function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,mee
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','ds.js','config.js','manifest.webmanifest','sw.js'];let k=0;
+  const files=['./','index.html','meet.html','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1598,6 +1610,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  m_save:e=>'נשמר במראה: '+e.added+' חדשים, '+e.merged+' מוזגו',m_state:e=>'סימנת פריט ('+e.kind+'): '+({confirmed:'נכון',rejected:'לא נכון',unlock:'שחרור נעילה'}[e.st]||e.st),m_fix:e=>'תיקנת עוצמה של פריט ('+e.kind+')',m_pairs:e=>'אוחדו '+e.n+' כפילויות',
  meet:e=>'מפגש ראשון: דמות '+(e.lang||'')+(e.kept?' ('+e.kept+')':''),open_show:e=>'הוצעו מילים מהמפגש ('+(e.src==='ai'?'מהבינה':'מקומי')+')',open_pick:e=>'בחרת מילה מהמפגש ('+(e.src==='ai'?'של הבינה':'מקומית')+'), מקום '+(e.at+1),
  lang:e=>'החלפת שפת דמות: '+(['נימים','נוזלית','קווית','ריאלית'][e.l]||e.l),ver_save:()=>'שמרת גרסה של הדמות',ver_load:()=>'טענת גרסה של הדמות',upd_start:e=>'התחיל עדכון ל-'+e.to,upd_done:e=>'עודכן מ-'+e.from+' ל-'+e.v,
+ worlds:()=>'נפתחו העולמות',world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה'}[e.g]||e.g),
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
  ring:e=>'נגיעות בטבעת: '+Object.entries(e).filter(([k])=>k!=='t'&&k!=='ev').map(([k,v])=>({tap:'הקשה',double:'הקשה כפולה',drag:'גרירה',hold:'החזקה',wheel:'צבעים',pinch:'צביטה'}[k]||k)+' '+v).join(', '),

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<script src="../config.js"></script>
+<script src="shim.js"></script>
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>אריחים</title>
+<!-- Day 23: the "Tiles" game (surface contract dase.surface.v1): tiles + fluid, the charged press, the light wave.
+     Rebuilt from the approved prototypes (Main = tiles, Liquid = fluid, Charge = charged press); no prototype runtime.
+     Old-WebView safe: no inset / light-dark / color-mix / flex gap / aspect-ratio; no ?. or ?? in the script.
+     Observed data only: hold times and drag numbers are stored as what the person did, never given a meaning. -->
+<style>
+html,body{margin:0;padding:0;height:100%;background:#121417;color:#F3EEE6;font-family:'Heebo',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
+*{box-sizing:border-box}
+button{font-family:inherit;color:inherit}
+#app{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;padding:14px 16px 18px;transition:background 900ms ease;background:#121417}
+.bar{display:flex;align-items:center;justify-content:space-between;height:44px;flex:0 0 auto}
+.dot{width:10px;height:10px;border-radius:50%;background:#E8C9A0;box-shadow:0 0 14px #E8C9A0;margin:0 6px}
+.ib{width:40px;height:40px;border-radius:20px;border:1px solid rgba(243,238,230,0.18);background:rgba(255,255,255,0.04);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;margin:0 3px;font-size:13px}
+.ib:focus-visible,.tile:focus-visible,.seg button:focus-visible{outline:2px solid #E8C9A0;outline-offset:3px}
+.seg{display:inline-flex;border:1px solid rgba(243,238,230,0.18);border-radius:20px;overflow:hidden;height:36px}
+.seg button{border:0;background:transparent;padding:0 12px;font-size:14px;cursor:pointer;color:#C9C3BA}
+.seg button.on{background:rgba(232,201,160,0.18);color:#F3EEE6}
+#stage{position:relative;flex:1 1 auto;min-height:0;margin-top:10px}
+#grid{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));grid-gap:10px;gap:10px;touch-action:none;-webkit-user-select:none;user-select:none}
+.tile{position:relative;overflow:hidden;border-radius:18px;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.10),0 8px 22px rgba(0,0,0,0.28);font-size:17px;font-weight:500;line-height:1.2;padding:8px 6px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;opacity:0}
+.tile .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,rgba(232,201,160,0.40),rgba(232,201,160,0.12));pointer-events:none;transition:height 350ms ease}
+.tile.pressing .fill{height:100%;transition:height 900ms linear 300ms}
+.tile .lb{position:relative;pointer-events:none}
+.tile.passed{border:1px dashed rgba(243,238,230,0.55)}
+.tile.aborted{border:1px solid #C98A8A}
+.tile.shake{animation:shake 300ms ease both}
+.tile.flare{animation:flare 700ms ease both}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@keyframes flare{0%{box-shadow:0 0 0 rgba(232,201,160,0)}50%{box-shadow:0 0 34px rgba(232,201,160,0.55)}100%{box-shadow:0 0 18px rgba(232,201,160,0.3)}}
+#fx{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;overflow:hidden;z-index:2}
+.ring{position:absolute;border-radius:50%;pointer-events:none}
+.dirglow{position:absolute;border-radius:50%;pointer-events:none}
+#pad{position:absolute;top:0;right:0;bottom:0;left:0;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:18px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);overflow:hidden;display:none}
+#padHint{position:absolute;top:38%;left:0;right:0;text-align:center;pointer-events:none;animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.35}50%{opacity:.7}}
+#padWord{position:absolute;top:8%;left:0;right:0;text-align:center;font-size:36px;font-weight:500;pointer-events:none;opacity:0;transition:opacity 200ms ease}
+.blob{position:absolute;border-radius:50%;pointer-events:none}
+#trail{position:absolute;bottom:10px;left:10px;right:10px;display:flex;flex-wrap:wrap-reverse;justify-content:center;pointer-events:none}
+#trail div{padding:6px 12px;border-radius:18px;font-size:14px;border:1px solid rgba(255,255,255,0.10);margin:3px}
+.legend{display:flex;justify-content:center;flex-wrap:wrap;font-size:12px;color:#9C968E;margin-top:10px;flex:0 0 auto}
+.legend span.k{display:inline-flex;align-items:center;margin:2px 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 5px}
+#note{min-height:18px;text-align:center;font-size:13px;color:#E8C9A0;margin-top:6px;flex:0 0 auto}
+.prog{flex:0 0 auto;padding-top:10px}
+.prog .ln{border-radius:2px;background:rgba(243,238,230,0.09);overflow:hidden;margin-top:9px;position:relative}
+.prog .ln div.v{height:100%;border-radius:2px;transition:width 800ms ease}
+.tick{position:absolute;top:-3px;width:2px;height:8px;border-radius:1px;background:rgba(243,238,230,0.25)}
+#end{position:absolute;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;align-items:center;overflow-y:auto;padding:6px 4px 10px}
+#endGlow{width:130px;height:130px;border-radius:50%;flex:0 0 auto;animation:glow 3.6s ease-in-out infinite;margin:6px 0 10px}
+@keyframes glow{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.08);opacity:1}}
+.sum{width:100%;max-width:520px;font-size:15px;line-height:1.45}
+.sum h3{font-size:14px;color:#C9C3BA;font-weight:500;margin:10px 0 2px}
+.sum .row{color:#F3EEE6}
+.mute{color:#9C968E}
+textarea{width:100%;min-height:64px;border-radius:12px;border:1px solid rgba(243,238,230,0.2);background:rgba(255,255,255,0.05);color:#F3EEE6;font:inherit;padding:8px;resize:vertical}
+.btn{min-height:42px;border-radius:21px;border:1px solid rgba(243,238,230,0.25);background:rgba(255,255,255,0.06);padding:6px 16px;margin:4px;cursor:pointer;font-size:15px}
+.btn.pri{background:rgba(232,201,160,0.22);border-color:rgba(232,201,160,0.5)}
+.btns{display:flex;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:#1b1e22;border-top:1px solid rgba(243,238,230,0.15);border-radius:18px 18px 0 0;padding:16px;z-index:20;display:none}
+#shade{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,0.5);z-index:19;display:none}
+.chips{display:flex;flex-wrap:wrap}
+.c{border-radius:16px;border:1px solid rgba(232,201,160,0.5);background:rgba(232,201,160,0.15);padding:5px 11px;margin:3px;font-size:14px;cursor:pointer}
+.c.x{border-color:rgba(243,238,230,0.2);background:transparent;color:#9C968E}
+input[type=range]{width:100%}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#2a2e33;padding:8px 14px;border-radius:16px;font-size:14px;z-index:30;display:none}
+</style>
+</head>
+<body>
+<div id="app">
+ <div class="bar">
+  <div style="display:flex;align-items:center"><div class="dot" aria-hidden="true"></div><div class="seg" role="group" id="modeSeg"><button id="mTiles" class="on" data-t="tiles"></button><button id="mFluid" data-t="fluid"></button></div></div>
+  <div style="display:flex;align-items:center">
+   <button class="ib" id="snd" aria-label=""></button>
+   <button class="ib" id="set" aria-label="">⚙</button>
+   <button class="ib" id="lng"></button>
+  </div>
+ </div>
+ <div id="stage">
+  <div id="grid"></div>
+  <div id="pad"><div id="padHint"><div style="font-size:16px;color:#C9C3BA" data-t="padH1"></div><div style="font-size:13px;color:#9C968E;margin-top:6px" data-t="padH2"></div></div><div id="padWord"></div><div id="trail"></div></div>
+  <div id="fx"></div>
+  <div id="end">
+   <div id="endGlow" aria-hidden="true"></div>
+   <div class="sum" id="sum"></div>
+   <div class="sum" id="qBox">
+    <h3 data-t="q"></h3>
+    <textarea id="qIn" maxlength="1000"></textarea>
+    <div class="mute" style="font-size:12px" id="qNote"></div>
+    <div class="btns"><button class="btn pri" id="qOk" data-t="save"></button></div>
+   </div>
+   <div class="btns">
+    <button class="btn" id="copy" data-t="copy"></button>
+    <button class="btn" id="paste" data-t="paste"></button>
+    <button class="btn pri" id="again" data-t="again"></button>
+   </div>
+  </div>
+ </div>
+ <div class="legend" id="legend" aria-hidden="true">
+  <span class="k"><i style="border:1px dashed #9C968E"></i><span data-t="lv_pass"></span></span>
+  <span class="k"><i style="background:rgba(232,201,160,0.5)"></i><span data-t="lv_chose"></span></span>
+  <span class="k"><i style="background:#E8C9A0;box-shadow:0 0 8px #E8C9A0"></i><span data-t="lv_stayed"></span></span>
+  <span class="k"><i style="border:1px solid #C98A8A"></i><span data-t="lv_aborted"></span></span>
+ </div>
+ <div id="note"></div>
+ <div class="prog" aria-hidden="true">
+  <div class="ln" style="height:4px"><div class="v" id="p1" style="width:0;background:#E8C9A0"></div></div>
+  <div class="ln" style="height:3px"><div class="v" id="p2" style="width:0;background:#C9A6D9"></div></div>
+  <div class="ln" style="height:2px;overflow:visible" id="p3w"><div class="v" id="p3" style="width:0;background:#8FC1D4"></div></div>
+ </div>
+</div>
+<div id="shade"></div>
+<div class="sheet" id="setS">
+ <h3 data-t="settings" style="margin:0 0 8px"></h3>
+ <div><span data-t="waveSpeed"></span> <b id="wsV"></b></div><input type="range" id="ws" min="600" max="3000" step="100">
+ <div style="margin-top:10px"><span data-t="waveRings"></span> <b id="wrV"></b></div><input type="range" id="wr" min="1" max="6" step="1">
+ <div class="btns"><button class="btn pri" id="setX" data-t="close"></button></div>
+</div>
+<div class="sheet" id="pS">
+ <h3 data-t="aiReply" style="margin:0 0 6px"></h3>
+ <div id="pErr" style="color:#E8A0A0"></div>
+ <div id="pBody"></div>
+ <div id="pAiW"><div style="font-weight:500;margin-top:10px" data-t="whichAi"></div><div class="chips" id="pAi"></div></div>
+ <div class="btns"><button class="btn pri" id="pOk" data-t="save"></button><button class="btn" id="pX" data-t="cancel"></button></div>
+</div>
+<div class="sheet" id="uqS">
+ <h3 data-t="qForYou" style="margin:0 0 6px"></h3>
+ <div id="uqText" style="margin-bottom:8px"></div>
+ <textarea id="uqIn" maxlength="1000"></textarea>
+ <div class="btns"><button class="btn pri" id="uqOk" data-t="save"></button><button class="btn" id="uqSkip" data-t="skip"></button></div>
+</div>
+<div id="toast"></div>
+<script src="door.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var Q=(function(){var o={};(location.search||'').replace(/^\?/,'').split('&').forEach(function(kv){var p=kv.split('=');if(p[0])o[decodeURIComponent(p[0])]=decodeURIComponent(p[1]||'')});return o})();
+var INAPP=!!(window.DaseAndroid&&typeof DaseAndroid.aiRequest==='function');
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+var LANG=(Q.lang==='en'||Q.lang==='he')?Q.lang:(store('tiles_lang')||'he');if(LANG!=='en')LANG='he';
+var EDITION=(function(){try{if(INAPP&&DaseAndroid.edition)return DaseAndroid.edition()==='user'?'user':'owner'}catch(e){}return Q.ed==='user'?'user':'owner'})();
+
+/* ---------------------------------------------------------------- words (the bubbles "feel" pack, rules mode)
+   LEX is written by tools/day23_tiles_sync.py from the bubbles engine (index.html, PACKS.feel) and its English names.
+   v/a are the pack's group values (0..1), shown here on -1..1. Do not edit it by hand. */
+var LEX=/*LEX-BEGIN*/[{"he":"עצב שקט","en":"Quiet sadness","g":"עצב","gen":"Sadness","v":-0.64,"a":-0.4},{"he":"געגוע","en":"Longing","g":"עצב","gen":"Sadness","v":-0.64,"a":-0.4},{"he":"עצב עם כעס","en":"Sadness with anger","g":"עצב","gen":"Sadness","v":-0.64,"a":-0.4},{"he":"עצב בלי סיבה","en":"Sadness for no reason","g":"עצב","gen":"Sadness","v":-0.64,"a":-0.4},{"he":"כבדות","en":"Heaviness","g":"עצב","gen":"Sadness","v":-0.64,"a":-0.4},{"he":"אבל","en":"Grief","g":"עצב","gen":"Sadness","v":-0.64,"a":-0.4},{"he":"לחץ שמחכה למשהו","en":"Pressure waiting for something","g":"לחץ","gen":"Pressure","v":-0.4,"a":0.7},{"he":"עומס","en":"Overload","g":"לחץ","gen":"Pressure","v":-0.4,"a":0.7},{"he":"לחץ בגוף","en":"Pressure in the body","g":"לחץ","gen":"Pressure","v":-0.4,"a":0.7},{"he":"דחיפות","en":"Urgency","g":"לחץ","gen":"Pressure","v":-0.4,"a":0.7},{"he":"חשש","en":"Worry","g":"לחץ","gen":"Pressure","v":-0.4,"a":0.7},{"he":"מתח בכתפיים","en":"Tension in the shoulders","g":"לחץ","gen":"Pressure","v":-0.4,"a":0.7},{"he":"כעס על מישהו","en":"Anger at someone","g":"כעס","gen":"Anger","v":-0.52,"a":0.8},{"he":"כעס על עצמי","en":"Anger at myself","g":"כעס","gen":"Anger","v":-0.52,"a":0.8},{"he":"תסכול","en":"Frustration","g":"כעס","gen":"Anger","v":-0.52,"a":0.8},{"he":"כעס בלי כתובת","en":"Anger with no address","g":"כעס","gen":"Anger","v":-0.52,"a":0.8},{"he":"עלבון","en":"Hurt pride","g":"כעס","gen":"Anger","v":-0.52,"a":0.8},{"he":"כעס ישן","en":"Old anger","g":"כעס","gen":"Anger","v":-0.52,"a":0.8},{"he":"חרדה","en":"Anxiety","g":"פחד","gen":"Fear","v":-0.72,"a":0.44},{"he":"חשש מהלא נודע","en":"Fear of the unknown","g":"פחד","gen":"Fear","v":-0.72,"a":0.44},{"he":"דריכות","en":"On guard","g":"פחד","gen":"Fear","v":-0.72,"a":0.44},{"he":"פחד לאכזב","en":"Fear of disappointing","g":"פחד","gen":"Fear","v":-0.72,"a":0.44},{"he":"חוסר ביטחון","en":"Insecurity","g":"פחד","gen":"Fear","v":-0.72,"a":0.44},{"he":"בהלה קטנה","en":"A small panic","g":"פחד","gen":"Fear","v":-0.72,"a":0.44},{"he":"עייפות בגוף","en":"Tired body","g":"עייפות","gen":"Tiredness","v":-0.28,"a":-0.76},{"he":"עייפות מאנשים","en":"Tired of people","g":"עייפות","gen":"Tiredness","v":-0.28,"a":-0.76},{"he":"שחיקה","en":"Burnout","g":"עייפות","gen":"Tiredness","v":-0.28,"a":-0.76},{"he":"אין כוח","en":"No strength","g":"עייפות","gen":"Tiredness","v":-0.28,"a":-0.76},{"he":"עייף ושקט","en":"Tired and quiet","g":"עייפות","gen":"Tiredness","v":-0.28,"a":-0.76},{"he":"רוצה לישון","en":"Want to sleep","g":"עייפות","gen":"Tiredness","v":-0.28,"a":-0.76},{"he":"לבד","en":"Alone","g":"בדידות","gen":"Loneliness","v":-0.8,"a":-0.56},{"he":"מנותק","en":"Disconnected","g":"בדידות","gen":"Loneliness","v":-0.8,"a":-0.56},{"he":"לא רואים אותי","en":"Not seen","g":"בדידות","gen":"Loneliness","v":-0.8,"a":-0.56},{"he":"געגוע לקרבה","en":"Longing for closeness","g":"בדידות","gen":"Loneliness","v":-0.8,"a":-0.56},{"he":"שקט שבוחרים בו","en":"A chosen quiet","g":"בדידות","gen":"Loneliness","v":-0.8,"a":-0.56},{"he":"ריחוק","en":"Distance","g":"בדידות","gen":"Loneliness","v":-0.8,"a":-0.56},{"he":"ערפל","en":"Fog","g":"בלבול","gen":"Confusion","v":-0.16,"a":0.1},{"he":"לא יודע מה אני רוצה","en":"Don’t know what I want","g":"בלבול","gen":"Confusion","v":-0.16,"a":0.1},{"he":"בין שתי דרכים","en":"Between two paths","g":"בלבול","gen":"Confusion","v":-0.16,"a":0.1},{"he":"הרבה מחשבות","en":"Many thoughts","g":"בלבול","gen":"Confusion","v":-0.16,"a":0.1},{"he":"תקוע","en":"Stuck","g":"בלבול","gen":"Confusion","v":-0.16,"a":0.1},{"he":"חוסר ודאות","en":"Uncertainty","g":"בלבול","gen":"Confusion","v":-0.16,"a":0.1},{"he":"בסדר","en":"Okay","g":"באמצע","gen":"In the middle","v":0.04,"a":-0.2},{"he":"רגיל","en":"Ordinary","g":"באמצע","gen":"In the middle","v":0.04,"a":-0.2},{"he":"מחכה","en":"Waiting","g":"באמצע","gen":"In the middle","v":0.04,"a":-0.2},{"he":"מעבר","en":"In transition","g":"באמצע","gen":"In the middle","v":0.04,"a":-0.2},{"he":"אדיש","en":"Indifferent","g":"באמצע","gen":"In the middle","v":0.04,"a":-0.2},{"he":"שקט שטוח","en":"Flat quiet","g":"באמצע","gen":"In the middle","v":0.04,"a":-0.2},{"he":"רוגע אמיתי","en":"Real calm","g":"רוגע","gen":"Calm","v":0.48,"a":-0.68},{"he":"רוגע מבחוץ","en":"Calm on the outside","g":"רוגע","gen":"Calm","v":0.48,"a":-0.68},{"he":"נשימה","en":"Breathing","g":"רוגע","gen":"Calm","v":0.48,"a":-0.68},{"he":"שלווה","en":"Serenity","g":"רוגע","gen":"Calm","v":0.48,"a":-0.68},{"he":"מרוכז","en":"Focused","g":"רוגע","gen":"Calm","v":0.48,"a":-0.68},{"he":"נינוח","en":"At ease","g":"רוגע","gen":"Calm","v":0.48,"a":-0.68},{"he":"קרבה","en":"Closeness","g":"חום","gen":"Warmth","v":0.64,"a":-0.1},{"he":"אהבה","en":"Love","g":"חום","gen":"Warmth","v":0.64,"a":-0.1},{"he":"הכרת תודה","en":"Gratitude","g":"חום","gen":"Warmth","v":0.64,"a":-0.1},{"he":"רוך","en":"Tenderness","g":"חום","gen":"Warmth","v":0.64,"a":-0.1},{"he":"שייכות","en":"Belonging","g":"חום","gen":"Warmth","v":0.64,"a":-0.1},{"he":"חמלה","en":"Compassion","g":"חום","gen":"Warmth","v":0.64,"a":-0.1},{"he":"שמחה קטנה","en":"A small joy","g":"שמחה","gen":"Joy","v":0.84,"a":0.56},{"he":"התרגשות","en":"Excitement","g":"שמחה","gen":"Joy","v":0.84,"a":0.56},{"he":"קלילות","en":"Lightness","g":"שמחה","gen":"Joy","v":0.84,"a":0.56},{"he":"צחוק","en":"Laughter","g":"שמחה","gen":"Joy","v":0.84,"a":0.56},{"he":"סיפוק","en":"Satisfaction","g":"שמחה","gen":"Joy","v":0.84,"a":0.56},{"he":"גאווה","en":"Pride","g":"שמחה","gen":"Joy","v":0.84,"a":0.56},{"he":"סקרנות","en":"Curiosity","g":"ניצוץ","gen":"Spark","v":0.44,"a":0.32},{"he":"תקווה","en":"Hope","g":"ניצוץ","gen":"Spark","v":0.44,"a":0.32},{"he":"השראה","en":"Inspiration","g":"ניצוץ","gen":"Spark","v":0.44,"a":0.32},{"he":"רעיון חדש","en":"A new idea","g":"ניצוץ","gen":"Spark","v":0.44,"a":0.32},{"he":"אומץ","en":"Courage","g":"ניצוץ","gen":"Spark","v":0.44,"a":0.32},{"he":"התחלה","en":"A beginning","g":"ניצוץ","gen":"Spark","v":0.44,"a":0.32}]/*LEX-END*/;
+
+var T={
+ he:{title:'אריחים',tiles:'אריחים',fluid:'זורם',padH1:'לחץ, החזק, ומשוך לאט',padH2:'ימינה נעים יותר, למעלה ער יותר. עוזבים כשהמילה נכונה',
+  lv_pass:'עבר לידי',lv_chose:'בחרתי',lv_stayed:'נשארתי',lv_aborted:'התחלתי ויצאתי',q:'משהו במסלול הזה הפתיע אותך?',save:'שמור',copy:'העתק נתונים',
+  paste:'📋 הדבק תשובת בינה',again:'משחק חדש',settings:'הגדרות',waveSpeed:'מהירות הגל',waveRings:'מספר טבעות',close:'סגור',aiReply:'תשובת הבינה',
+  whichAi:'מאיזו בינה?',cancel:'ביטול',qForYou:'שאלה בשבילך',skip:'דלג',sound:'צליל',soundOn:'צליל פועל',soundOff:'צליל כבוי',
+  s_chosen:'מה בחרת',s_stayed:'איפה נשארת',s_aborted:'התחלת ויצאת',s_passed:'עבר לידך',s_modes:'מצב',none:'—',
+  qNoteUser:'התשובה נשארת בדפדפן הזה.',qNoteOwner:'נשמר בדפדפן הזה.',saved:'נשמר',notSaved:'לא נשמר',copied:'הועתק — הדבק בצ׳אט',
+  copyFail:'ההעתקה לא הצליחה',clipEmpty:'הלוח ריק',hyp:'השערות',insuff:'אין מספיק מידע (לפי הבינה)',wordsNext:'מילים למשחק הבא (גע כדי להוריד)',other:'אחר',
+  sec:'שנ׳',round:'סיבוב',wordsSaved:'מילים למשחק הבא',ans:'התשובה נשמרה',aiOn:'✦ המילים נבנות בעזרת הבינה',aiOff:'המילים מהמילון המקומי (כללים)',
+  logHead:'משחק אריחים',start:'התחלתי ב',went:'עברתי ל'},
+ en:{title:'Tiles',tiles:'Tiles',fluid:'Fluid',padH1:'Press, hold, and drag slowly',padH2:'Right is more pleasant, up is more aroused. Let go when the word is right',
+  lv_pass:'passed by',lv_chose:'chose',lv_stayed:'stayed',lv_aborted:'started and left',q:'Did anything in this path surprise you?',save:'Save',copy:'Copy data',
+  paste:'📋 Paste AI reply',again:'New game',settings:'Settings',waveSpeed:'Wave speed',waveRings:'Number of rings',close:'Close',aiReply:'The AI reply',
+  whichAi:'Which AI?',cancel:'Cancel',qForYou:'A question for you',skip:'Skip',sound:'Sound',soundOn:'Sound on',soundOff:'Sound off',
+  s_chosen:'What you chose',s_stayed:'Where you stayed',s_aborted:'Started and left',s_passed:'Passed by',s_modes:'Mode',none:'—',
+  qNoteUser:'Your answer stays on the phone. The PC only gets the fact that there is an answer.',qNoteOwner:'Saved in this browser.',saved:'Saved',notSaved:'Not saved',copied:'Copied — paste it in the chat',
+  copyFail:'Copy failed',clipEmpty:'The clipboard is empty',hyp:'Hypotheses',insuff:'Not enough data (according to the AI)',wordsNext:'Words for the next game (tap to remove)',other:'other',
+  sec:'s',round:'Round',wordsSaved:'words for the next game',ans:'Your answer was saved',aiOn:'✦ Words are built with AI via the PC',aiOff:'Words from the local list (rules)',
+  logHead:'Tiles game',start:'started in',went:'went to'}};
+function tx(k){var d=T[LANG];return d[k]!=null?d[k]:(T.he[k]!=null?T.he[k]:k)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+/* ---------------------------------------------------------------- the charged press (shared rule, = bridge/surface_v1.py) */
+var GATE_MS=300,STAY_MS=1200,SLIDE_PX=40,GAME_LEN=6,PACK_OF=5,GOAL_GAMES=30;
+function levelOf(hold,slid){if(slid!=null&&slid>SLIDE_PX)return 'aborted';if(hold==null)return null;return hold<GATE_MS?'pass':hold<STAY_MS?'chose':'stayed'}
+var NOW=function(){return (window.performance&&performance.now)?performance.now():Date.now()};
+
+/* ---------------------------------------------------------------- settings */
+var CFG={waveMs:Math.max(600,Math.min(3000,+store('tiles_wave_ms')||1400)),rings:Math.max(1,Math.min(6,Math.round(+store('tiles_wave_rings')||3))),sound:store('tiles_sound')==='1'};
+
+/* ---------------------------------------------------------------- state */
+var S=null;               // the current game
+var POOL=[];              // the words this game draws from: {l,v,a,parent,src}
+var AI_POOL=null;         // set when an AI word set arrived
+var mode=store('tiles_mode')==='fluid'?'fluid':'tiles';
+
+function uid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function dist(p,q){return Math.sqrt((p.v-q.v)*(p.v-q.v)+(p.a-q.a)*(p.a-q.a))}
+function hue(w){return Math.round(215-(w.v+1)/2*180)}
+function localPool(){return LEX.map(function(x){return{l:LANG==='en'?(x.en||x.he):x.he,v:x.v,a:x.a,parent:null,group:LANG==='en'?(x.gen||x.g):x.g,src:'rules'}})}
+
+/* the board logic: 12 tiles = 4 near the pick, 4 from the opposite pole, 4 from the side. A word picked in this game
+   never comes back. Each tile keeps its relation (rel) as data. */
+function nearest(c,pt,n){return shuffle(c).sort(function(x,y){return dist(x,pt)-dist(y,pt)}).slice(0,n)}
+function nextBoard(p,picked,pool){
+ var c=pool.filter(function(w){return picked.indexOf(w.l)<0});
+ var near=nearest(c,p,4);var used=near.map(function(w){return w.l});
+ var rest=c.filter(function(w){return used.indexOf(w.l)<0});
+ var opp=nearest(rest,{v:-p.v,a:-p.a},4);used=used.concat(opp.map(function(w){return w.l}));
+ rest=rest.filter(function(w){return used.indexOf(w.l)<0});
+ var s1=nearest(rest,{v:-p.a,a:p.v},2);var u1=s1.map(function(w){return w.l});
+ var s2=nearest(rest.filter(function(w){return u1.indexOf(w.l)<0}),{v:p.a,a:-p.v},2);
+ var tag=function(rel){return function(w){return{l:w.l,v:w.v,a:w.a,parent:w.parent||null,src:w.src,rel:rel}}};
+ return shuffle(near.map(tag('near')).concat(opp.map(tag('opposite')),s1.map(tag('side')),s2.map(tag('side'))));
+}
+/* the first board: 12 words spread over the whole map (farthest-point), one start relation */
+function firstBoard(pool){
+ var c=shuffle(pool),out=[c[0]];
+ while(out.length<12&&out.length<c.length){var best=null,bd=-1;c.forEach(function(w){if(out.indexOf(w)>=0)return;var d=Math.min.apply(null,out.map(function(o){return dist(o,w)+(o.l===w.l?9:0)}));if(d>bd){bd=d;best=w}});out.push(best)}
+ return shuffle(out.map(function(w){return{l:w.l,v:w.v,a:w.a,parent:w.parent||null,src:w.src,rel:'start'}}));
+}
+
+/* ---------------------------------------------------------------- AI word set (the bubbles round call, tagged tiles.v1) */
+var pend={},qk=0;
+window.__daseAiReply=function(id,txt){var p=pend[id];if(!p)return;delete pend[id];var o=null;try{o=txt?JSON.parse(txt):null}catch(e){o=null}p(o)};
+function aiJson(prompt){return new Promise(function(res){if(!INAPP){res(null);return}var id='tq'+(++qk);pend[id]=res;try{DaseAndroid.aiRequest(id,prompt)}catch(e){delete pend[id];res(null);return}
+ setTimeout(function(){if(pend[id]){delete pend[id];res(null)}},45000)})}
+function aiPrompt(path){
+ var lng=LANG==='en'?'English':'Hebrew';
+ return '[surface:tiles] You supply words for a calm self-check game on a phone ("Tiles"). The player sees 12 feeling words as tiles and picks the one that fits now; the board then shows words near the pick, from the opposite pole and from the side.\n'+
+ 'Path so far (picked words, in order; may be empty): '+JSON.stringify(path)+'\n'+
+ 'Give 36 distinct feeling words or very short phrases in natural '+lng+' (1-3 words, no "I"), spread over the whole map: pleasant and unpleasant, calm and aroused, with at least 25% calm, grounded, neutral words. Never diagnose, never advise.\n'+
+ 'For each: "v" = valence 0.0-1.0 (unpleasant to pleasant), "a" = arousal 0.0-1.0 (calm to aroused), "parent" = the exact word from the path it is closest to, or null.\n'+
+ 'Return ONLY JSON: {"words":[{"label":"...","v":0.0,"a":0.0,"parent":null}]}';
+}
+function cleanAi(o,picked){
+ var ws=(o&&Array.isArray(o.words))?o.words:[],out=[],seen={};
+ ws.forEach(function(w){if(!w||typeof w.label!=='string')return;var l=w.label.trim().slice(0,40);if(!l||seen[l]||picked.indexOf(l)>=0)return;
+  var v=+w.v,a=+w.a;if(!isFinite(v)||!isFinite(a))return;v=Math.max(0,Math.min(1,v));a=Math.max(0,Math.min(1,a));seen[l]=1;
+  out.push({l:l,v:Math.round((v*2-1)*1000)/1000,a:Math.round((a*2-1)*1000)/1000,parent:typeof w.parent==='string'?w.parent.slice(0,40):null,src:'ai'})});
+ return out.length>=24?out:null;
+}
+function askWords(path){
+ if(!INAPP)return;
+ var sid=S.sid;
+ aiJson(aiPrompt(path)).then(function(o){if(!S||S.sid!==sid)return;var w=cleanAi(o,S.picked);if(w){AI_POOL=w;S.ai_used=true;S.word_source='ai';note(tx('aiOn'))}else if(!AI_POOL){S.word_source=S.word_source||'rules'}});
+}
+function pool(){return AI_POOL||POOL}
+
+/* ---------------------------------------------------------------- events (the shared contract) */
+function ev(o){
+ o.surface=o.surface||mode;o.seq=S.seq++;o.ts_utc_ms=Date.now();
+ if(o.t_ms==null)o.t_ms=Math.max(0,Math.round(NOW()-S.boardT));
+ ['item_id','label','rt_first_touch_ms','hold_ms','level'].forEach(function(k){if(!(k in o))o[k]=null});
+ S.events.push(o);return o;
+}
+function itemOf(w,board){var id='b'+board+'_'+(S.items.length+1);var it={item_id:id,label:w.l,v:w.v,a:w.a,parent:w.parent||null,rel:w.rel,board:board,source:w.src,shown_t_ms:null,outcome:null};S.items.push(it);return it}
+
+/* ---------------------------------------------------------------- game */
+function newGame(){
+ POOL=localPool();AI_POOL=null;
+ S={sid:uid(),started:Date.now(),seq:0,board:0,boardT:NOW(),events:[],items:[],picked:[],path:[],commits:0,modes:{},switches:[],ai_used:false,word_source:null,
+    cur:[],shownAt:{},self:null,ended:null,status:'in_progress',lastPick:null,lastIdx:0,saved:false};
+ S.modes[mode]=1;
+ $('end').style.display='none';$('legend').style.display='';
+ setBoard(firstBoard(pool()),null);
+ askWords([]);
+ doorQuestion();
+ prog();
+}
+function setBoard(words,origin){
+ S.board++;S.boardT=NOW();S.cur=words.map(function(w){return itemOf(w,S.board)});S.fluidShown={};
+ if(mode==='tiles')renderTiles(origin);else renderPad();
+}
+function commit(it,lvl,hold,rt,extra){
+ var e={event:'commit',item_id:it.item_id,label:it.label,hold_ms:hold,rt_first_touch_ms:rt,level:lvl,v:it.v,a:it.a,rel:it.rel,board:it.board};
+ if(extra)for(var k in extra)e[k]=extra[k];
+ ev(e);it.outcome=lvl;S.commits++;S.picked.push(it.label);S.path.push({label:it.label,level:lvl,mode:mode,hold_ms:hold,board:it.board});S.lastPick=it;
+ ev({event:'round_end',board:it.board});
+ if(CFG.sound)tone(it);
+ tint(it);prog();
+ if(S.commits===3)askWords(S.picked.slice());
+ if(S.commits>=GAME_LEN){finish();return true}
+ return false;
+}
+function tint(w){var h=hue(w);$('app').style.background='radial-gradient(75% 45% at 50% 30%, hsla('+h+',55%,45%,0.30), rgba(0,0,0,0) 70%), #121417'}
+
+/* ---------------------------------------------------------------- tiles view + the light wave */
+var press=null;
+function tileBg(w){var h=hue(w),sat=Math.round(30+(w.a+1)*15),lit=Math.round(20+(w.a+1)*5);
+ return 'radial-gradient(120% 90% at 30% 15%, hsla('+h+',70%,65%,0.26), rgba(0,0,0,0) 60%), hsl('+h+','+sat+'%,'+lit+'%)'}
+function centerOf(el){var r=el.getBoundingClientRect(),s=$('stage').getBoundingClientRect();return{x:r.left-s.left+r.width/2,y:r.top-s.top+r.height/2}}
+/* constant ring speed: radius r0 at t=0, rMax at t=D. A tile appears exactly when the FIRST ring reaches its centre. */
+function waveGeom(o){var s=$('stage').getBoundingClientRect(),W=s.width,H=s.height;
+ var rMax=Math.max(Math.hypot(o.x,o.y),Math.hypot(W-o.x,o.y),Math.hypot(o.x,H-o.y),Math.hypot(W-o.x,H-o.y))+30;return{r0:14,rMax:rMax,D:CFG.waveMs}}
+function arrive(d,g){return Math.max(0,(d-g.r0)/(g.rMax-g.r0)*g.D)}
+function renderTiles(origin){
+ var grid=$('grid');grid.innerHTML='';$('pad').style.display='none';grid.style.display='';
+ var els=S.cur.map(function(it,i){var b=document.createElement('button');b.className='tile';b.setAttribute('data-i',i);b.style.background=tileBg(it);
+  b.innerHTML='<span class="fill" aria-hidden="true"></span><span class="lb"></span>';b.querySelector('.lb').textContent=it.label;grid.appendChild(b);return b});
+ var t0=NOW(),g=origin?waveGeom(origin):null;
+ var cs=els.map(centerOf);          /* layout centres, measured before any entry animation moves a tile */
+ if(origin)wave(origin,g);
+ els.forEach(function(b,i){
+  var d=origin?arrive(Math.hypot(cs[i].x-origin.x,cs[i].y-origin.y),g):i*35;
+  var it=S.cur[i];it._appear=t0+d;it._delay=Math.round(d);it._center=cs[i];it._origin=origin;
+  var dur=Math.round(Math.min(700,250+CFG.waveMs*0.2));
+  try{b.animate([{opacity:0,transform:'translateY(10px) scale(.94)'},{opacity:1,transform:'none'}],{duration:dur,delay:d,easing:'cubic-bezier(.2,.7,.2,1)',fill:'both'})}
+  catch(e){setTimeout(function(){b.style.opacity=1},d)}
+  setTimeout(function(){if(!S||S.cur[i]!==it)return;it.shown_t_ms=Math.round(NOW()-S.boardT);ev({surface:'tiles',event:'shown',item_id:it.item_id,label:it.label,t_ms:it.shown_t_ms,rel:it.rel,board:it.board,v:it.v,a:it.a})},d);
+ });
+}
+function wave(o,g){
+ var fx=$('fx');fx.innerHTML='';var w=S.lastPick,h=w?hue(w):35,col='hsla('+h+',75%,68%,0.55)';
+ for(var k=0;k<CFG.rings;k++){
+  var r=document.createElement('div');r.className='ring';r.setAttribute('data-k',k);var R=g.rMax;
+  r.style.left=(o.x-R)+'px';r.style.top=(o.y-R)+'px';r.style.width=r.style.height=(2*R)+'px';
+  r.style.border=Math.max(1,3-k)+'px solid '+col;r.style.boxShadow='0 0 '+Math.max(6,28-k*6)+'px '+col+', inset 0 0 '+Math.max(6,28-k*6)+'px '+col;
+  r.style.opacity=String(1-k/(CFG.rings+1));fx.appendChild(r);
+  var s0=g.r0/R;
+  try{r.animate([{transform:'scale('+s0+')',opacity:0.95},{transform:'scale(1)',opacity:0}],{duration:g.D,delay:Math.round(k*g.D*0.14),easing:'linear',fill:'both'})}catch(e){}
+ }
+ if(w){ /* the soft elongated glow, turned toward the pick's valence (right) and arousal (up) */
+  var gl=document.createElement('div');gl.className='dirglow';gl.style.left=(o.x-90)+'px';gl.style.top=(o.y-40)+'px';gl.style.width='180px';gl.style.height='80px';
+  gl.style.background='radial-gradient(closest-side, hsla('+h+',75%,68%,0.40), hsla('+h+',75%,68%,0))';
+  var ang=Math.round(Math.atan2(-w.a,w.v)*180/Math.PI);gl.setAttribute('data-ang',ang);fx.appendChild(gl);
+  try{gl.animate([{transform:'rotate('+ang+'deg) scale(.3)',opacity:.95},{transform:'rotate('+ang+'deg) scale(3.2)',opacity:0}],{duration:Math.round(g.D*1.25),easing:'cubic-bezier(.15,.6,.3,1)',fill:'both'})}catch(e){}
+ }
+ setTimeout(function(){if(fx.firstChild&&S)fx.innerHTML=''},Math.round(g.D*1.4)+CFG.rings*Math.round(g.D*0.14));
+}
+function gridDown(e){
+ var b=e.target&&e.target.closest?e.target.closest('.tile'):null;if(!b||press||!S||S.ended)return;
+ var i=+b.getAttribute('data-i'),it=S.cur[i],t=NOW();if(!it||t<it._appear)return;
+ e.preventDefault();try{$('grid').setPointerCapture(e.pointerId)}catch(x){}
+ b.classList.remove('passed','aborted','shake');void b.offsetWidth;b.classList.add('pressing');
+ press={b:b,i:i,it:it,t:t,x:e.clientX,y:e.clientY,rt:Math.round(t-it._appear)};
+ ev({surface:'tiles',event:'touch_down',item_id:it.item_id,label:it.label,rt_first_touch_ms:press.rt});
+}
+function gridMove(e){
+ if(!press||press.pad)return;var d=Math.hypot(e.clientX-press.x,e.clientY-press.y);if(d<=SLIDE_PX)return;
+ var p=press;press=null;var hold=Math.round(NOW()-p.t);
+ p.b.classList.remove('pressing');void p.b.offsetWidth;p.b.classList.add('aborted','shake');
+ ev({surface:'tiles',event:'abort',item_id:p.it.item_id,label:p.it.label,rt_first_touch_ms:p.rt,hold_ms:hold,level:'aborted',slide_px:Math.round(d)});
+ note(p.it.label+' · '+tx('lv_aborted'));
+}
+function gridUp(e){
+ if(!press||press.pad)return;var p=press;press=null;var hold=Math.round(NOW()-p.t),lvl=levelOf(hold,0);
+ p.b.classList.remove('pressing');
+ ev({surface:'tiles',event:'touch_up',item_id:p.it.item_id,label:p.it.label,rt_first_touch_ms:p.rt,hold_ms:hold,level:lvl});
+ if(lvl==='pass'){p.b.classList.add('passed');note(p.it.label+' · '+tx('lv_pass'));return}
+ p.b.classList.add('flare');note(p.it.label+' · '+tx('lv_'+lvl)+' · '+(hold/1000).toFixed(1)+' '+tx('sec'));
+ var o=centerOf(p.b);S.lastIdx=p.i;
+ if(commit(p.it,lvl,hold,p.rt))return;
+ setBoard(nextBoard(p.it,S.picked,pool()),o);
+}
+function gridCancel(){if(!press||press.pad)return;var p=press;press=null;p.b.classList.remove('pressing');
+ ev({surface:'tiles',event:'abort',item_id:p.it.item_id,label:p.it.label,rt_first_touch_ms:p.rt,hold_ms:Math.round(NOW()-p.t),level:'aborted'})}
+
+/* ---------------------------------------------------------------- fluid view */
+var blobs=null;
+function renderPad(){
+ $('grid').style.display='none';$('grid').innerHTML='';$('fx').innerHTML='';var pad=$('pad');pad.style.display='block';
+ $('padHint').style.display=S.commits?'none':'';$('padWord').style.opacity=0;
+ if(!blobs){blobs=[];[220,160,80].forEach(function(sz,k){var d=document.createElement('div');d.className='blob';d.style.width=d.style.height=sz+'px';d.style.display='none';
+  d.style.filter='blur('+[18,12,4][k]+'px)';pad.insertBefore(d,$('padWord'));blobs.push(d)})}
+ trail();
+}
+function trail(){$('trail').innerHTML=S.path.map(function(p){var w=S.items.filter(function(i){return i.label===p.label})[0]||{v:0,a:0};
+ return '<div style="background:hsla('+hue(w)+',55%,'+(p.level==='stayed'?32:22)+'%,0.85)">'+esc(p.label)+'</div>'}).join('')}
+function padR(){var r=$('pad').getBoundingClientRect();return Math.max(60,Math.min(r.width,r.height)*0.36)}
+function padPos(e){var r=$('pad').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function padPick(dx,dy,R){var v=Math.max(-1,Math.min(1,dx/R)),a=Math.max(-1,Math.min(1,-dy/R)),best=null,bd=9;
+ S.cur.forEach(function(it){var d=dist(it,{v:v,a:a});if(d<bd){bd=d;best=it}});return{w:best,v:v,a:a,inten:Math.min(1,Math.hypot(dx,dy)/R)}}
+function padDown(e){
+ if(press||!S||S.ended)return;e.preventDefault();try{$('pad').setPointerCapture(e.pointerId)}catch(x){}
+ var p=padPos(e),t=NOW();press={pad:true,t:t,sx:p.x,sy:p.y,x:p.x,y:p.y,path:0,turns:0,lastDir:null,rt:Math.round(t-S.boardT),R:padR()};
+ $('padHint').style.display='none';
+ ev({surface:'fluid',event:'touch_down',item_id:'pad',label:null,rt_first_touch_ms:press.rt});
+ padDraw();
+}
+function padMove(e){
+ if(!press||!press.pad)return;var p=padPos(e),mx=p.x-press.x,my=p.y-press.y,m=Math.hypot(mx,my);if(m<1)return;
+ if(m>=4){var dir=[Math.sign(mx),Math.sign(my)];if(press.lastDir&&((dir[0]&&press.lastDir[0]&&dir[0]!==press.lastDir[0])||(dir[1]&&press.lastDir[1]&&dir[1]!==press.lastDir[1])))press.turns++;press.lastDir=dir}
+ press.path+=m;press.x=p.x;press.y=p.y;padDraw();
+}
+function padDraw(){
+ var p=press;if(!p)return;var k=padPick(p.x-p.sx,p.y-p.sy,p.R),w=k.inten>0.12?k.w:null,h=w?hue(w):200,light=Math.round(45+k.inten*20);
+ var soft='radial-gradient(circle, hsla('+h+',75%,'+light+'%,0.45), hsla('+h+',75%,'+light+'%,0) 70%)',core='radial-gradient(circle, hsla('+h+',85%,'+(light+15)+'%,0.95), hsla('+h+',80%,'+light+'%,0) 70%)';
+ blobs.forEach(function(b,i){var sz=i===2?Math.round(70+k.inten*60):parseInt(b.style.width,10);if(i===2){b.style.width=b.style.height=sz+'px'}
+  b.style.display='block';b.style.left=(p.x-sz/2)+'px';b.style.top=(p.y-sz/2)+'px';b.style.background=i===2?core:soft});
+ $('app').style.background=w?'radial-gradient(90% 60% at 50% 45%, hsla('+h+',40%,18%,1), #0d0f12 75%)':'#0d0f12';
+ var pw=$('padWord');pw.textContent=w?w.label:'';pw.style.opacity=w?String(0.45+k.inten*0.55):'0';pw.style.textShadow='0 0 24px hsla('+h+',80%,60%,0.8)';
+ if(w&&!S.fluidShown[w.item_id]){S.fluidShown[w.item_id]=1;if(w.shown_t_ms==null)w.shown_t_ms=Math.round(NOW()-S.boardT);
+  ev({surface:'fluid',event:'shown',item_id:w.item_id,label:w.label,rel:w.rel,board:w.board,v:w.v,a:w.a})}
+}
+function padUp(e,cancel){
+ if(!press||!press.pad)return;var p=press;press=null;blobs.forEach(function(b){b.style.display='none'});$('padWord').style.opacity=0;
+ var hold=Math.round(NOW()-p.t),dx=p.x-p.sx,dy=p.y-p.sy,k=padPick(dx,dy,p.R),w=k.inten>0.12?k.w:null,r3=function(x){return Math.round(x*1000)/1000};
+ ev({surface:'fluid',event:'move_summary',item_id:w?w.item_id:null,label:w?w.label:null,rt_first_touch_ms:p.rt,hold_ms:hold,
+     dx:r3(Math.max(-1,Math.min(1,dx/p.R))),dy:r3(Math.max(-1,Math.min(1,-dy/p.R))),intensity:r3(k.inten),path_len:r3(p.path/p.R),direction_changes:p.turns});
+ var lvl=levelOf(hold,0);
+ if(cancel||!w){ev({surface:'fluid',event:'abort',item_id:w?w.item_id:'pad',label:w?w.label:null,rt_first_touch_ms:p.rt,hold_ms:hold,level:'aborted'});
+  if(w)note(w.label+' · '+tx('lv_aborted'));$('app').style.background='#121417';return}
+ ev({surface:'fluid',event:'touch_up',item_id:w.item_id,label:w.label,rt_first_touch_ms:p.rt,hold_ms:hold,level:lvl});
+ if(lvl==='pass'){note(w.label+' · '+tx('lv_pass'));return}
+ note(w.label+' · '+tx('lv_'+lvl)+' · '+(hold/1000).toFixed(1)+' '+tx('sec'));
+ if(commit(w,lvl,hold,p.rt))return;
+ setBoard(nextBoard(w,S.picked,pool()),null);
+}
+
+/* ---------------------------------------------------------------- mode switch (free; no questionnaire) */
+function setMode(m){
+ if(m===mode||press)return;mode=m;store('tiles_mode',m);$('mTiles').className=m==='tiles'?'on':'';$('mFluid').className=m==='fluid'?'on':'';
+ if(!S||S.ended)return;S.modes[m]=1;S.switches.push({to:m,after_commits:S.commits,ts_utc_ms:Date.now()});
+ if(m==='tiles')renderTiles(null);else renderPad();
+}
+
+/* ---------------------------------------------------------------- progress lines (real local history; no streaks) */
+function gamesDone(){var n=0;try{if(INAPP&&DaseAndroid.surfaceGames)n=+DaseAndroid.surfaceGames()||0;else n=+store('tiles_done')||0}catch(e){n=+store('tiles_done')||0}return n}
+function prog(){
+ var g=S?Math.min(S.commits,GAME_LEN)/GAME_LEN:0,done=gamesDone()-(S&&S.ended&&S.saved?1:0);if(done<0)done=0;
+ $('p1').style.width=(g*100)+'%';$('p2').style.width=(((done%PACK_OF)+g)/PACK_OF*100)+'%';$('p3').style.width=(Math.min(1,(done+g)/GOAL_GAMES)*100)+'%';
+}
+function ticks(){var w=$('p3w');[5,10,15,20,25].forEach(function(n){var t=document.createElement('div');t.className='tick';t.style.left=(n/GOAL_GAMES*100)+'%';w.appendChild(t)})}
+
+/* ---------------------------------------------------------------- sound (soft tone on each commit; off by default) */
+var AC=null;
+function tone(w){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
+ o.type='sine';o.frequency.value=300+(w.a+1)*120+(w.v+1)*30;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.045,t+0.05);g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+ o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.75)}catch(e){}}
+function sndBtn(){var b=$('snd');b.innerHTML=CFG.sound?'🔉':'🔇';b.setAttribute('aria-label',tx(CFG.sound?'soundOn':'soundOff'));b.title=b.getAttribute('aria-label')}
+
+/* ---------------------------------------------------------------- the end */
+function finish(){
+ S.ended=Date.now();S.status='completed';press=null;
+ $('grid').style.display='none';$('pad').style.display='none';$('fx').innerHTML='';$('legend').style.display='none';
+ var w=S.lastPick,h=w?hue(w):35;$('endGlow').style.background='radial-gradient(circle, hsla('+h+',60%,62%,0.60), hsla('+h+',60%,62%,0) 70%)';
+ $('sum').innerHTML=summaryHtml();$('qIn').value='';$('qBox').style.display='';$('qNote').textContent=tx(EDITION==='user'?'qNoteUser':'qNoteOwner');
+ $('end').style.display='flex';$('paste').style.display=(INAPP&&DaseAndroid.readClipboard&&window.DOOR)?'':'none';
+ if(!INAPP)store('tiles_done',String((+store('tiles_done')||0)+1));
+ save();prog();
+}
+function facts(){
+ var by=function(lv){var o=[];S.events.forEach(function(e){if((e.event==='touch_up'||e.event==='abort')&&e.level===lv&&e.label&&o.indexOf(e.label)<0)o.push(e.label)});return o};
+ return{chosen:S.path,stayed:S.path.filter(function(p){return p.level==='stayed'}).map(function(p){return p.label}),aborted:by('aborted'),passed:by('pass'),
+  modes:Object.keys(S.modes)};
+}
+function summaryHtml(){
+ var f=facts(),L=function(a){return a.length?a.map(esc).join(' · '):tx('none')};
+ return '<h3>'+esc(tx('s_chosen'))+'</h3><div class="row">'+f.chosen.map(function(p){return esc(p.label)+' <span class="mute">('+esc(tx('lv_'+p.level))+', '+esc(tx(p.mode))+')</span>'}).join(' → ')+'</div>'+
+  '<h3>'+esc(tx('s_stayed'))+'</h3><div class="row">'+L(f.stayed)+'</div>'+
+  '<h3>'+esc(tx('s_aborted'))+'</h3><div class="row">'+L(f.aborted)+'</div>'+
+  '<h3>'+esc(tx('s_passed'))+'</h3><div class="row">'+L(f.passed)+'</div>'+
+  '<h3>'+esc(tx('s_modes'))+'</h3><div class="row">'+f.modes.map(function(m){return esc(tx(m))}).join(' · ')+'</div>';
+}
+/* the record: local (full) and the PC copy (user edition: the self-report text never leaves the phone) */
+function record(forPc){
+ var evs=S.events.map(function(e){var c={};for(var k in e)if(e[k]!==undefined)c[k]=e[k];if(forPc&&EDITION==='user'&&c.event==='self_report'){c.has_text=!!(c.has_text||c.text);delete c.text}return c});
+ var build='';try{if(INAPP&&DaseAndroid.appBuild)build=DaseAndroid.appBuild()}catch(e){}
+ return{grammar:'dase.surface.v1',session:{session_id:S.sid,source_kind:'tiles_v1',source_version:'v1',edition:EDITION,app_build:build||null,lang:LANG,
+  started_utc_ms:S.started,ended_utc_ms:S.ended,status:S.status,privacy_scope:'pc',tz_offset_min:-new Date().getTimezoneOffset(),
+  modes_used:Object.keys(S.modes),mode_switches:S.switches,ai_used:S.ai_used,word_source:S.word_source||'rules',commits:S.commits,game_length:GAME_LEN,
+  wave_ms:CFG.waveMs,wave_rings:CFG.rings,sound:CFG.sound},
+  items:S.items.map(function(i){return{item_id:i.item_id,label:i.label,v:i.v,a:i.a,parent:i.parent,rel:i.rel,board:i.board,source:i.source,shown_t_ms:i.shown_t_ms,outcome:i.outcome}}),
+  events:evs};
+}
+function save(){
+ var local=JSON.stringify(record(false)),pc=JSON.stringify(record(true)),r='';
+ try{if(INAPP&&DaseAndroid.saveSurfaceSession)r=DaseAndroid.saveSurfaceSession(local,pc)}catch(e){r='error:js'}
+ S.saved=true;window.__lastSave={local:local,pc:pc,r:r};return r;
+}
+function selfReport(){
+ var t=$('qIn').value.trim();if(!t){$('qBox').style.display='none';return}
+ ev({event:'self_report',surface:mode,item_id:null,label:null,has_text:true,text:t.slice(0,1000)});
+ var r=save();$('qBox').style.display='none';toast(/^error/.test(r)?tx('notSaved'):tx('saved'));
+}
+
+/* ---------------------------------------------------------------- the door (copy / paste back), the same as in bubbles */
+function logText(){
+ var L=[tx('logHead')+' · '+new Date(S.started).toISOString().slice(0,16).replace('T',' ')];
+ S.path.forEach(function(p,i){L.push(tx('round')+' '+(i+1)+' · '+tx(p.mode)+' · '+tx('lv_'+p.level)+': '+p.label+' ('+(p.hold_ms/1000).toFixed(1)+' '+tx('sec')+')')});
+ var f=facts();L.push(tx('s_aborted')+': '+(f.aborted.join(', ')||tx('none')));L.push(tx('s_passed')+': '+(f.passed.join(', ')||tx('none')));
+ return L.join('\n');
+}
+function doorCopyText(){var d=logText();return window.DOOR?DOOR.header('session',LANG,new Date().toISOString().slice(0,10))+d:d}
+function copyData(){var t=doorCopyText(),ok=function(){toast(tx('copied'))},fb=function(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();
+ try{document.execCommand('copy')?ok():toast(tx('copyFail'))}catch(e){toast(tx('copyFail'))}document.body.removeChild(a)};
+ try{navigator.clipboard.writeText(t).then(ok,fb)}catch(e){fb()}}
+function openSheet(id){$('shade').style.display='block';$(id).style.display='block'}
+function closeSheets(){$('shade').style.display='none';['setS','pS','uqS'].forEach(function(i){$(i).style.display='none'})}
+function pasteReply(){
+ if(!(INAPP&&DaseAndroid.readClipboard&&DaseAndroid.saveDoorReply&&window.DOOR))return;
+ var raw='';try{raw=DaseAndroid.readClipboard()||''}catch(e){raw=''}
+ if(!raw.trim()){toast(tx('clipEmpty'));return}
+ var p=DOOR.parse(raw),v=p.obj?DOOR.validate(p.obj,'session',null,LANG):null;$('pBody').innerHTML='';$('pAi').innerHTML='';
+ if(!v||!v.ok){$('pErr').textContent=v?v.errors.join(' '):DOOR.msg(p.code||'no_json',LANG);$('pOk').style.display='none';$('pAiW').style.display='none';$('pX').onclick=closeSheets;openSheet('pS');return}
+ $('pErr').textContent='';$('pOk').style.display='';$('pAiW').style.display='';
+ var cut=function(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1)+'…':s},h='';
+ if(v.hypotheses.length)h+='<div style="font-weight:500;margin-top:4px">'+esc(tx('hyp'))+'</div>'+v.hypotheses.map(function(x){return '<div style="font-size:14px;margin-top:4px">• '+esc(cut(x.statement,140))+'</div>'}).join('');
+ if(v.insufficient_data)h+='<div class="mute" style="font-size:14px;margin-top:4px">'+esc(tx('insuff'))+'</div>';
+ if(v.words.length)h+='<div style="font-weight:500;margin-top:10px">'+esc(tx('wordsNext'))+'</div><div class="chips" id="pW">'+v.words.map(function(w,k){return '<button class="c" data-k="'+k+'" title="'+esc(w.why||'')+'">✓ '+esc(w.label)+'</button>'}).join('')+'</div>';
+ if(v.question)h+='<div style="font-weight:500;margin-top:10px">'+esc(tx('qForYou'))+'</div><div style="font-size:14px">'+esc(v.question)+'</div>';
+ $('pBody').innerHTML=h;var off={};
+ if($('pW'))$('pW').onclick=function(e){var b=e.target.closest('button');if(!b)return;var k=+b.getAttribute('data-k');if(off[k]){delete off[k];b.className='c';b.textContent='✓ '+v.words[k].label}else{off[k]=1;b.className='c x';b.textContent=v.words[k].label}};
+ var names=DOOR.RULES.ai_names,an=String(v.ai_name||'').toLowerCase(),ai=null;
+ if(an){ai=names.filter(function(n){return n!=='other'&&an.indexOf(n.toLowerCase())>=0})[0]||'other'}
+ var drawAi=function(){$('pAi').innerHTML=names.map(function(n){return '<button class="c'+(n===ai?'':' x')+'" data-n="'+esc(n)+'">'+esc(n==='other'?tx('other'):n)+'</button>'}).join('')};drawAi();
+ $('pAi').onclick=function(e){var b=e.target.closest('button');if(!b)return;ai=b.getAttribute('data-n')===ai?null:b.getAttribute('data-n');drawAi()};
+ $('pX').onclick=closeSheets;
+ $('pOk').onclick=function(){var words=v.words.filter(function(w,k){return !off[k]});
+  var body={raw:raw,session_id:S?S.sid:null,v12_session_id:null,ai_name:ai==='other'?(v.ai_name||'other'):ai,header_version:DOOR.RULES.version,words:words,question:v.question};
+  var r='';try{r=DaseAndroid.saveDoorReply(JSON.stringify(body))}catch(e){r='error:js'}
+  closeSheets();toast(/^error/.test(r)?tx('notSaved'):tx('saved')+(words.length?' · '+words.length+' '+tx('wordsSaved'):''))};
+ openSheet('pS');
+}
+function doorQuestion(){
+ if(!(INAPP&&DaseAndroid.pendingQuestion))return;var q=null;try{var t=DaseAndroid.pendingQuestion();q=t?JSON.parse(t):null}catch(e){q=null}
+ if(!q||!q.question)return;
+ setTimeout(function(){try{DaseAndroid.questionShown(q.reply_id)}catch(e){}$('uqText').textContent=q.question;$('uqIn').value='';
+  $('uqOk').onclick=function(){var a=$('uqIn').value.trim();if(!a){closeSheets();return}var r='';try{r=DaseAndroid.answerQuestion(q.reply_id,a)}catch(e){}closeSheets();toast(r==='ok'?tx('ans'):tx('notSaved'))};
+  $('uqSkip').onclick=closeSheets;openSheet('uqS')},600);
+}
+
+/* ---------------------------------------------------------------- small things */
+var nt=null;function note(s){$('note').textContent=s;clearTimeout(nt);nt=setTimeout(function(){$('note').textContent=''},3500)}
+var tt=null;function toast(s){var t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(tt);tt=setTimeout(function(){t.style.display='none'},2600)}
+function applyLang(){
+ document.documentElement.lang=LANG;document.documentElement.dir=LANG==='he'?'rtl':'ltr';document.title=tx('title');
+ Array.prototype.forEach.call(document.querySelectorAll('[data-t]'),function(e){e.textContent=tx(e.getAttribute('data-t'))});
+ $('lng').textContent=LANG==='he'?'EN':'עב';$('set').setAttribute('aria-label',tx('settings'));sndBtn();
+}
+function settingsUi(){$('ws').value=CFG.waveMs;$('wr').value=CFG.rings;$('wsV').textContent=(CFG.waveMs/1000).toFixed(1)+' '+tx('sec');$('wrV').textContent=CFG.rings}
+
+/* ---------------------------------------------------------------- wiring */
+var grid=$('grid'),pad=$('pad');
+grid.addEventListener('pointerdown',gridDown);grid.addEventListener('pointermove',gridMove);grid.addEventListener('pointerup',gridUp);grid.addEventListener('pointercancel',gridCancel);
+grid.addEventListener('contextmenu',function(e){e.preventDefault()});
+pad.addEventListener('pointerdown',padDown);pad.addEventListener('pointermove',padMove);pad.addEventListener('pointerup',function(e){padUp(e,false)});pad.addEventListener('pointercancel',function(e){padUp(e,true)});
+pad.addEventListener('contextmenu',function(e){e.preventDefault()});
+$('mTiles').onclick=function(){setMode('tiles')};$('mFluid').onclick=function(){setMode('fluid')};
+$('snd').onclick=function(){CFG.sound=!CFG.sound;store('tiles_sound',CFG.sound?'1':'0');sndBtn()};
+$('set').onclick=function(){settingsUi();openSheet('setS')};$('setX').onclick=closeSheets;$('shade').onclick=closeSheets;
+$('ws').oninput=function(){CFG.waveMs=+this.value;store('tiles_wave_ms',String(CFG.waveMs));settingsUi()};
+$('wr').oninput=function(){CFG.rings=+this.value;store('tiles_wave_rings',String(CFG.rings));settingsUi()};
+$('lng').onclick=function(){LANG=LANG==='he'?'en':'he';store('tiles_lang',LANG);applyLang();if(S&&!S.ended&&!S.commits){newGame()}else if(S&&S.ended){$('sum').innerHTML=summaryHtml()}};
+$('qOk').onclick=selfReport;$('copy').onclick=copyData;$('paste').onclick=pasteReply;$('again').onclick=function(){$('app').style.background='#121417';newGame()};
+$('mTiles').className=mode==='tiles'?'on':'';$('mFluid').className=mode==='fluid'?'on':'';
+applyLang();ticks();note(tx(INAPP?'aiOn':'aiOff'));newGame();
+
+/* a small read-only window for the tests (and nothing else uses it) */
+window.TILES={levelOf:levelOf,nextBoard:nextBoard,firstBoard:firstBoard,localPool:localPool,arrive:arrive,waveGeom:waveGeom,record:record,cleanAi:cleanAi,aiPrompt:aiPrompt,
+ state:function(){return S},cfg:CFG,mode:function(){return mode},setMode:setMode,newGame:newGame,LEX:LEX,setNow:function(f){NOW=f},edition:EDITION,lang:function(){return LANG},
+ pool:function(){return pool()},finish:function(){return finish()},doorCopyText:doorCopyText};
+})();
+</script>
+</body>
+</html>

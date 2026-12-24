@@ -1,7 +1,7 @@
 /* DaSE settings for this address. The coding agent fills clientId after the Google key is made. */
 window.DASE_CFG = {
-  version: '0.2.1',
-  notes: ["ארבע שפות לדמות: נימים, נוזלית, קווית, ריאלית", "הדמות מגיבה למגע: לחיצה, החזקה, גרירה", "מחוון מופרע ↔ שקט, עד דמות לבנה על רקע שמנת", "שמירת עד 5 גרסאות של הדמות", "פאנל כוונון בלשוניות: דמות, צבע, סאונד, מצבים", "הדמות מהמפגש הראשון נכנסת לטבעת", "עדכונים מופיעים ככפתור, עם התקדמות והסבר"],
+  version: '0.2.2',
+  notes: ["עולמות: המשחקים מהאפליקציה באנדרואיד עכשיו גם כאן — בועות, אריחים, מה לא למכירה", "כל משחק נשמר, וסיכום קצר שלו נכנס לדרייב", "הבינה בונה את המילים במשחקים גם בלי המחשב"],
   hosted: true,             // true on the real address: turns on offline + home-screen support
   owner: 'seecer.2222@gmail.com',  // whose Drive receives testers' shared journals
   ai: 'https://api.dasee.me',   // the small middleman that asks Claude (Cloudflare Worker)

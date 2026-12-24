@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<script src="../config.js"></script>
+<script src="shim.js"></script>
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מה לא למכירה</title>
+<meta name="claude:search" content="A private self-discovery game about sacred values: sort 15 things into not for sale, has a price, or not important; face rising money offers; choose between two sacred things; then a mirror of hypotheses with decoys. Hebrew and English.">
+<style>
+:root{color-scheme:light dark;--bg:#f4efe8;--card:#fffaf3;--ink:#241a22;--mute:#6f6068;--line:#e2d6cb;--acc:#ff5a4e;--sac:#e8a33d;--pr:#5b8def;--no:#7b7280}@media (prefers-color-scheme:dark){:root{--bg:#17121a;--card:#231b26;--ink:#f2e9e4;--mute:#b9a9b2;--line:#3a2d3d}}:root[data-theme=light]{--bg:#f4efe8;--card:#fffaf3;--ink:#241a22;--mute:#6f6068;--line:#e2d6cb}:root[data-theme=dark]{--bg:#17121a;--card:#231b26;--ink:#f2e9e4;--mute:#b9a9b2;--line:#3a2d3d}@supports (color: light-dark(#000,#fff)){:root,:root[data-theme=light],:root[data-theme=dark]{--bg:light-dark(#f4efe8,#17121a);--card:light-dark(#fffaf3,#231b26);--ink:light-dark(#241a22,#f2e9e4);--mute:light-dark(#6f6068,#b9a9b2);--line:light-dark(#e2d6cb,#3a2d3d)}}/* day 22b: plain colours first; light-dark() only where it is known (Chrome/WebView 123+) */
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,8vw,46px);line-height:1.05;margin:0 0 10px;font-weight:800}h2{font-size:24px;line-height:1.15;margin:0 0 6px;font-weight:700}
+p{margin:0 0 10px}.mute{color:var(--mute);font-size:14px}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:14px;min-height:48px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}.on{border-color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 16%,var(--card))!important}
+main{max-width:640px;margin:0 auto;padding:16px 16px 40px}section{display:none}section.cur{display:block}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:640px;margin:0 auto;padding:12px 16px 0}.top b{font-size:15px}
+.dots{display:flex;gap:5px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 20px;margin:14px 0;text-align:center}
+.card .big{font-size:clamp(26px,7vw,34px);font-weight:800;line-height:1.15;margin:4px 0 8px}
+.col{display:grid;gap:10px}.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.b-sac{border-color:var(--sac)}.b-pr{border-color:var(--pr)}.b-no{border-color:var(--no)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .2s}
+.sum{font-size:28px;font-weight:800;color:var(--acc)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.pair button{min-height:120px;font-size:19px;font-weight:700}
+.mir{font-size:19px;line-height:1.4;font-weight:600}
+.tag{display:inline-block;font-size:12px;border-radius:8px;padding:2px 8px;margin:2px;border:1px solid var(--line)}
+ul{padding-inline-start:20px;margin:6px 0 12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><b data-t="brand">מה לא למכירה</b><div class="dots" id="dots"></div><button id="lang" style="min-height:36px;padding:4px 12px">EN</button></div>
+<main>
+
+<section id="s0" class="cur">
+ <h1 data-t="h0">מה אצלך לא למכירה?</h1>
+ <p data-t="p0">15 דברים שאנשים מחזיקים בהם. תמיין אותם, תקבל הצעות כסף, ותבחר בין שני דברים יקרים. בסוף תראה כמה השערות עליך, וחלקן פיתיון.</p>
+ <p class="mute" data-t="priv">פרטי לגמרי: הכול נשמר רק בדפדפן הזה. כלום לא נשלח לשום מקום.</p>
+ <p class="mute" id="prev"></p>
+ <button class="go" id="start" data-t="start">להתחיל · כ-5 דקות</button>
+</section>
+
+<section id="s1">
+ <h2 data-t="h1">מיון</h2>
+ <p class="mute" data-t="p1">לכל דבר: האם היית מוכר אותו? ענה מהר.</p>
+ <div class="bar"><i id="p1b"></i></div>
+ <div class="card"><div class="big" id="sname"></div></div>
+ <div class="col">
+  <button class="b-sac" data-bin="sacred" data-t="bsac">לא למכירה בשום מחיר</button>
+  <button class="b-pr" data-bin="price" data-t="bpr">יש לזה מחיר</button>
+  <button class="b-no" data-bin="none" data-t="bno">לא כל כך חשוב לי</button>
+ </div>
+ <p style="margin-top:12px"><button id="back" style="min-height:36px" data-t="back">→ חזרה</button></p>
+</section>
+
+<section id="s2">
+ <h2 data-t="h2">הצעה</h2>
+ <div class="bar"><i id="p2b"></i></div>
+ <div class="card">
+  <p class="mute" data-t="offerq">מישהו מציע לך</p>
+  <div class="sum" id="osum"></div>
+  <p class="mute" data-t="offerfor">בתמורה ל:</p>
+  <div class="big" id="ogive"></div>
+  <p class="mute" id="oname"></p>
+ </div>
+ <div id="obtn" class="row" style="grid-template-columns:1fr 1fr">
+  <button data-o="accept" data-t="acc">מסכים</button><button data-o="refuse" data-t="ref">לא</button>
+ </div>
+ <div id="feel" style="display:none">
+  <p data-t="feelq">איך הרגיש לקבל את ההצעה הזו?</p>
+  <div class="row"><button data-f="fine" data-t="ffine">רגיל</button><button data-f="uneasy" data-t="funeasy">לא נוח</button><button data-f="insulted" data-t="fins">מעליב</button></div>
+ </div>
+</section>
+
+<section id="s3">
+ <h2 data-t="h3">שניים יקרים</h2>
+ <p data-t="p3">חייבים לוותר על אחד מהשניים. על מה תוותר?</p>
+ <p class="mute" id="pc"></p>
+ <div class="pair" id="pair"></div>
+ <button id="pnone" style="width:100%" data-t="pnone">לא יכול לבחור</button>
+</section>
+
+<section id="s4">
+ <h2 data-t="h4">המראה</h2>
+ <p class="mute" data-t="p4">האם זה נכון לגביך?</p>
+ <p class="mute" id="mc"></p>
+ <div class="card"><div class="mir" id="mtext"></div></div>
+ <div class="row"><button data-m="yes" data-t="myes">זה אני</button><button data-m="part" data-t="mpart">חלקית</button><button data-m="no" data-t="mno">לא</button></div>
+</section>
+
+<section id="s5">
+ <h2 data-t="h5">מה יצא</h2>
+ <div id="res"></div>
+ <p data-t="fun">היה שווה את הזמן?</p><div class="row" style="grid-template-columns:repeat(5,minmax(0,1fr))" id="fun"></div>
+ <p style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button id="copy" data-t="copy">העתק נתונים</button><button id="again" data-t="again">משחק חדש</button></p>
+</section>
+
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const PACK={pack_id:'values.sacred',pack_version:1,grammar:'dase.play.v1',
+ engines:{sort:{id:'choice',version:1,actions:['sort','retract']},offer:{id:'offer',version:1,actions:['accept','refuse','feel']},tragic:{id:'pair',version:1,actions:['pick']},mirror:{id:'mirror',version:1,actions:['rate']}},
+ levels:[{id:'l1',he:'₪10,000',en:'₪10,000'},{id:'l2',he:'מיליון ₪',en:'₪1,000,000'},{id:'l3',he:'סכום שמסדר אותך לכל החיים',en:'Enough to set you up for life'},{id:'life',he:'הצלת חיים של אדם זר',en:'Saving the life of a stranger'}],
+ items:[
+ ['honesty','כנות','לשקר במשהו חשוב לאדם קרוב','Honesty','Lying about something important to someone close'],
+ ['care','האנשים שאני אחראי עליהם','לא להיות שם בשבילם שנה שלמה','The people I am responsible for','Not being there for them for a whole year'],
+ ['friend','נאמנות לחבר קרוב','לגלות סוד שחבר קרוב הפקיד אצלך','Loyalty to a close friend','Revealing a secret a close friend trusted you with'],
+ ['health','הבריאות שלי','לקצר את החיים שלך בשנה','My health','Shortening your life by a year'],
+ ['privacy','הפרטיות שלי','שכל ההודעות שלך יהיו גלויות לכולם','My privacy','All your messages made visible to everyone'],
+ ['freedom','החופש שלי','שנה שבה מישהו אחר מחליט איפה גרים ומה עושים','My freedom','A year in which someone else decides where you live and what you do'],
+ ['time','הזמן הפנוי שלי','לעבוד בכל סופי השבוע של השנה הבאה','My free time','Working every weekend next year'],
+ ['home','הבית שלי','לעזוב את הבית לתמיד','My home','Leaving your home for good'],
+ ['name','השם הטוב שלי','שאנשים יאמינו לשקר רע עליך','My good name','People believing a bad lie about you'],
+ ['body','הגוף שלי','שמישהו אחר יחליט מה עושים בגוף שלך','My body','Someone else deciding what is done to your body'],
+ ['selftruth','האמת על עצמי','לשכוח לתמיד משהו אמיתי וקשה שגילית על עצמך','The truth about myself','Forgetting for good something true and hard you found out about yourself'],
+ ['voice','הדעה שלי בפומבי','לא להביע דעה בפומבי חמש שנים','My voice in public','Not voicing an opinion in public for five years'],
+ ['nature','טבע ובעלי חיים','לאשר כריתה של יער שאהבת','Nature and animals','Approving the cutting down of a forest you loved'],
+ ['comfort','הנוחות שלי','שנה בלי מזגן ובלי רכב','My comfort','A year without air conditioning or a car'],
+ ['creation','היצירה שלי','שמישהו אחר יחתום על משהו שיצרת','My creative work','Someone else signing something you created']
+ ].map(a=>({stimulus_id:a[0],kind:'text',attrs:{he:a[1],give_he:a[2],en:a[3],give_en:a[4]},attrs_source:'designed'})),
+ rules:{max_offer_items:6,price_checks:2,max_pairs:4},
+ mirror:{max_real:4,decoys:2},privacy:{scope:'owner_only'},source:{author:'claude',model_id:null,prompt_version:null}};
+const IT={};PACK.items.forEach(i=>IT[i.stimulus_id]=i);
+const S={en:{brand:"What is not for sale",h0:"What is not for sale for you?",p0:"15 things people hold on to. Sort them, get money offers, and choose between two precious things. At the end you'll see a few hypotheses about you, and some of them are decoys.",priv:"Fully private: everything stays in this browser. Nothing is sent anywhere.",priv_app:"Private: saved in this browser; a short summary goes to your own Drive. Not to any AI.",start:"Start · about 5 minutes",h1:"Sorting",p1:"For each one: would you sell it? Answer fast.",bsac:"Not for sale at any price",bpr:"It has a price",bno:"Not that important to me",back:"← Back",h2:"An offer",offerq:"Someone offers you",offerfor:"In return for:",acc:"I agree",ref:"No",feelq:"How did it feel to get this offer?",ffine:"Normal",funeasy:"Uneasy",fins:"Insulting",h3:"Two precious things",p3:"You have to give up one of the two. Which one do you give up?",pnone:"I can't choose",h4:"The mirror",p4:"Is this true about you?",myes:"That's me",mpart:"Partly",mno:"No",h5:"What came out",fun:"Was it worth the time?",copy:"Copy data",again:"New game"},he:{}};
+document.querySelectorAll('[data-t]').forEach(e=>S.he[e.dataset.t]=e.textContent);
+S.he.priv_app='פרטי: נשמר בדפדפן הזה, וסיכום קצר נכנס לדרייב שלך. לא לבינה.';
+let L=(()=>{try{return localStorage.getItem('vals_lang')||'he'}catch(e){return'he'}})();
+const inApp=!!(window.DaseAndroid&&typeof DaseAndroid.saveRawBlob==='function');
+const tx=k=>S[L][k]||S.he[k]||k;const nm=id=>IT[id].attrs[L==='he'?'he':'en'];const gv=id=>IT[id].attrs[L==='he'?'give_he':'give_en'];const lv=i=>PACK.levels[i][L==='he'?'he':'en'];
+function applyLang(){document.documentElement.lang=L;document.documentElement.dir=L==='he'?'rtl':'ltr';
+ document.querySelectorAll('[data-t]').forEach(e=>{let k=e.dataset.t;if(k==='priv'&&inApp)k='priv_app';e.textContent=tx(k)});$('lang').textContent=L==='he'?'EN':'עב';render()}
+$('lang').onclick=()=>{L=L==='he'?'en':'he';try{localStorage.setItem('vals_lang',L)}catch(e){}if(X)ev(null,null,'action','lang',null,null,null,L);applyLang()};
+
+/* data: grammar dase.play.v1 */
+let X=null,T0=0,step=0,SEG=null;
+const now=()=>Math.round(performance.now()-T0);
+function ev(seg,engine,type,action,instance,stim,params,outcome,rt){X.seq++;const e={event_id:X.session.session_id+':'+X.seq,session_id:X.session.session_id,segment_id:seg,seq:X.seq,ts_utc_ms:Date.now(),t_mono_ms:now(),engine_id:engine,event_type:type,action:action,instance_id:instance??null,stimulus_id:stim??null,params:params??null,outcome:outcome??null,rt_ms:rt??null,quality_flags:(rt!=null&&rt<300)?['too_fast']:[],privacy_scope:'owner_only'};X.events.push(e);save()}
+function segStart(key,task){if(SEG)segEnd('completed');const e=PACK.engines[key];SEG={segment_id:X.session.session_id+':s'+(X.segments.length+1),session_id:X.session.session_id,seg_order:X.segments.length+1,engine_id:e.id,engine_version:e.version,pack_id:PACK.pack_id,pack_version:PACK.pack_version,pack_sha256:X.pack_sha256,condition_id:'none',task_id:task,started_ms:now(),ended_ms:null,status:'in_progress'};X.segments.push(SEG);ev(SEG.segment_id,e.id,'segment_start',null,null,null,{task})}
+function segEnd(st){if(!SEG)return;SEG.ended_ms=now();SEG.status=st;ev(SEG.segment_id,SEG.engine_id,'segment_end',null,null,null,null,{status:st});SEG=null}
+function item(stim,round,idx){const it={instance_id:SEG.segment_id+':'+round+':'+idx,segment_id:SEG.segment_id,session_id:X.session.session_id,stimulus_id:stim,kind:'text',attrs_snapshot:{...IT[stim].attrs,attrs_source:'designed'},assigned:{},origin:'pack',final_outcome:null};X.items.push(it);return it}
+function load(){try{return JSON.parse(localStorage.getItem('vals_sessions')||'[]')}catch(e){return[]}}
+function save(){try{const a=load().filter(s=>s.session.session_id!==X.session.session_id);a.push(X);localStorage.setItem('vals_sessions',JSON.stringify(a.slice(-20)))}catch(e){}}
+function sync(){try{if(inApp)DaseAndroid.saveRawBlob('play_v1',X.session.session_id,JSON.stringify(X))}catch(e){}}
+async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return null}}
+function go(n){step=n;document.querySelectorAll('section').forEach((s,i)=>s.classList.toggle('cur',i===n));$('dots').innerHTML=[0,1,2,3,4,5].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('');scrollTo(0,0);if(X&&n>=2)sync();render()}
+function render(){if(step===1)r1();if(step===2)r2();if(step===3)r3();if(step===4)r4();if(step===5)r5()}
+{const p=load();if(p.length)$('prev').textContent=(L==='he'?'משחקים קודמים: ':'Previous games: ')+p.length}
+
+$('start').onclick=async()=>{T0=performance.now();const sid=Math.random().toString(36).slice(2,10);
+ X={grammar:'dase.play.v1',kind:'play_v1',session:{session_id:sid,source_kind:'values_v1',source_version:'v1',started_utc_ms:Date.now(),ended_utc_ms:null,lang:L,status:'in_progress',privacy_scope:'owner_only',fun:null,edition:inApp?'app':'browser'},pack:PACK,pack_sha256:await sha(JSON.stringify(PACK)),seq:0,segments:[],items:[],events:[],sort:{},offers:{},pairs:[],mirror:[],score:null};
+ ev(null,null,'session_start',null,null,null,{pack_id:PACK.pack_id});
+ Q.order=sh(PACK.items.map(i=>i.stimulus_id));Q.i=0;Q.inst={};segStart('sort','sort_values');Q.order.forEach((id,k)=>Q.inst[id]=item(id,1,k));Q.t0=0;go(1)};
+
+/* 1 sort */
+const Q={order:[],i:0,inst:{},t0:0};
+function r1(){const id=Q.order[Q.i];if(!id)return;$('sname').textContent=nm(id);$('p1b').style.width=(Q.i/Q.order.length*100)+'%';$('back').style.visibility=Q.i?'visible':'hidden';
+ if(!Q.t0){Q.t0=performance.now();ev(SEG.segment_id,'choice','shown',null,Q.inst[id].instance_id,id)}}
+document.querySelectorAll('#s1 [data-bin]').forEach(b=>b.onclick=()=>{const id=Q.order[Q.i];if(!id)return;const rt=Math.round(performance.now()-Q.t0),bin=b.dataset.bin;
+ X.sort[id]={bin,rt_ms:rt};Q.inst[id].final_outcome=bin;ev(SEG.segment_id,'choice','action','sort',Q.inst[id].instance_id,id,null,{bin},rt);Q.t0=0;Q.i++;
+ if(Q.i>=Q.order.length)startOffers();else r1()});
+$('back').onclick=()=>{if(!Q.i)return;Q.i--;const id=Q.order[Q.i];ev(SEG.segment_id,'choice','action','retract',Q.inst[id].instance_id,id,null,{was:X.sort[id]?.bin??null});delete X.sort[id];Q.inst[id].final_outcome=null;Q.t0=0;r1()};
+
+/* 2 offers */
+const O={list:[],i:0,lev:0,t0:0,feelFor:null};
+function startOffers(){const sac=sh(Object.keys(X.sort).filter(k=>X.sort[k].bin==='sacred')).slice(0,PACK.rules.max_offer_items),pr=sh(Object.keys(X.sort).filter(k=>X.sort[k].bin==='price')).slice(0,PACK.rules.price_checks);
+ O.list=sh([...sac.map(id=>({id,mode:'sacred'})),...pr.map(id=>({id,mode:'check'}))]);O.i=0;O.lev=0;O.t0=0;
+ if(!O.list.length){startPairs();return}segStart('offer','offers');O.list.forEach((o,k)=>o.inst=item(o.id,1,k));go(2)}
+function r2(){const o=O.list[O.i];if(!o)return;$('p2b').style.width=(O.i/O.list.length*100)+'%';
+ $('feel').style.display=O.feelFor?'block':'none';$('obtn').style.display=O.feelFor?'none':'grid';
+ const life=O.lev===3;$('ogive').textContent=gv(o.id);
+ $('osum').textContent=life?(L==='he'?'הצלת חיים':'A life saved'):lv(O.lev);$('oname').textContent=life?(L==='he'?'של אדם זר · ':'of a stranger · ')+nm(o.id):'('+nm(o.id)+')';
+ if(!O.t0&&!O.feelFor){O.t0=performance.now();ev(SEG.segment_id,'offer','shown',null,o.inst.instance_id,o.id,{level:PACK.levels[O.lev].id,mode:o.mode})}}
+document.querySelectorAll('#obtn [data-o]').forEach(b=>b.onclick=()=>{const o=O.list[O.i];if(!o)return;const rt=Math.round(performance.now()-O.t0),a=b.dataset.o,lvid=PACK.levels[O.lev].id;
+ ev(SEG.segment_id,'offer','action',a,o.inst.instance_id,o.id,{level:lvid,mode:o.mode},{answer:a},rt);O.t0=0;
+ const r=X.offers[o.id]||(X.offers[o.id]={mode:o.mode,steps:[],price:null,life:null,feel:null});r.steps.push({level:lvid,answer:a,rt_ms:rt});
+ if(O.lev===3){r.life=a;}else if(a==='accept')r.price=lvid;
+ const askFeel=O.lev===0&&!r.feel;
+ const done=a==='accept'||O.lev===3||o.mode==='check';
+ if(!done)O.lev++;
+ o.next=done;
+ if(askFeel){O.feelFor=o.id;r2();return}
+ advance()});
+function advance(){const o=O.list[O.i];if(o.next){const r=X.offers[o.id];o.inst.final_outcome=r.mode==='check'?(r.price?'accepted_check':'refused_check'):r.price?'priced:'+r.price:r.life==='accept'?'protected_but_life':'protected';O.i++;O.lev=0}
+ if(O.i>=O.list.length)startPairs();else r2()}
+document.querySelectorAll('#feel [data-f]').forEach(b=>b.onclick=()=>{const id=O.feelFor;const o=O.list[O.i];X.offers[id].feel=b.dataset.f;ev(SEG.segment_id,'offer','action','feel',o.inst.instance_id,id,null,{feel:b.dataset.f});O.feelFor=null;advance()});
+
+/* 3 tragic pairs */
+const P={items:[],i:0,t0:0};
+const protectedIds=()=>Object.keys(X.offers).filter(k=>X.offers[k].mode==='sacred'&&!X.offers[k].price);
+function startPairs(){let pool=protectedIds();if(pool.length<2)pool=Object.keys(X.sort).filter(k=>X.sort[k].bin==='sacred');pool=sh(pool);
+ const all=[];for(let i=0;i<pool.length;i++)for(let j=i+1;j<pool.length;j++)all.push([pool[i],pool[j]]);const use={},pr=[];
+ sh(all).forEach(p=>{if(pr.length<PACK.rules.max_pairs&&(use[p[0]]||0)<2&&(use[p[1]]||0)<2){pr.push(p);use[p[0]]=(use[p[0]]||0)+1;use[p[1]]=(use[p[1]]||0)+1}});
+ P.items=sh(pr).slice(0,PACK.rules.max_pairs);P.i=0;P.t0=0;
+ if(!P.items.length){startMirror();return}segStart('tragic','tragic_pairs');P.items=P.items.map((p,k)=>({a:p[0],b:p[1],ia:item(p[0],k+1,0),ib:item(p[1],k+1,1)}));go(3)}
+function r3(){const p=P.items[P.i];if(!p)return;$('pc').textContent=`${P.i+1} / ${P.items.length}`;$('pair').innerHTML=`<button data-s="a">${nm(p.a)}</button><button data-s="b">${nm(p.b)}</button>`;if(!P.t0)P.t0=performance.now()}
+function pickP(s){const p=P.items[P.i];if(!p)return;const rt=Math.round(performance.now()-P.t0);const give=s==='a'?p.a:s==='b'?p.b:null,keep=s==='a'?p.b:s==='b'?p.a:null;
+ X.pairs.push({a:p.a,b:p.b,give_up:give,keep,rt_ms:rt});ev(SEG.segment_id,'pair','action','pick',p.ia.instance_id,p.a+'|'+p.b,{ask:'give_up',b_instance:p.ib.instance_id},{side:s,give_up:give,keep},rt);
+ if(give){(s==='a'?p.ia:p.ib).final_outcome='given_up';(s==='a'?p.ib:p.ia).final_outcome='kept'}else{p.ia.final_outcome=p.ib.final_outcome='no_choice'}
+ P.t0=0;P.i++;if(P.i>=P.items.length)startMirror();else r3()}
+$('pair').onclick=e=>{const b=e.target.closest('[data-s]');if(b)pickP(b.dataset.s)};$('pnone').onclick=()=>pickP('none');
+
+/* 4 mirror */
+const M={list:[],i:0,t0:0};
+const q=s=>`"${s}"`;
+function hyps(){const out=[],he=L==='he';const of=X.offers,so=X.sort;
+ Object.keys(of).filter(k=>of[k].mode==='sacred'&&of[k].price).forEach(k=>{const l=PACK.levels.find(x=>x.id===of[k].price);out.push({p:1,id:'priced_'+k,text:he?`קראת ל${q(nm(k))} "לא למכירה", אבל תמורת ${l.he} היית מוותר על זה.`:`You called ${q(nm(k))} "not for sale", but for ${l.en} you would give it up.`,data:{item:k,price:of[k].price}})});
+ Object.keys(of).filter(k=>of[k].mode==='check'&&!of[k].price).forEach(k=>out.push({p:2,id:'hidden_'+k,text:he?`על ${q(nm(k))} אמרת שיש לו מחיר, אבל ₪10,000 לא הספיקו. זה יקר לך יותר ממה שסימנת.`:`You said ${q(nm(k))} has a price, but ₪10,000 was not enough. It is worth more to you than you marked.`,data:{item:k}}));
+ const pl=Object.keys(of).filter(k=>of[k].mode==='sacred'&&!of[k].price);
+ const lifeY=pl.filter(k=>of[k].life==='accept'),lifeN=pl.filter(k=>of[k].life==='refuse');
+ if(lifeN.length)out.push({p:3,id:'life_no',text:he?`את ${q(nm(lifeN[0]))} לא היית נותן גם כדי להציל חיים של אדם זר.`:`You would not give up ${q(nm(lifeN[0]))} even to save a stranger's life.`,data:{items:lifeN}});
+ else if(lifeY.length)out.push({p:4,id:'life_yes',text:he?`את ${q(nm(lifeY[0]))} לא היית מוכר בשום כסף, אבל כן היית מוותר על זה כדי להציל חיים.`:`No money could buy ${q(nm(lifeY[0]))}, but you would give it up to save a life.`,data:{items:lifeY}});
+ const dec=X.pairs.filter(p=>p.keep);if(dec.length){const p=dec[0];out.push({p:4,id:'tragic',text:he?`כששני דברים "לא למכירה" התנגשו, ${q(nm(p.keep))} גבר על ${q(nm(p.give_up))}.`:`When two "not for sale" things collided, ${q(nm(p.keep))} won over ${q(nm(p.give_up))}.`,data:p})}
+ if(pl.length){const f=pl.slice().sort((a,b)=>so[a].rt_ms-so[b].rt_ms)[0];out.push({p:5,id:'protected',text:he?`על ${q(nm(f))} לא ויתרת בשום סכום, אפילו לא על סכום לכל החיים.`:`You did not give up ${q(nm(f))} for any sum, not even enough for life.`,data:{item:f,sort_rt_ms:so[f].rt_ms}})}
+ const ins=Object.keys(of).filter(k=>of[k].feel==='insulted');if(ins.length)out.push({p:6,id:'insult',text:he?`ההצעה לקנות את ${q(nm(ins[0]))} העליבה אותך. זה סימן שזה ערך, לא רק העדפה.`:`The offer to buy ${q(nm(ins[0]))} insulted you. That is a sign it is a value, not only a preference.`,data:{items:ins}});
+ const cap={priced:2,hidden:1,life:1,tragic:1,protected:1,insult:1},cnt={},real=[];out.sort((a,b)=>a.p-b.p).forEach(h=>{const k=h.id.split('_')[0];if(real.length<PACK.mirror.max_real&&(cnt[k]||0)<cap[k]){real.push(h);cnt[k]=(cnt[k]||0)+1}});
+ const dc=[{id:'decoy_flex',text:he?'עקרונות ברורים חשובים לך, אבל כשהמצב דורש, יש בך גמישות.':'Clear principles matter to you, but when the situation demands it, you can bend.'},{id:'decoy_words',text:he?'לפני שאתה אומר משהו חשוב, אתה נוטה לשקול כל מילה.':'Before saying something important, you tend to weigh every word.'}];
+ return sh([...real.map(h=>({id:h.id,decoy:false,text:h.text,data:h.data})),...dc.map(d=>({...d,decoy:true,data:null}))])}
+function startMirror(){segStart('mirror','mirror_values');M.list=hyps();M.i=0;M.t0=0;go(4)}
+function r4(){const m=M.list[M.i];if(!m)return;$('mc').textContent=`${M.i+1} / ${M.list.length}`;$('mtext').textContent=m.text;if(!M.t0){M.t0=performance.now();ev(SEG.segment_id,'mirror','shown',null,null,m.id,{decoy:m.decoy})}}
+document.querySelectorAll('#s4 [data-m]').forEach(b=>b.onclick=()=>{const m=M.list[M.i];if(!m)return;const rt=Math.round(performance.now()-M.t0);
+ X.mirror.push({id:m.id,decoy:m.decoy,text:m.text,data:m.data,rating:b.dataset.m,rt_ms:rt});ev(SEG.segment_id,'mirror','mirror_rate','rate',null,m.id,{decoy:m.decoy,data:m.data},{rating:b.dataset.m},rt);
+ M.t0=0;M.i++;if(M.i>=M.list.length)finish();else r4()});
+function finish(){segEnd('completed');const v={yes:1,part:.5,no:0},avg=a=>a.length?a.reduce((s,m)=>s+v[m.rating],0)/a.length:null;
+ X.score={real:avg(X.mirror.filter(m=>!m.decoy)),decoy:avg(X.mirror.filter(m=>m.decoy))};X.session.status='completed';X.session.ended_utc_ms=Date.now();ev(null,null,'session_end',null,null,null,null,{status:'completed'});save();go(5)}
+
+/* 5 result */
+function r5(){const he=L==='he',so=X.sort,of=X.offers;const by=b=>Object.keys(so).filter(k=>so[k].bin===b).map(nm);
+ const prot=Object.keys(of).filter(k=>of[k].mode==='sacred'&&!of[k].price).map(nm);
+ const sc=X.score;let verdict='';
+ if(sc&&sc.real!=null&&sc.decoy!=null){const d=sc.real-sc.decoy;verdict=d>=.3?(he?'ההשערות האמיתיות קלעו יותר מהפיתיונות. סימן ראשון שהמבדק קורא אותך.':'The real hypotheses hit more than the decoys. A first sign the test reads you.'):d>0?(he?'האמיתיות קלעו קצת יותר מהפיתיונות. הפער קטן, צריך עוד סבבים.':'The real ones hit a little more than the decoys. The gap is small; more rounds are needed.'):(he?'הפיתיונות קיבלו ציון כמו האמיתיות או יותר. תחושת "זה אני" עדיין לא מוכיחה דיוק.':'The decoys scored as high as the real ones or higher. A feeling of "that\'s me" does not yet prove accuracy.')}
+ let stab='';const prev=load().filter(s=>s.session.session_id!==X.session.session_id&&s.session.status==='completed');
+ if(prev.length){const p=prev[prev.length-1],A=Object.keys(p.sort).filter(k=>p.sort[k].bin==='sacred'),B=Object.keys(so).filter(k=>so[k].bin==='sacred'),ov=A.filter(k=>B.includes(k)).length,ch=(A.length*B.length/15).toFixed(1);
+  stab=he?`מול המשחק הקודם: ${ov} דברים סומנו "לא למכירה" בשתי הפעמים (במקרה היינו מצפים לבערך ${ch}).`:`Against your previous game: ${ov} things were marked "not for sale" both times (chance would give about ${ch}).`}
+ const li=a=>a.length?'<ul>'+a.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p class="mute">—</p>';
+ $('res').innerHTML=`<p><b>${he?'לא למכירה':'Not for sale'}</b></p>${li(by('sacred'))}<p><b>${he?'עמדו בכל הסכומים':'Held against every sum'}</b></p>${li(prot)}<p><b>${he?'יש מחיר':'Has a price'}</b></p>${li(by('price'))}
+ <p><b>${he?'המראה':'The mirror'}</b></p>${X.mirror.map(m=>`<p class="mute">${m.decoy?`<span class="tag">${he?'פיתיון':'decoy'}</span>`:''}${m.text} · <b>${{yes:he?'זה אני':"That's me",part:he?'חלקית':'Partly',no:he?'לא':'No'}[m.rating]}</b></p>`).join('')}
+ <p>${verdict}</p>${stab?`<p>${stab}</p>`:''}`;
+ $('fun').innerHTML=[1,2,3,4,5].map(n=>`<button data-f="${n}" class="${X.session.fun===n?'on':''}">${n}</button>`).join('')}
+$('fun').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;X.session.fun=+b.dataset.f;ev(null,null,'fun',null,null,null,null,{fun:X.session.fun});sync();r5()};
+$('copy').onclick=()=>{const t=JSON.stringify(X);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('copy').textContent=L==='he'?'הועתק ✓':'Copied ✓'}).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove()})};
+$('again').onclick=()=>{X=null;SEG=null;go(0)};
+go(0);applyLang();
+</script>
+<style>/* day 22b: color-mix() (Chrome/WebView 111+) — plain colours where it is not known */@supports not (color: color-mix(in srgb,red 50%,blue)){.on{background:var(--card)!important}}</style>
+</body>
+</html>
