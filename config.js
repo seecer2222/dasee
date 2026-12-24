@@ -1,7 +1,7 @@
 /* DaSE settings for this address. The coding agent fills clientId after the Google key is made. */
 window.DASE_CFG = {
-  version: '0.2.4',
-  notes: ["במשחקים: במקום \"הבינה מחשבת\" — דאסי חיה על המסך", "\"✦ שאל את דאסי\" בסוף בועות ואריחים: השערות ומילים חוזרות אוטומטית", "מילים מהמשחקים הקודמים חוזרות בבועות, ואחת מהן היא הפתעה מהעבר", "פעם ביום: הפתעה קטנה בכניסה, מתוך מה שבאמת קרה"],
+  version: '0.2.5',
+  notes: ["זוהרים בתחתית כל מסך: ✦ ניצוצות, ● ירוקים, ◉ עולמי (נעול). נגיעה פותחת את הפאנל", "בתחילת כל עולם: \"מה בא לך עכשיו?\" ולידו \"💬 דבר עם דאסי\"", "באריחים דאסי מנחשת לפני שאתה בוחר: חתום כברירת מחדל, ואפשר לעבור ל\"גלוי\"", "סיום מסע ומשחק בעולם מוסיפים זוהרים, בלי קשר למה שענית"],
   hosted: true,             // true on the real address: turns on offline + home-screen support
   owner: 'seecer.2222@gmail.com',  // whose Drive receives testers' shared journals
   ai: 'https://api.dasee.me',   // the small middleman that asks Claude (Cloudflare Worker)

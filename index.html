@@ -270,6 +270,8 @@ body.inj .stage{display:none}
  <div id="cwbar"><span id="cwharm" style="display:contents"></span><small>כהה</small><input type="range" id="cwl" min=".3" max=".78" step=".01" aria-label="בהירות"><small>בהיר</small><button id="cwdone">✓</button></div></div>
 <script>window.DASE_CFG=window.DASE_CFG||{}</script>
 <script src="config.js"></script>
+<script src="glow.js"></script>
+<style>#glowBar{z-index:4!important;bottom:calc(46px + env(safe-area-inset-bottom))!important}</style>
 <script src="ds.js"></script>
 <script>
 {
@@ -946,7 +948,7 @@ function finish(){
   $('jnote').style.opacity=.6;
   askAI({phase:'end',word:J.start,steps:st.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),facts},12000).then(r=>{$('jnote').style.opacity='';if(J!==mine||!r||!r.observe)return;J.notice=r.observe+(r.q?'\n'+r.q:'');J.aiNotice=1;J.aiEnd={observe:r.observe,q:r.q||''};saveJ();$('jnote').textContent=J.notice})}
 }
-$('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();DS.log('j_acc',{a:b.dataset.acc});$('jacc').hidden=true;$('jinv').hidden=false}
+$('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();DS.log('j_acc',{a:b.dataset.acc});window.Glow&&Glow.add('s',2,'מסע שהסתיים','journey');$('jacc').hidden=true;$('jinv').hidden=false}
  if(e.target.closest('#jno'))endJourney();
  if(e.target.closest('#jyes')){endJourney();openMirror()}});
 function saveJ(){try{const a=JSON.parse(localStorage.getItem('dase_journeys')||'[]');const ix=a.findIndex(x=>x.id&&x.id===J.id);if(ix>=0)a[ix]=J;else a.push(J);DS.set('dase_journeys',JSON.stringify(a.slice(-200)))}catch(_){}}
