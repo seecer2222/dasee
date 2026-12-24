@@ -549,10 +549,12 @@ function hideNeed(){need.classList.remove('on');needShown=false}
 const SUGS=['מילה אחת למה שיש כאן עכשיו','תן לי לנחש','מה בא לי','הכר אותי מהר','מה זה המקום הזה?','רק להסתכל'];
 need.onclick=()=>{hideNeed();DS.log('need_open');$('sugs').innerHTML=SUGS.map((s,i)=>`<button data-s="${i}" style="animation-delay:${i*.12}s">${s}</button>`).join('');pluck(true)};
 $('sugs').addEventListener('click',e=>{
- const w=e.target.closest('[data-w]');if(w){DS.log('sug_word');commit(w.dataset.w);return}
+ const w=e.target.closest('[data-w]');if(w){const t=w.dataset.w,ix=OPEN?OPEN.opts.findIndex(o=>o.t===t):-1;
+  if(ix>=0){PENDING={src:OPEN.src,how:OPEN.how,listen:OPEN.listen,options:OPEN.opts,local:OPEN.local||null,pick:ix,ms:Math.round(performance.now()-OPEN.at),meet:OPEN.meet};DS.log('open_pick',{src:OPEN.src,at:ix,ms:PENDING.ms})}else DS.log('sug_word');
+  OPEN=null;commit(t);return}
  const b=e.target.closest('[data-s]');if(!b)return;const i=+b.dataset.s;DS.log('sug',{i});
  if(i===0){$('sugs').innerHTML='';F.focus()}
- else if(i===1){const hr=new Date().getHours();const ws=hr<11?['מתעורר','כבד','סקרן']:hr<17?['עסוק','מפוזר','זורם']:hr<22?['עייף','רך','מחשבות']:['שקט','ער','לבד'];
+ else if(i===1){if(meetChar()){openWords('guess');return}const hr=new Date().getHours();const ws=hr<11?['מתעורר','כבד','סקרן']:hr<17?['עסוק','מפוזר','זורם']:hr<22?['עייף','רך','מחשבות']:['שקט','ער','לבד'];
   $('sugs').innerHTML=ws.map(x=>`<button data-w="${x}">${x}</button>`).join('')}
  else if(i===2){startJourney('מה בא לי')}
  else if(i===3){$('sugs').innerHTML='';openMirror()}
@@ -646,6 +648,46 @@ function neighbours(w,used){
  const out=[];while(out.length<6&&(f.length||l.length)){if(f.length)out.push(f.shift());if(out.length<6&&l.length)out.push(l.shift())}
  return shuf(out);
 }
+// ---------- the first meeting (meet.html) feeds the opening words: local guess at once, Claude's suggestion when it arrives ----------
+let OPEN=null,PENDING=null;
+function meetChar(){try{return JSON.parse(localStorage.getItem('dase_character')||'null')}catch(_){return null}}
+function meetId(ch){return ch?(ch.id||(ch.water&&ch.water.id)||'c0'):''}
+function meetSummary(ch){if(!ch)return null;const m=(ch.water&&ch.water.metrics)||{},t=m.touches||{},lg=ch.log||[];
+ const keeps=lg.filter(l=>l.ev==='keep');const longest=keeps.reduce((a,l)=>(!a||l.ms>a.ms)?l:a,null);
+ return{when:ch.at||'',figure_language:ch.lang||'',kept_choices:ch.kept||[],distance_from_water_guess:ch.miss,longest_choice:longest?{opt:longest.opt,ms:longest.ms}:null,tries:lg.filter(l=>l.ev==='try').length,went_back:lg.filter(l=>l.ev==='back').length,
+  water:{style:ch.signature,taps:t.tap||0,drags:t.drag||0,holds:t.hold||0,median_gap_ms:m.medianIntervalMs,speed_px_s:m.avgVelocityPxS,coverage_pct:m.spatialCoveragePct,first_touch_ms:m.initialLatencyMs,touched_dase:m.daseTaps||0,held_dase_ms:m.daseHoldMs||0,dase_sought_them:m.seeks||0,answered_dase:m.seekAnswered||0,ignored_dase:m.seekIgnored||0,dase_echoed_rhythm:m.echoes||0,joined_dase_lead:m.leadJoined||0,lead_accuracy:m.leadAccuracy,watched_dase_replay:m.mimicWatched||0,rapid_poking:m.harassEvents||0,dase_stress_peak:m.stressPeak||0},
+  sound:ch.sound?ch.sound.template:'',hour_now:new Date().getHours()}}
+function localOpen(ch){const s=meetSummary(ch),w=s.water,sc={},why={};
+ const add=(arr,p,y)=>arr.forEach(x=>{sc[x]=(sc[x]||0)+p+Math.random()*.3;if(!why[x])why[x]=y});
+ if(w.style==='sweep')add(['זורם','חופש','דרך'],2,'נעת בתנועות רחבות');
+ if(w.style==='tap')add(['דופק','זמן'],2,'נגעת בקצב');
+ if(w.style==='mixed')add(['בחירה','סקרן'],1.5,'נעת בין קצב לתנועה');
+ if(w.touched_dase>=5||w.held_dase_ms>2500)add(['מגע','חם','בטוח'],2,'התקרבת לדאסי');
+ if(w.ignored_dase>=2)add(['לבד','שקט','רחוק'],1.8,'נתת לה לחכות');
+ if(w.dase_echoed_rhythm>=3||w.watched_dase_replay)add(['קול','שיר'],1.2,'היא חזרה אחריך');
+ if(w.rapid_poking||w.dase_stress_peak>.4)add(['לחץ','כעס'],1.5,'היו רגעים חדים');
+ if(w.first_touch_ms>6000)add(['שקט','מחשבות'],1.2,'חיכית לפני שנגעת');
+ add(({'נימים':['רך','נשימה'],'נוזלית':['ים','זורם','נשימה'],'קווית':['אור','שקט'],'ריאלית':['ידיים','גוף']})[s.figure_language]||[],1.3,'הדמות שבחרת');
+ const K=s.kept_choices.join(' ');
+ if(/שקטה|רגועה/.test(K))add(['שקט','מנוחה'],1.6,'בחרת שקט');
+ if(/חיה|רוטטת|זורמת/.test(K))add(['ער','סקרן'],1.6,'בחרת תנועה');
+ if(/הפוך/.test(K))add(['בחירה','דלת'],1.3,'הלכת להפך');
+ if(/חם/.test(K))add(['חם'],1,'בחרת חום');
+ if(s.longest_choice&&s.longest_choice.ms>12000)add(['סקרן','בחירה'],1.2,'התעכבת על בחירה');
+ const out=Object.keys(sc).sort((a,b)=>sc[b]-sc[a]).slice(0,6);const hr=s.hour_now;
+ (hr<11?['מתעורר','בוקר','קל']:hr<17?['עבודה','מפוזר','זורם']:hr<22?['עייף','רך','מחשבות']:['שקט','לילה','לבד']).forEach(x=>{if(out.length<6&&!out.includes(x)){out.push(x);why[x]='השעה עכשיו'}});
+ return out.map(t=>({t,why:why[t]||'',k:typeOf(t)}))}
+function openHistory(){try{return JSON.parse(localStorage.getItem('dase_journeys')||'[]').slice(-6).map(j=>({start:j.start,offered:j.open?j.open.options.map(o=>o.t):null,offered_by:j.open?j.open.src:null,picks:(j.steps||[]).map(s=>s.pick),left:j.left||''}))}catch(_){return[]}}
+function drawOpen(){$('sugs').innerHTML=OPEN.opts.map((o,i)=>`<button data-w="${esc(o.t)}" title="${esc(o.why||'')}" style="animation-delay:${i*.12}s">${esc(o.t)}</button>`).join('')}
+async function openWords(how){const ch=meetChar();if(!ch)return false;hideNeed();
+ OPEN={src:'local',how,listen:'',opts:localOpen(ch),at:performance.now(),meet:meetId(ch)};drawOpen();const mine=OPEN;
+ show('מילים שעלו מהמפגש שלך',3500);DS.log('open_show',{how,src:'local'});
+ if((window.DASE_CFG||{}).ai){const r=await askAI({phase:'open',profile:meetSummary(ch),history:openHistory()},9000);
+  if(OPEN!==mine||J||!r||!r.options||r.options.length<4)return true;
+  OPEN={src:'ai',how,listen:r.listen||'',opts:r.options.map(o=>({t:o.t,why:o.why||'',k:o.k})),local:mine.opts.map(o=>o.t),at:performance.now(),meet:mine.meet};
+  drawOpen();if(r.listen)show(r.listen,4500);DS.log('open_show',{how,src:'ai'})}
+ return true}
+window.__dase={openWords:(h)=>openWords(h),inJourney:()=>!!J,meetChar,meetId};
 const JW=$('journey'),JC=$('jcenter'),JO=$('jopts');
 let J=null;
 function ringC(){const m=m0();return{x:innerWidth/2,y:innerHeight/2-.06*m,m}}
@@ -654,6 +696,7 @@ function layout(){const c=ringC();JC.style.left=c.x+'px';JC.style.top=c.y+'px';
 addEventListener('resize',()=>J&&layout());
 function startJourney(word){
  J={id:DS.uid(),ts:Date.now(),start:word,at:new Date().toString(),steps:[],breaks:0,kinds:{},shownAll:[]};DS.log('j_start',{known:(LX[word]||REV[word])?1:0});
+ if(PENDING){J.open=PENDING;const po=PENDING.options[PENDING.pick];if(po&&po.k)J.kinds[word]=po.k;PENDING=null}OPEN=null;
  document.body.classList.add('inj');F.blur();hideNeed();$('sugs').innerHTML='';
  step(word);
 }
@@ -1246,8 +1289,14 @@ async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncod
 const norm=t=>String(t).toUpperCase().replace(/[^A-Z0-9]/g,'');
 if(Array.isArray(CFG.invites)&&CFG.invites.length){let ok=false;try{ok=localStorage.getItem('dase_invite_ok')==='1'}catch(_){}
  if(!ok){$('invite').classList.add('on');
-  const go=async()=>{const h=await sha(norm($('icode').value));if(CFG.invites.includes(h)){try{localStorage.setItem('dase_invite_ok','1');localStorage.setItem('dase_invite_n',String(CFG.invites.indexOf(h)+1))}catch(_){}DS.log('invite_ok',{code:CFG.invites.indexOf(h)+1});$('invite').classList.remove('on')}else $('imsg').textContent='הקוד לא מוכר. בדוק אותו מול ההודעה שקיבלת.'};
-  $('igo').onclick=go;$('icode').addEventListener('keydown',e=>{if(e.key==='Enter')go()})}}
+  const go=async()=>{const h=await sha(norm($('icode').value));if(CFG.invites.includes(h)){try{localStorage.setItem('dase_invite_ok','1');localStorage.setItem('dase_invite_n',String(CFG.invites.indexOf(h)+1))}catch(_){}DS.log('invite_ok',{code:CFG.invites.indexOf(h)+1});$('invite').classList.remove('on');afterGate()}else $('imsg').textContent='הקוד לא מוכר. בדוק אותו מול ההודעה שקיבלת.'};
+  $('igo').onclick=go;$('icode').addEventListener('keydown',e=>{if(e.key==='Enter')go()})}else afterGate()}else afterGate();
+// first time here: the meeting with the water first. after it: log it once and open with words that came from it
+function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,meetId=D.meetId;if(!meetChar)return;const ch=meetChar();
+ if(!ch){if(!localStorage.getItem('dase_meet_seen')){localStorage.setItem('dase_meet_seen','1');location.href='meet.html'}return}
+ const id=meetId(ch);
+ if(localStorage.getItem('dase_meet_logged')!==id){localStorage.setItem('dase_meet_logged',id);DS.log('meet',{lang:ch.lang||'',sig:ch.signature||'',miss:ch.miss,kept:(ch.kept||[]).join(' · ')})}
+ if(localStorage.getItem('dase_open_for')!==id){localStorage.setItem('dase_open_for',id);setTimeout(()=>{if(!D.inJourney())D.openWords('auto')},1800)}}catch(_){}}
 // offline + home screen support, only on the real hosted address
 if(CFG.hosted&&'serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 })();
@@ -1296,6 +1345,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  j_start:()=>'התחיל מסע',j_step:e=>'צעד '+e.n+' במסע: '+(e.type==='f'?'תחושה':'דבר מהעולם')+', אחרי '+(e.ms/1000).toFixed(1)+' שנ׳',j_break:()=>'שברת את השרשרת',j_acc:e=>'דירגת את התובנה: '+({yes:'מדויק',part:'חלקית',no:'לא'}[e.a]||e.a),j_end:e=>'המסע נגמר אחרי '+e.steps+' צעדים',
  m_copy:e=>'העתקת הודעה '+e.m+' לבינה',m_apply:e=>e.ok?'הדבקת תשובה מ'+e.ai+': איכות '+e.score+', '+e.items+' פריטים':'הדבקת תשובה שלא נקראה ('+({format:'פורמט',no_history:'לבינה אין היסטוריה',step1:'זו הייתה תשובה לשלב 1',other_request:'תשובה לבקשה אחרת'}[e.why]||e.why)+')',
  m_save:e=>'נשמר במראה: '+e.added+' חדשים, '+e.merged+' מוזגו',m_state:e=>'סימנת פריט ('+e.kind+'): '+({confirmed:'נכון',rejected:'לא נכון',unlock:'שחרור נעילה'}[e.st]||e.st),m_fix:e=>'תיקנת עוצמה של פריט ('+e.kind+')',m_pairs:e=>'אוחדו '+e.n+' כפילויות',
+ meet:e=>'מפגש ראשון: דמות '+(e.lang||'')+(e.kept?' ('+e.kept+')':''),open_show:e=>'הוצעו מילים מהמפגש ('+(e.src==='ai'?'מהבינה':'מקומי')+')',open_pick:e=>'בחרת מילה מהמפגש ('+(e.src==='ai'?'של הבינה':'מקומית')+'), מקום '+(e.at+1),
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
  ring:e=>'נגיעות בטבעת: '+Object.entries(e).filter(([k])=>k!=='t'&&k!=='ev').map(([k,v])=>({tap:'הקשה',double:'הקשה כפולה',drag:'גרירה',hold:'החזקה',wheel:'צבעים',pinch:'צביטה'}[k]||k)+' '+v).join(', '),

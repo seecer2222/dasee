@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>דאסי - DaSE|e · מפגש ראשון</title>
+  <meta name="claude:search" content="A first meeting with no words: a real water surface where touch makes waves that travel and interfere. After a few touches a quiet light under the water starts to pulse with its own rhythm, and later an unlabeled pad lets you make the water lighter or heavier. Dark and light versions; raw touch data stays on the device.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #05070c;
+      --glass-bg: rgba(8, 12, 22, 0.84);
+      --glass-border: rgba(148, 184, 218, 0.14);
+      --accent-cyan: #67c7e2;
+      --text-main: #dbe7f3;
+      --text-muted: #7c93ab;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Heebo', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Full-viewport liquid canvas */
+    #liquidCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+      background: #05070c;
+    }
+
+    /* Monospace tabular numbers for telemetry */
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    /* Subtle top-left floating controls */
+    .corner-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      background: rgba(10, 16, 28, 0.42);
+      border: 1px solid rgba(148, 184, 218, 0.14);
+      color: rgba(196, 220, 242, 0.48);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 0.25s ease, color 0.25s ease, border-color 0.25s ease, background 0.25s ease, transform 0.2s ease;
+      cursor: pointer;
+    }
+    .corner-btn:hover, .corner-btn.active {
+      color: rgba(219, 239, 255, 0.92);
+      border-color: rgba(103, 199, 226, 0.42);
+      background: rgba(14, 24, 42, 0.72);
+    }
+
+    /* Stage 3 Unlabeled Tactile Medium Tuner */
+    #mediumTunerWrap {
+      position: fixed;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1), transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 20;
+    }
+    #mediumTunerWrap.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    #tunerPad {
+      position: relative;
+      width: 176px;
+      height: 54px;
+      border-radius: 9999px;
+      background: rgba(9, 15, 28, 0.56);
+      border: 1px solid rgba(138, 182, 220, 0.2);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(84, 168, 214, 0.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      touch-action: none;
+      cursor: grab;
+      overflow: hidden;
+    }
+    #tunerPad.beckon { animation: beckon 2.2s ease-in-out infinite; }
+    @keyframes beckon { 50% { box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 26px rgba(103,199,226,.55); border-color: rgba(103,199,226,.6); } }
+    #tunerPad:active {
+      cursor: grabbing;
+      border-color: rgba(103, 199, 226, 0.42);
+    }
+    /* Subtle internal horizon line for tactile orientation without any text */
+    #tunerPad::before {
+      content: '';
+      position: absolute;
+      inset: 50% 18px auto 18px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(138, 182, 220, 0.16), transparent);
+      pointer-events: none;
+    }
+    #tunerHandle {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 35%, #e6f7ff 0%, #72cde8 55%, rgba(45, 122, 156, 0.85) 100%);
+      box-shadow: 0 0 14px rgba(103, 199, 226, 0.65), 0 0 4px rgba(255, 255, 255, 0.7);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: box-shadow 0.2s ease, transform 0.1s ease;
+    }
+
+    /* Hidden Telemetry Drawer (slides from left) */
+    #telemetryDrawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: min(350px, 92vw);
+      background: var(--glass-bg);
+      border-right: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transform: translateX(-102%);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 12px 0 40px rgba(0, 0, 0, 0.65);
+    }
+    #telemetryDrawer.open {
+      transform: translateX(0);
+    }
+    #telemetryDrawer:not(.open) { box-shadow: none; }
+
+    /* Compact custom scrollbar inside drawer */
+    .drawer-scroll {
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(124, 147, 171, 0.25) transparent;
+    }
+    .drawer-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(124, 147, 171, 0.28);
+      border-radius: 4px;
+    }
+
+    .metric-card {
+      background: rgba(14, 21, 36, 0.58);
+      border: 1px solid rgba(148, 184, 218, 0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 11.5px;
+      line-height: 1.55;
+    }
+    .metric-label {
+      color: var(--text-muted);
+    }
+    .metric-val {
+      color: #e4f0fb;
+      font-weight: 500;
+    }
+
+    .pill-btn {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 184, 218, 0.16);
+      background: rgba(16, 25, 44, 0.65);
+      color: #b7cce0;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .pill-btn:hover {
+      border-color: rgba(103, 199, 226, 0.45);
+      color: #edf6ff;
+    }
+    .pill-btn.active {
+      background: rgba(45, 122, 156, 0.34);
+      border-color: rgba(103, 199, 226, 0.72);
+      color: #e8f8ff;
+    }
+
+    body.lite { background:#eef1f4; color:#18202c; }
+    body.lite #liquidCanvas { background:#eef1f4; }
+    body.lite .corner-btn { background:rgba(255,255,255,.55); color:rgba(30,45,65,.55); border-color:rgba(30,45,65,.16); }
+    body.lite .corner-btn:hover, body.lite .corner-btn.active { color:rgba(20,30,45,.95); border-color:rgba(40,110,150,.45); background:rgba(255,255,255,.85); }
+    body.lite #tunerPad { background:rgba(255,255,255,.6); border-color:rgba(30,45,65,.18); box-shadow:0 10px 30px rgba(0,0,0,.12); }
+    #nextBtn { position:fixed; left:50%; bottom:96px; transform:translateX(-50%) translateY(10px); opacity:0; pointer-events:none; transition:opacity 1s ease, transform 1s ease; z-index:21;
+      width:52px; height:52px; border-radius:50%; border:1px solid rgba(148,184,218,.3); background:rgba(10,16,28,.4); color:rgba(219,239,255,.85); backdrop-filter:blur(8px); cursor:pointer; font-size:20px; }
+    #nextBtn.visible { opacity:1; transform:translateX(-50%); pointer-events:auto; }
+    body.lite #nextBtn { background:rgba(255,255,255,.6); color:rgba(20,30,45,.8); border-color:rgba(30,45,65,.2); }
+    #endCard { position:fixed; inset:0; z-index:35; display:none; place-items:center; text-align:center; padding:24px; background:rgba(5,7,12,.55); backdrop-filter:blur(6px); }
+    #endCard.on { display:grid; }
+    body.lite #endCard { background:rgba(238,241,244,.6); }
+    #endCard h2 { font-weight:300; font-size:21px; margin:0 0 6px; }
+    #endCard p { opacity:.65; margin:0 0 16px; font-size:14px; }
+    #endCard button { min-height:44px; padding:8px 20px; border-radius:22px; border:1px solid rgba(148,184,218,.3); background:transparent; color:inherit; cursor:pointer; margin:4px; }
+    .delta-pos { color: #7dd3fc; }
+    .delta-neg { color: #fda4af; }
+    .delta-zero { color: #7c93ab; }
+  </style>
+</head>
+<body>
+  <div id="errBox" style="display:none;position:fixed;inset:auto 10px 10px 10px;z-index:99;background:#300;color:#fdd;font:12px/1.4 monospace;padding:10px;border-radius:10px;white-space:pre-wrap;direction:ltr;text-align:left"></div>
+  <script>
+    (function(){var b=document.getElementById('errBox');function show(m){b.style.display='block';b.textContent+=(b.textContent?'\n':'')+m;}
+    window.addEventListener('error',function(e){show('ERR: '+(e.message||e)+' @'+(e.lineno||'')+':'+(e.colno||''));});
+    window.addEventListener('unhandledrejection',function(e){show('PROMISE: '+(e.reason&&e.reason.message||e.reason));});
+    setTimeout(function(){if(!window.__daseAlive)show('Not started after 4s. UA: '+navigator.userAgent);},4000);})();
+  </script>
+
+  <!-- Full-viewport 2D Liquid Wave Interference Canvas -->
+  <canvas id="liquidCanvas" aria-label="משטח נוזלי אינטראקטיבי"></canvas>
+
+  <!-- Subtle Unobtrusive Top-Left Controls -->
+  <div class="fixed top-3.5 left-3.5 z-30 flex items-center gap-2" dir="ltr">
+    <button id="drawerToggleBtn" class="corner-btn" title="טלמטריה גולמית" aria-label="פתח חלונית טלמטריה">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 12h3l2.5-6 4 12 3-8 2 2h5.5"/>
+      </svg>
+    </button>
+    <button id="themeBtn" class="corner-btn" title="בהיר / כהה" aria-label="החלף בין בהיר לכהה">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+    </button>
+    <button id="audioToggleBtn" class="corner-btn" title="תהודה קולית" aria-label="הפעל או השתק צליל">
+      <svg id="audioIconOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+      <svg id="audioIconOn" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Stage 3: Completely Unlabeled Floating Tactile Medium Tuner -->
+  <div id="mediumTunerWrap" aria-hidden="true">
+    <div id="tunerPad">
+      <div id="tunerHandle" style="left: 50%; top: 50%;"></div>
+    </div>
+  </div>
+
+  <button id="nextBtn" aria-label="המשך">›</button>
+  <div id="endCard"><div><h2>המים זוכרים אותך</h2><p>המפגש נשמר במכשיר. השלב הבא בבנייה.</p><button id="endData">מה נמדד</button><button id="endAgain">שוב מההתחלה</button></div></div>
+
+  <!-- Hidden Collapsible Raw Telemetry & Delta Drawer -->
+  <aside id="telemetryDrawer" dir="rtl" aria-label="לוח טלמטריה גולמית">
+    <!-- Drawer Header -->
+    <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-400/15">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-cyan-400/80 shadow-[0_0_8px_rgba(103,199,226,0.8)]"></span>
+        <h2 class="text-xs font-medium tracking-wide text-slate-200">טלמטריה גולמית · דאסי</h2>
+      </div>
+      <button id="drawerCloseBtn" class="text-slate-400 hover:text-slate-100 p-1 rounded transition" aria-label="סגור">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Drawer Scrollable Content -->
+    <div class="drawer-scroll flex-1 p-3 space-y-2.5">
+
+      <!-- 1. Current Session Status -->
+      <div class="metric-card flex items-center justify-between">
+        <div>
+          <div class="text-[10.5px] text-slate-400">סטטוס סשן נוכחי</div>
+          <div class="text-xs font-medium text-cyan-200 mt-0.5" id="statStageLabel">שלב 1 · היכרות</div>
+        </div>
+        <div class="text-left">
+          <div class="text-[10.5px] text-slate-400">אינטראקציות</div>
+          <div class="mono text-sm font-medium text-slate-100" id="statInteractionCount">0</div>
+        </div>
+      </div>
+
+      <!-- 2. Raw Interaction Baseline Metrics -->
+      <div class="space-y-2">
+        <div class="text-[10.5px] font-medium text-slate-400 px-0.5">מדדי אינטראקציה גולמיים (Interaction Baseline)</div>
+
+        <!-- Latency & Touch Profile -->
+        <div class="metric-card space-y-0.5">
+          <div class="metric-row">
+            <span class="metric-label">שהיית פתיחה</span>
+            <span class="metric-val mono" id="mInitialLatency">—</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">פרופיל מגע (T / H / D)</span>
+            <span class="metric-val mono" id="mTouchProfile">0 / 0 / 0</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">משך מגע ממוצע</span>
+            <span class="metric-val mono" id="mAvgDuration">—</span>
+          </div>
+        </div>
+
+        <!-- Cadence & Overlap -->
+        <div class="metric-card space-y-0.5">
+          <div class="metric-row">
+            <span class="metric-label">מרווח ממוצע בין פעולות</span>
+            <span class="metric-val mono" id="mAvgInterval">—</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">שונות קצב (SD) · חציון</span>
+            <span class="metric-val mono" id="mCadenceSD">—</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">חפיפת גלים (אנרגיה פעילה)</span>
+            <span class="metric-val mono" id="mWaveOverlap">0%</span>
+          </div>
+        </div>
+
+        <!-- Movement & Spatial Distribution -->
+        <div class="metric-card space-y-0.5">
+          <div class="metric-row">
+            <span class="metric-label">מהירות תנועה ממוצעת</span>
+            <span class="metric-val mono" id="mAvgVelocity">—</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">כיסוי מרחבי במשטח</span>
+            <span class="metric-val mono" id="mSpatialCoverage">0%</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">יחס חזרה מול וריאציה</span>
+            <span class="metric-val mono" id="mRepVarRatio">—</span>
+          </div>
+        </div>
+
+        <!-- Encounter with DaSE -->
+        <div class="metric-card space-y-0.5">
+          <div class="metric-row">
+            <span class="metric-label">השהיית תגובה לפולס/שינוי</span>
+            <span class="metric-val mono" id="mDaseDelay">—</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">קרבה למוקד של דאסי</span>
+            <span class="metric-val mono" id="mDaseProximity">—</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">סנכרון פאזה (0.00–1.00)</span>
+            <span class="metric-val mono" id="mPhaseAlign">—</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">תגובות לשינוי אוטונומי</span>
+            <span class="metric-val mono" id="mShiftResponses">0 / 0</span>
+          </div>
+        </div>
+
+        <!-- With DaSE: colour, calm, attention -->
+        <div class="metric-card space-y-0.5">
+          <div class="metric-row"><span class="metric-label">נגיעות בה (קצרה / ארוכה)</span><span class="metric-val mono" id="mDaseTouch">0 / 0</span></div>
+          <div class="metric-row"><span class="metric-label">צבעים שנבחרו בהחזקה</span><span class="metric-val mono" id="mColorPicks">—</span></div>
+          <div class="metric-row"><span class="metric-label">הטרדה / שיא לחץ</span><span class="metric-val mono" id="mStress">0 / 0.00</span></div>
+          <div class="metric-row"><span class="metric-label">עלתה לחפש קשב (נענה / לא)</span><span class="metric-val mono" id="mSeek">0 (0 / 0)</span></div>
+          <div class="metric-row"><span class="metric-label">היא חיקתה אותך</span><span class="metric-val mono" id="mEcho">0</span></div>
+          <div class="metric-row"><span class="metric-label">היא הובילה (ענית · דיוק)</span><span class="metric-val mono" id="mLead">0 (0 · —)</span></div>
+          <div class="metric-row"><span class="metric-label">זמן שהיא עקבה אחריך</span><span class="metric-val mono" id="mFollow">0 s</span></div>
+          <div class="metric-row"><span class="metric-label">שחזרה את המסלול שלך (צפית)</span><span class="metric-val mono" id="mMimic">0 (0)</span></div>
+        </div>
+
+        <!-- Medium & Settling -->
+        <div class="metric-card space-y-0.5">
+          <div class="metric-row">
+            <span class="metric-label">כוונוני מדיום</span>
+            <span class="metric-val mono" id="mMediumEdits">0</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">צמיגות / מהירות גל</span>
+            <span class="metric-val mono" id="mMediumRaw">0.986 / 0.24</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">שהיית דעיכה (Idle)</span>
+            <span class="metric-val mono" id="mIdleSettling">0 ms</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Compact 4-line Raw Signal Log -->
+      <div class="space-y-1">
+        <div class="text-[10.5px] font-medium text-slate-400 px-0.5">יומן אותות חי</div>
+        <div id="rawSignalLog" class="metric-card mono text-[10.5px] leading-relaxed text-slate-300/90 min-h-[74px] space-y-0.5">
+          <div class="text-slate-500">waiting for surface input...</div>
+        </div>
+      </div>
+
+      <!-- 4. Baseline Storage & Delta Comparison -->
+      <div class="space-y-2 pt-1 border-t border-slate-400/15">
+        <div class="flex items-center justify-between">
+          <span class="text-[10.5px] font-medium text-slate-400">Baseline והשוואת Delta</span>
+          <span id="copyFeedback" class="text-[10px] text-cyan-300 opacity-0 transition-opacity">הועתק JSON</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="saveSessionBtn" class="pill-btn text-center">שמור סשן</button>
+          <button id="newSessionBtn" class="pill-btn text-center">סשן חדש</button>
+          <button id="copyJsonBtn" class="pill-btn text-center">העתק JSON</button>
+        </div>
+
+        <select id="baselineSelect" class="w-full text-[11px] bg-slate-900/80 border border-slate-400/20 rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-cyan-400/50">
+          <option value="">בחר סשן בסיס להשוואה...</option>
+        </select>
+
+        <div id="deltaTableWrap" class="metric-card hidden space-y-1">
+          <div class="flex justify-between text-[10px] text-slate-400 border-b border-slate-400/10 pb-1">
+            <span>מדד (נוכחי מול בסיס)</span>
+            <span class="mono">Δ</span>
+          </div>
+          <div id="deltaRows" class="space-y-0.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Compact Prototype Controls Footer -->
+    <div class="px-3 py-2.5 border-t border-slate-400/15 bg-slate-950/60 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10.5px] text-slate-400">שלב ידני</span>
+        <div class="flex gap-1">
+          <button class="pill-btn stage-btn active" data-stage="1">שלב 1</button>
+          <button class="pill-btn stage-btn" data-stage="2">שלב 2</button>
+          <button class="pill-btn stage-btn" data-stage="3">שלב 3</button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10.5px] text-slate-400">נוכחות דאסי</span>
+        <div class="flex gap-1">
+          <button class="pill-btn mode-btn active" data-mode="quiet">שקטה</button>
+          <button class="pill-btn mode-btn" data-mode="curious">סקרנית</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. REAL-TIME 2D LIQUID WAVE INTERFERENCE ENGINE
+      // =========================================================================
+      const canvas = document.getElementById('liquidCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // Simulation grid dimensions (kept compact for crisp 60fps on all devices)
+      let simW = 240;
+      let simH = 150;
+      let curr = new Float32Array(simW * simH);
+      let prev = new Float32Array(simW * simH);
+      let next = new Float32Array(simW * simH);
+
+      // Offscreen buffer for smooth upscaling
+      const offCanvas = document.createElement('canvas');
+      const offCtx = offCanvas.getContext('2d');
+      let imgData = null;
+      let pixels = null;
+
+      // Fluid physical parameters (continuously adjustable in Stage 3)
+      const fluid = {
+        damping: 0.986,     // Viscosity / decay (0.962 heavy oil -> 0.993 light water)
+        speedSq: 0.24,      // Wave propagation c^2 (0.09 slow -> 0.41 fast, < 0.48 for stability)
+        normX: 0.5,         // Tuner normalized X (0..1) -> speedSq
+        normY: 0.5,         // Tuner normalized Y (0..1) -> damping
+        surfaceEnergy: 0    // Live mean absolute height for wave-overlap detection
+      };
+
+      function initGrid() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        canvas.width = Math.floor(vw * dpr);
+        canvas.height = Math.floor(vh * dpr);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        // Target ~38,000 simulation cells for silky 60fps
+        const aspect = vw / Math.max(vh, 1);
+        simW = Math.max(150, Math.min(280, Math.round(Math.sqrt(38000 * aspect))));
+        simH = Math.max(110, Math.min(220, Math.round(simW / aspect)));
+
+        curr = new Float32Array(simW * simH);
+        prev = new Float32Array(simW * simH);
+        next = new Float32Array(simW * simH);
+
+        offCanvas.width = simW;
+        offCanvas.height = simH;
+        imgData = offCtx.createImageData(simW, simH);
+        pixels = imgData.data;
+      }
+
+      // Inject a smooth Gaussian ripple into the wave heightmap
+      function disturb(normX, normY, radiusCells, strength) {
+        const cx = Math.floor(normX * (simW - 1));
+        const cy = Math.floor(normY * (simH - 1));
+        const r = Math.max(1, Math.ceil(radiusCells));
+        const r2 = radiusCells * radiusCells;
+
+        for (let dy = -r; dy <= r; dy++) {
+          const y = cy + dy;
+          if (y <= 1 || y >= simH - 2) continue;
+          const row = y * simW;
+          for (let dx = -r; dx <= r; dx++) {
+            const x = cx + dx;
+            if (x <= 1 || x >= simW - 2) continue;
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= r2) {
+              const falloff = Math.cos((Math.sqrt(d2) / radiusCells) * Math.PI * 0.5);
+              curr[row + x] += strength * falloff * falloff;
+            }
+          }
+        }
+      }
+
+      function localEnergy(nx, ny) {
+        const cx = Math.floor(nx * (simW - 1)), cy = Math.floor(ny * (simH - 1)); let e = 0, n = 0;
+        for (let y = Math.max(1, cy - 3); y <= Math.min(simH - 2, cy + 3); y++) for (let x = Math.max(1, cx - 3); x <= Math.min(simW - 2, cx + 3); x++) { e += Math.abs(curr[y * simW + x]); n++; }
+        return n ? e / n : 0;
+      }
+      function stepWavePhysics() {
+        const w = simW;
+        const h = simH;
+        const c2 = fluid.speedSq;
+        const damp = fluid.damping;
+        let energySum = 0;
+
+        for (let y = 1; y < h - 1; y++) {
+          const row = y * w;
+          for (let x = 1; x < w - 1; x++) {
+            const i = row + x;
+            const laplacian = curr[i - 1] + curr[i + 1] + curr[i - w] + curr[i + w] - 4 * curr[i];
+            let val = (2 * curr[i] - prev[i] + c2 * laplacian) * damp;
+            // Soft clamp to prevent numerical blowup during extreme interference
+            if (val > 2.8) val = 2.8;
+            else if (val < -2.8) val = -2.8;
+            next[i] = val;
+            energySum += Math.abs(val);
+          }
+        }
+
+        // Soft absorbing boundary edges
+        for (let x = 0; x < w; x++) {
+          next[x] = next[w + x] * 0.6;
+          next[(h - 1) * w + x] = next[(h - 2) * w + x] * 0.6;
+        }
+        for (let y = 0; y < h; y++) {
+          next[y * w] = next[y * w + 1] * 0.6;
+          next[y * w + (w - 1)] = next[y * w + (w - 2)] * 0.6;
+        }
+
+        // Rotate buffers
+        const temp = prev;
+        prev = curr;
+        curr = next;
+        next = temp;
+
+        fluid.surfaceEnergy = energySum / (w * h);
+      }
+
+      // =========================================================================
+      // 2. DASE AUTONOMOUS PRESENCE (STAGE 2 & 3)
+      // =========================================================================
+      const dase = {
+        active: false,
+        opacity: 0,
+        mode: 'quiet', // 'quiet' | 'curious'
+        x: 0.5,
+        y: 0.48,
+        targetX: 0.5,
+        targetY: 0.48,
+        basePeriodMs: 2800,
+        currentPeriodMs: 2800,
+        lastPulseTime: 0,
+        lastShiftTime: 0,
+        nextShiftDelay: 9500,
+        pulseCount: 0,
+        shiftCount: 0,
+        awaitingShiftResponse: false,
+        lastShiftTimestamp: 0,
+        breathingGlow: 0,
+        // her own colour, rising above the water, and calm vs stress
+        hue: 0.55, sat: 0.5, rgb: [103, 199, 226],
+        height: 0, heightT: 0,
+        stress: 0, tremble: 0,
+        seekUntil: 0, lastSeekEnd: 0, seekPending: false,
+        holding: false, holdStart: 0,
+        lean: [0, 0],               // stretches toward the finger when following
+        beats: [], lastGame: 0, game: null, lastH: 0,
+        style: 'follow', replay: null, lastBuzz: 0
+      };
+
+      function hsv2rgb(h, s, v) { const f = n => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5) * 255, f(3) * 255, f(1) * 255]; }
+      function buzz(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (_) {} }
+      function daseBehaviour(now, dt) {
+        const sec = dt / 1000;
+        // her colour: while held it travels around the colour circle; otherwise it settles
+        if (dase.holding) { dase.hue = (dase.hue + sec * 0.11) % 1; dase.sat = Math.min(0.85, dase.sat + sec * 0.3); dase.heightT = 1;
+          if (now - dase.lastBuzz > 420) { dase.lastBuzz = now; buzz(9); disturb(dase.x, dase.y, 3.2, 0.22); } }
+        // she replays the path you just drew, the way you drew it
+        if (dase.replay) {
+          const rp = dase.replay, el = now - rp.t0, pts = rp.pts;
+          if (el < 0) { dase.targetX = pts[0][0]; dase.targetY = pts[0][1]; }
+          else {
+            let k = rp.k; while (k < pts.length - 1 && pts[k + 1][2] <= el) k++; rp.k = k;
+            if (k >= pts.length - 1) { dase.replay = null; session.mimics++; if (!rp.touched) session.mimicWatched++; pushRawLog(`dase traced your path${rp.touched ? '' : ' · watched'}`); dase.heightT = 0; }
+            else { const a = pts[k], b = pts[k + 1], f = (el - a[2]) / Math.max(1, b[2] - a[2]); const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
+              // glide toward the path instead of jumping onto it, and stir the water softly the way your finger did
+              const kf = Math.min(1, sec * 7);
+              const px = dase.x, py = dase.y;
+              dase.x += (x - dase.x) * kf; dase.y += (y - dase.y) * kf; dase.targetX = dase.x; dase.targetY = dase.y;
+              dase.heightT = 0.55; dase.lastLift = now;
+              const mv = Math.hypot((dase.x - px) * window.innerWidth, (dase.y - py) * window.innerHeight) / Math.max(0.001, sec);
+              const lx = dase.x - px, ly = dase.y - py, ll = Math.hypot(lx, ly); if (ll > 1e-5) dase.lean = [lx / ll * 0.6, ly / ll * 0.6];
+              if (now - (rp.lastD || 0) > 30) { rp.lastD = now; disturb(dase.x, dase.y, 3.4, Math.min(0.32, 0.08 + mv * 0.00018)); } }
+          }
+        }
+        dase.sat += ((0.35 + 0.45 * (1 - dase.stress)) - dase.sat) * Math.min(1, sec * (dase.holding ? 0 : 0.4));
+        const target = hsv2rgb(dase.hue, dase.sat * (1 - dase.stress * 0.6), 0.95);
+        for (let k = 0; k < 3; k++) dase.rgb[k] += (target[k] - dase.rgb[k]) * Math.min(1, sec * 3);
+        // stress fades slowly; high stress makes her tremble, sink and move away
+        dase.stress = Math.max(0, dase.stress - sec * 0.06);
+        dase.tremble = dase.stress > 0.55 ? Math.min(1, dase.tremble + sec * 2) : Math.max(0, dase.tremble - sec * 1.2);
+        if (dase.stress > 0.6 && !dase.holding) { dase.heightT = 0; }
+        // looking for attention: when the person is quiet and she is calm, she rises and comes a little closer
+        if (session.stage >= 2 && !dase.holding && !dase.replay && !pointer.active && dase.stress < 0.3 && dase.opacity > 0.6) {
+          const idle = session.lastActionEndTime ? now - session.lastActionEndTime : 0;
+          if (!dase.seekPending && idle > 5200 && idle < 30000 && session.seeks < 3 && now - dase.lastSeekEnd > 7000) {
+            dase.seekPending = true; dase.seekUntil = now + 4200; dase.heightT = 0.85; session.seeks++;
+            if (session.lastTouchN) { dase.targetX = dase.x * 0.6 + session.lastTouchN.nx * 0.4; dase.targetY = dase.y * 0.6 + session.lastTouchN.ny * 0.4; }
+            buzz(12); pushRawLog('dase · rises (seek)');
+          }
+        }
+        if (dase.seekPending && now > dase.seekUntil) { dase.seekPending = false; dase.lastSeekEnd = now; dase.heightT = 0; session.seekIgnored++; pushRawLog('dase · sinks (ignored)'); }
+        if (!dase.holding && !dase.seekPending && dase.heightT > 0 && now - (dase.lastLift || 0) > 2600) dase.heightT = 0;
+        dase.height += (dase.heightT - dase.height) * Math.min(1, sec * (dase.heightT > dase.height ? 2.2 : 1.1));
+        if (dase.height > 0.3 && dase.lastH <= 0.3) disturb(dase.x, dase.y, 7, 0.35);   // rising pushes a ring out through the water
+        dase.lastH = dase.height;
+        dase.lean[0] *= Math.pow(0.15, sec); dase.lean[1] *= Math.pow(0.15, sec);
+        // scheduled beats (echoes and her own patterns)
+        while (dase.beats.length && dase.beats[0] <= now) { dase.beats.shift(); daseBeat(); }
+        // your turn: after a short burst of your taps and a pause, she plays your rhythm back
+        const tt = session.tapTimes;
+        if (session.stage >= 2 && !dase.game && tt.length >= 3 && !pointer.active && tt[tt.length - 1] !== dase.echoedTap && now - tt[tt.length - 1] > 750 && now - tt[tt.length - 1] < 1400 && dase.stress < 0.6) {
+          dase.echoedTap = tt[tt.length - 1];
+          const burst = []; for (let k = tt.length - 1; k > 0 && burst.length < 5; k--) { const g = tt[k] - tt[k - 1]; if (g > 1300) break; burst.unshift(g); }
+          if (burst.length >= 2) { let at = now + 500; dase.beats.push(at); burst.forEach(g => { at += g; dase.beats.push(at); }); session.echoes++; pushRawLog(`dase echoes ${burst.length + 1}`); }
+        }
+        // her turn: when calm and you pause briefly, she plays a short rhythm and waits to see if you answer
+        const idle2 = session.lastActionEndTime ? now - session.lastActionEndTime : 0;
+        if (session.stage >= 2 && !dase.game && !dase.replay && !dase.seekPending && !pointer.active && dase.stress < 0.3 && idle2 > 2200 && idle2 < 4800 && now - dase.lastGame > 16000 && dase.beats.length === 0) {
+          const gaps = [380 + Math.random() * 520, 380 + Math.random() * 520]; if (Math.random() < 0.5) gaps.push(380 + Math.random() * 520);
+          let at = now + 300; dase.beats.push(at); gaps.forEach(g => { at += g; dase.beats.push(at); });
+          dase.game = { gaps, endAt: at, until: at + 6500, user: [] }; dase.lastGame = now; dase.lastSeekEnd = now; session.leads++; pushRawLog(`dase leads ${gaps.length + 1}`);
+        }
+        if (dase.game && now > dase.game.endAt && now < dase.game.until) {
+          dase.heightT = 0.75; dase.lastLift = now;
+          dase.breathingGlow = Math.max(dase.breathingGlow, 0.35 + 0.35 * Math.sin(now / 260));
+          if (!dase.game.waitRing || now - dase.game.waitRing > 1100) { dase.game.waitRing = now; disturb(dase.x, dase.y, 2.2, 0.18); }
+        }
+        if (dase.game && now > dase.game.until) {
+          const g = dase.game, u = g.user;
+          if (u.length >= 2) {
+            session.leadJoined++;
+            const ug = []; for (let k = 1; k < u.length; k++) ug.push(u[k] - u[k - 1]);
+            const n = Math.min(ug.length, g.gaps.length); let err = 0; for (let k = 0; k < n; k++) err += Math.abs(ug[k] - g.gaps[k]) / g.gaps[k];
+            session.leadAcc.push(Math.max(0, 1 - err / Math.max(1, n))); session.leadCountMatch.push(u.length === g.gaps.length + 1 ? 1 : 0);
+            pushRawLog(`answered · ${u.length} taps`);
+          } else pushRawLog('not answered');
+          dase.game = null; dase.lastGame = now;
+        }
+      }
+      function daseBeat() {
+        disturb(dase.x, dase.y, 4.6, 0.6 * Math.max(0.4, dase.opacity)); dase.breathingGlow = 1;
+        dase.heightT = Math.max(dase.heightT, 0.55); dase.lastLift = performance.now(); audioEngine.triggerDasePulse();
+      }
+      function updateDase(now, dt) {
+        daseBehaviour(now, dt);
+        const shouldBeActive = session.stage >= 2;
+        if (shouldBeActive) {
+          dase.active = true;
+          dase.opacity = Math.min(1, dase.opacity + dt * 0.00055);
+        } else {
+          dase.opacity = Math.max(0, dase.opacity - dt * 0.0012);
+          if (dase.opacity <= 0.01) dase.active = false;
+          return;
+        }
+
+        // Smooth glide toward target position
+        const glideSpeed = pointer.active && pointer.totalDist > 22 ? 0.0016 : (dase.mode === 'curious' ? 0.0018 : 0.00075);
+        dase.x += (dase.targetX - dase.x) * Math.min(1, dt * glideSpeed);
+        dase.y += (dase.targetY - dase.y) * Math.min(1, dt * glideSpeed);
+
+        // Breathing glow decay
+        dase.breathingGlow = Math.max(0, dase.breathingGlow - dt * 0.0007);
+
+        // Emit periodic gentle waves
+        if (now - dase.lastPulseTime >= dase.currentPeriodMs) {
+          dase.lastPulseTime = now;
+          dase.pulseCount++;
+          dase.breathingGlow = 1.0;
+
+          const strength = dase.mode === 'curious' ? 0.58 : 0.44;
+          const radius = dase.mode === 'curious' ? 4.2 : 5.0;
+          disturb(dase.x, dase.y, radius, strength * dase.opacity);
+          audioEngine.triggerDasePulse(dase.x, dase.y);
+
+          // Subtly drift tempo toward user's recent cadence if available
+          if (session.intervals.length >= 2) {
+            const recentInterval = session.intervals[session.intervals.length - 1];
+            const clampedUser = Math.max(1400, Math.min(4200, recentInterval));
+            const blend = dase.mode === 'curious' ? 0.22 : 0.10;
+            dase.currentPeriodMs = dase.currentPeriodMs * (1 - blend) + clampedUser * blend;
+          }
+        }
+
+        // Autonomous quiet shift (reposition, tempo shift, or brief pause)
+        if (dase.lastShiftTime === 0) dase.lastShiftTime = now;
+        if (now - dase.lastShiftTime >= dase.nextShiftDelay) {
+          dase.lastShiftTime = now;
+          dase.shiftCount++;
+          dase.awaitingShiftResponse = true;
+          dase.lastShiftTimestamp = now;
+
+          const isCurious = dase.mode === 'curious';
+          dase.nextShiftDelay = isCurious
+            ? 5500 + Math.random() * 4500
+            : 9000 + Math.random() * 6500;
+
+          const roll = Math.random();
+          if (roll < 0.62) {
+            // Glide to a new calm spot
+            dase.targetX = 0.24 + Math.random() * 0.52;
+            dase.targetY = 0.24 + Math.random() * 0.48;
+          } else if (roll < 0.85) {
+            // Subtle tempo shift
+            dase.currentPeriodMs = isCurious
+              ? 1700 + Math.random() * 1900
+              : 2300 + Math.random() * 1400;
+          } else {
+            // Pause a beat quietly
+            dase.lastPulseTime = now + 900;
+          }
+        }
+      }
+
+      // =========================================================================
+      // 3. PROCEDURAL WEB AUDIO RESONANCE (MUTED BY DEFAULT)
+      // =========================================================================
+      const audioEngine = {
+        // soft, rounded tones: pure sines with a quiet octave, slow fade, a little space (echo) around them
+        enabled: false, ctx: null, master: null, filter: null, wet: null, lastToneTime: 0,
+        init() {
+          if (this.ctx) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext; if (!AudioCtx) return;
+          const c = this.ctx = new AudioCtx();
+          this.master = c.createGain(); this.master.gain.value = 0.32;
+          this.filter = c.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.frequency.value = 2200; this.filter.Q.value = 0.4;
+          const delay = c.createDelay(1.0); delay.delayTime.value = 0.27;
+          const fb = c.createGain(); fb.gain.value = 0.32;
+          const damp = c.createBiquadFilter(); damp.type = 'lowpass'; damp.frequency.value = 1600;
+          this.wet = c.createGain(); this.wet.gain.value = 0.28;
+          this.filter.connect(this.master);
+          this.filter.connect(delay); delay.connect(damp); damp.connect(fb); fb.connect(delay); damp.connect(this.wet); this.wet.connect(this.master);
+          this.master.connect(c.destination);
+        },
+        toggle() {
+          this.enabled = !this.enabled;
+          if (this.enabled) {
+            this.init();
+            try { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); g.gain.value = 0.0001; o.connect(g); g.connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime + 0.05); } catch (_) {}
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          }
+          document.getElementById('audioIconOff').classList.toggle('hidden', this.enabled);
+          document.getElementById('audioIconOn').classList.toggle('hidden', !this.enabled);
+          document.getElementById('audioToggleBtn').classList.toggle('active', this.enabled);
+        },
+        voice(freq, dur, peak, partials) {
+          if (!this.enabled || !this.ctx) return;
+          const c = this.ctx, now = c.currentTime;
+          const g = c.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(peak, now + 0.035); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          g.connect(this.filter);
+          partials.forEach(([ratio, amp, detune]) => {
+            const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.value = freq * ratio; o.detune.value = detune || 0;
+            og.gain.value = amp; o.connect(og); og.connect(g); o.start(now); o.stop(now + dur + 0.05);
+          });
+        },
+        playTone(freq, duration, gainPeak) {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime; if (now - this.lastToneTime < 0.09) return; this.lastToneTime = now;
+          this.voice(freq, duration, gainPeak, [[1, 1, -4], [1, 0.6, 5], [2, 0.18, 0]]);
+        },
+        triggerUserTouch(normX, normY, intensity) {
+          const scale = [523.3, 587.3, 659.3, 784.0, 880.0, 1046.5];   // C major pentatonic, upper-middle: clear on small speakers, never harsh
+          const idx = Math.min(scale.length - 1, Math.floor(normX * scale.length));
+          const freq = scale[idx] * (normY < 0.35 ? 1 : normY > 0.7 ? 0.5 : 1);
+          this.playTone(freq, 0.9 + intensity * 0.5, 0.11 * Math.min(1, 0.4 + intensity));
+        },
+        triggerDasePulse() {
+          if (!this.enabled || !this.ctx) return;
+          this.voice(392.0, 2.2, 0.13, [[1, 1, 0], [2.0, 0.25, 3], [3.01, 0.08, 0]]);   // a soft bell
+        }
+      };
+
+      // =========================================================================
+      // 4. RAW TELEMETRY & DELTA SESSION STATE
+      // =========================================================================
+      const STORAGE_KEY = 'dase_liquid_baselines_v1';
+
+      function createFreshSession() {
+        return {
+          id: 's_' + Date.now(),
+          createdAt: new Date().toISOString(),
+          startTime: performance.now(),
+          visibleAt: document.visibilityState === 'visible' ? performance.now() : null,
+          stage: 1,
+          stage2Interactions: 0,
+          interactionCount: 0,
+          initialLatencyMs: null,
+          touches: { tap: 0, hold: 0, drag: 0 },
+          durations: [],
+          intervals: [],
+          lastActionEndTime: null,
+          lastActionStartTime: null,
+          overlapCount: 0,
+          velocities: [],
+          visitedCells: new Set(), // 8x6 = 48 spatial cells
+          lastGestureType: null,
+          lastCellKey: null,
+          repetitions: 0,
+          variations: 0,
+          daseDelays: [],
+          daseProximities: [],
+          phaseAlignments: [],
+          shiftResponses: 0,
+          mediumEdits: 0,
+          idleSamples: [],
+          // with DaSE: colour, touch, calm vs stress, attention
+          daseTaps: 0, daseHolds: 0, daseHoldMs: 0, colorPicks: [], hueTrail: [],
+          harass: 0, stressPeak: 0, seeks: 0, seekAnswered: 0, seekIgnored: 0, approachMs: [],
+          lastDaseTap: 0, lastTouchN: null,
+          mimics: 0, mimicWatched: 0, followedDrags: 0,
+          tapTimes: [], echoes: 0, leads: 0, leadJoined: 0, leadAcc: [], leadCountMatch: [], followMs: 0,
+          logs: []
+        };
+      }
+
+      let session = createFreshSession();
+      canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && session.initialLatencyMs === null && !session.hoverAt) { session.hoverAt = true; session.visibleAt = performance.now(); } });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && session.initialLatencyMs === null) session.visibleAt = performance.now();
+        if (document.visibilityState === 'hidden' && session.initialLatencyMs === null) session.visibleAt = null;
+      });
+
+      function pushRawLog(text) {
+        session.logs.unshift(text);
+        if (session.logs.length > 4) session.logs.pop();
+        renderRawLog();
+      }
+
+      function renderRawLog() {
+        const el = document.getElementById('rawSignalLog');
+        if (!session.logs.length) {
+          el.innerHTML = '<div class="text-slate-500">waiting for surface input...</div>';
+          return;
+        }
+        el.innerHTML = session.logs.map((line, i) =>
+          `<div class="${i === 0 ? 'text-cyan-200' : 'text-slate-400'} truncate">${line}</div>`
+        ).join('');
+      }
+
+      const SHOW_TUNER = false; // nobody used it (0 of 7 sessions); kept for later
+      function setStage(newStage, manual = false) {
+        if (newStage < 1 || newStage > 3) return;
+        session.stage = newStage;
+
+        const stageNames = {
+          1: 'שלב 1 · היכרות',
+          2: 'שלב 2 · מפגש',
+          3: 'שלב 3 · משחק משותף'
+        };
+        document.getElementById('statStageLabel').textContent = stageNames[newStage];
+
+        // Update manual stage buttons
+        document.querySelectorAll('.stage-btn').forEach(btn => {
+          btn.classList.toggle('active', Number(btn.dataset.stage) === newStage);
+        });
+
+        // Show/hide Stage 3 unlabeled tactile tuner
+        const tunerWrap = document.getElementById('mediumTunerWrap');
+        if (newStage >= 3 && SHOW_TUNER) {
+          tunerWrap.classList.add('visible');
+          if (!session.mediumEdits && !tunerDemo.done) startTunerDemo();
+          tunerWrap.setAttribute('aria-hidden', 'false');
+        } else {
+          tunerWrap.classList.remove('visible');
+          tunerWrap.setAttribute('aria-hidden', 'true');
+        }
+
+        if (newStage >= 2 && dase.lastPulseTime === 0) {
+          dase.lastPulseTime = performance.now() - dase.currentPeriodMs * 0.45;
+          dase.lastShiftTime = performance.now();
+        }
+        if (manual) {
+          pushRawLog(`stage -> ${newStage} (manual)`);
+        }
+      }
+
+      function computeSummaryMetrics() {
+        const mean = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+        const sd = arr => {
+          if (arr.length < 2) return null;
+          const m = mean(arr);
+          return Math.sqrt(arr.reduce((s, v) => s + (v - m) ** 2, 0) / arr.length);
+        };
+
+        const avgDuration = mean(session.durations);
+        const avgInterval = mean(session.intervals);
+        const cadenceSD = sd(session.intervals);
+        const median = arr => { if (!arr.length) return null; const a = arr.slice().sort((x, y) => x - y); const k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; };
+        const medInterval = median(session.intervals);
+        const overlapPct = session.interactionCount
+          ? (session.overlapCount / session.interactionCount) * 100
+          : 0;
+        const avgVelocity = mean(session.velocities);
+        const spatialCoveragePct = (session.visitedCells.size / 48) * 100;
+        const totalRV = session.repetitions + session.variations;
+        const variationPct = totalRV ? (session.variations / totalRV) * 100 : null;
+
+        const daseDelay = mean(session.daseDelays);
+        const daseProximityPct = mean(session.daseProximities);
+        const phaseAlign = mean(session.phaseAlignments);
+        const currentIdle = session.lastActionEndTime
+          ? Math.max(0, performance.now() - session.lastActionEndTime)
+          : 0;
+
+        return {
+          stage: session.stage,
+          interactions: session.interactionCount,
+          initialLatencyMs: session.initialLatencyMs !== null ? Math.round(session.initialLatencyMs) : null,
+          touches: { ...session.touches },
+          avgDurationMs: avgDuration !== null ? Math.round(avgDuration) : null,
+          avgIntervalMs: avgInterval !== null ? Math.round(avgInterval) : null,
+          cadenceSDMs: cadenceSD !== null ? Math.round(cadenceSD) : null,
+          medianIntervalMs: medInterval !== null ? Math.round(medInterval) : null,
+          waveOverlapPct: Math.round(overlapPct),
+          avgVelocityPxS: avgVelocity !== null ? Math.round(avgVelocity) : null,
+          spatialCoveragePct: Math.round(spatialCoveragePct),
+          variationPct: variationPct !== null ? Math.round(variationPct) : null,
+          daseDelayMs: daseDelay !== null ? Math.round(daseDelay) : null,
+          daseProximityPct: daseProximityPct !== null ? Math.round(daseProximityPct) : null,
+          phaseAlignment: phaseAlign !== null ? Number(phaseAlign.toFixed(2)) : null,
+          shiftResponses: session.shiftResponses,
+          daseTaps: session.daseTaps, daseHolds: session.daseHolds, daseHoldMs: Math.round(session.daseHoldMs),
+          colorPicks: session.colorPicks.slice(-6), finalHue: Number(dase.hue.toFixed(3)),
+          harassEvents: session.harass, stressPeak: Number(session.stressPeak.toFixed(2)),
+          seeks: session.seeks, seekAnswered: session.seekAnswered, seekIgnored: session.seekIgnored,
+          echoes: session.echoes, leads: session.leads, leadJoined: session.leadJoined,
+          leadAccuracy: session.leadAcc.length ? Number((session.leadAcc.reduce((a, b) => a + b, 0) / session.leadAcc.length).toFixed(2)) : null,
+          followMs: Math.round(session.followMs), mimics: session.mimics, mimicWatched: session.mimicWatched,
+          seekAnswerMs: session.approachMs.length ? Math.round(session.approachMs.reduce((a, b) => a + b, 0) / session.approachMs.length) : null,
+          shiftTotal: dase.shiftCount,
+          mediumEdits: session.mediumEdits,
+          viscosityRaw: Number(fluid.damping.toFixed(3)),
+          waveSpeedRaw: Number(fluid.speedSq.toFixed(2)),
+          idleSettlingMs: Math.round(currentIdle)
+        };
+      }
+
+      // =========================================================================
+      // 5. POINTER INTERACTION (TAP / HOLD / DRAG)
+      // =========================================================================
+      const pointer = {
+        active: false,
+        id: null,
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        lastY: 0,
+        startTime: 0,
+        lastMoveTime: 0,
+        totalDist: 0,
+        holdPulseTimer: 0,
+        peakVelocity: 0
+      };
+
+      function getNormCoords(clientX, clientY) {
+        return {
+          nx: Math.max(0, Math.min(1, clientX / window.innerWidth)),
+          ny: Math.max(0, Math.min(1, clientY / window.innerHeight))
+        };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (pointer.active) return;
+        const now = performance.now();
+        pointer.active = true;
+        pointer.id = e.pointerId;
+        pointer.startX = pointer.lastX = e.clientX;
+        pointer.startY = pointer.lastY = e.clientY;
+        pointer.startTime = pointer.lastMoveTime = now;
+        pointer.totalDist = 0;
+        pointer.holdPulseTimer = now;
+        pointer.peakVelocity = 0;
+
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+        const { nx, ny } = getNormCoords(e.clientX, e.clientY);
+
+        // Record initial latency on very first touch
+        if (session.initialLatencyMs === null) {
+          session.initialLatencyMs = now - (session.visibleAt ?? session.startTime);
+        }
+
+        // Record interval since previous action
+        if (session.lastActionStartTime !== null) {
+          session.intervals.push(now - session.lastActionStartTime);
+        }
+        if (session.lastActionEndTime !== null) {
+          session.idleSamples.push(now - session.lastActionEndTime);
+        }
+        session.lastActionStartTime = now;
+
+        // Wave overlap check (touching while active wave energy is above threshold)
+        if (localEnergy(nx, ny) > 0.06) {
+          session.overlapCount++;
+        }
+
+        // Spatial grid coverage (8x6)
+        const cx = Math.min(7, Math.floor(nx * 8));
+        const cy = Math.min(5, Math.floor(ny * 6));
+        const cellKey = `${cx},${cy}`;
+        session.visitedCells.add(cellKey);
+
+        // Encounter with DaSE metrics (Stage 2 & 3)
+        if (dase.active) {
+          const distToDase = Math.hypot(nx - dase.x, ny - dase.y);
+          const proxPct = Math.max(0, Math.min(100, (1 - distToDase / 0.95) * 100));
+          session.daseProximities.push(proxPct);
+
+          if (dase.lastPulseTime > 0) {
+            const sincePulse = now - dase.lastPulseTime;
+            if (sincePulse >= 0 && sincePulse < dase.currentPeriodMs * 1.5) {
+              session.daseDelays.push(sincePulse);
+              // Phase alignment: 1.0 when synced near pulse crest or half-beat, 0.0 when completely out of phase
+              const phase = (sincePulse % dase.currentPeriodMs) / dase.currentPeriodMs;
+              const align = Math.abs(Math.cos(phase * Math.PI));
+              session.phaseAlignments.push(align);
+            }
+          }
+
+          if (dase.awaitingShiftResponse && (now - dase.lastShiftTimestamp) < 4500) {
+            session.shiftResponses++;
+            dase.awaitingShiftResponse = false;
+          }
+
+          // In "curious" mode, DaSE occasionally echoes gently toward user's area
+          if (dase.mode === 'curious' && Math.random() < 0.35) {
+            dase.targetX = Math.max(0.18, Math.min(0.82, nx * 0.65 + dase.x * 0.35));
+            dase.targetY = Math.max(0.18, Math.min(0.80, ny * 0.65 + dase.y * 0.35));
+          }
+        }
+
+        // Touching DaSE herself?
+        session.lastTouchN = { nx, ny };
+        pointer.path = [[nx, ny, 0]];
+        if (dase.replay) dase.replay.touched = true;
+        const pxToDase = Math.hypot((nx - dase.x) * window.innerWidth, (ny - dase.y + dase.height * 0.03) * window.innerHeight);
+        pointer.onDase = dase.opacity > 0.5 && pxToDase < 46;
+        if (dase.seekPending && pxToDase < 140) { session.seekAnswered++; session.approachMs.push(Math.round(now - (dase.seekUntil - 4200))); dase.seekPending = false; dase.lastSeekEnd = now; pushRawLog('answered dase'); }
+        if (pointer.onDase) {
+          if (now - session.lastDaseTap < 420) { dase.stress = Math.min(1, dase.stress + 0.22); session.harass++; if (dase.stress > 0.6) buzz([8, 30, 8]); }
+          session.lastDaseTap = now;
+          dase.holdStart = now;
+          pointer.daseHoldTimer = setTimeout(() => { if (pointer.active && pointer.onDase && pointer.totalDist < 22) { dase.holding = true; dase.lastLift = performance.now(); session.daseHolds++; buzz(15); } }, 340);
+        }
+
+        // Inject crisp initial ripple
+        disturb(nx, ny, 3.8, 1.15);
+        audioEngine.triggerUserTouch(nx, ny, 0.85);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!pointer.active || e.pointerId !== pointer.id) return;
+        const now = performance.now();
+        const dx = e.clientX - pointer.lastX;
+        const dy = e.clientY - pointer.lastY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1.5) return;
+
+        const dt = Math.max(1, now - pointer.lastMoveTime);
+        const velocity = (dist / dt) * 1000; // px/s
+        pointer.peakVelocity = Math.max(pointer.peakVelocity, velocity);
+        pointer.totalDist += dist;
+        pointer.lastX = e.clientX;
+        pointer.lastY = e.clientY;
+        pointer.lastMoveTime = now;
+
+        const { nx, ny } = getNormCoords(e.clientX, e.clientY);
+        const cx = Math.min(7, Math.floor(nx * 8));
+        const cy = Math.min(5, Math.floor(ny * 6));
+        session.visitedCells.add(`${cx},${cy}`);
+
+        // Continuous wake responding to velocity
+        // the water moving changes her colour slightly; fast movement more so; rushing over her unsettles her
+        dase.hue = (dase.hue + Math.min(0.004, velocity * 0.0000025)) % 1;
+        if (dase.active && Math.hypot((nx - dase.x) * window.innerWidth, (ny - dase.y) * window.innerHeight) < 60 && velocity > 1400) { dase.stress = Math.min(Math.max(dase.stress, 0.45), dase.stress + 0.02); }
+        if (pointer.path && pointer.path.length < 400) pointer.path.push([nx, ny, now - pointer.startTime]);
+        if (dase.replay) dase.replay.touched = true;
+        if (dase.active && dase.stress < 0.4 && !dase.holding && dase.style === 'follow' && !dase.replay) {
+          dase.targetX = Math.max(0.12, Math.min(0.88, nx)); dase.targetY = Math.max(0.12, Math.min(0.86, ny));
+          const lx = nx - dase.x, ly = ny - dase.y, ll = Math.hypot(lx, ly) || 1; dase.lean = [lx / ll, ly / ll];
+          dase.heightT = Math.max(dase.heightT, 0.45); dase.lastLift = now; session.followMs += dt;
+        }
+        const amp = Math.min(1.05, 0.28 + velocity * 0.0007);
+        const rad = Math.min(5.0, 2.4 + velocity * 0.0018);
+        disturb(nx, ny, rad, amp);
+
+        if (velocity > 180) {
+          audioEngine.triggerUserTouch(nx, ny, Math.min(0.65, velocity / 1200));
+        }
+      });
+
+      function gTypeNow(pt, dur) { return pt.totalDist > 22 ? 'drag' : dur >= 240 ? 'hold' : 'tap'; }
+      function endPointer(e) {
+        if (!pointer.active || e.pointerId !== pointer.id) return;
+        const now = performance.now();
+        pointer.active = false;
+        session.lastActionEndTime = now;
+
+        const duration = Math.max(12, now - pointer.startTime);
+        clearTimeout(pointer.daseHoldTimer);
+        if (dase.holding) {
+          dase.holding = false; session.daseHoldMs += now - dase.holdStart; session.colorPicks.push(Number(dase.hue.toFixed(3)));
+          dase.heightT = 0.7; dase.lastLift = now; pushRawLog(`colour picked · ${dase.hue.toFixed(2)}`);
+        } else if (pointer.onDase && pointer.totalDist < 22) {
+          session.daseTaps++; dase.hue = (dase.hue + 0.07) % 1; dase.heightT = Math.max(dase.heightT, 0.65); dase.lastLift = now;
+          dase.breathingGlow = 1; disturb(dase.x, dase.y, 3, 0.5); buzz(6);
+        }
+        if (gTypeNow(pointer, duration) === 'drag' && dase.active && dase.stress < 0.5 && !dase.holding) {
+          if (dase.style === 'watch' && pointer.path && pointer.path.length > 4 && !dase.replay) {
+            const pts = pointer.path.slice(); const span = pts[pts.length - 1][2];
+            if (span > 250 && span < 6000) {
+              const sm = pts.map((p, i) => { let sx = 0, sy = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(pts.length - 1, i + 3); j++) { sx += pts[j][0]; sy += pts[j][1]; n++; } return [sx / n, sy / n, p[2] * 1.25]; });
+              dase.replay = { pts: sm, t0: now + 900, k: 0, touched: false }; pushRawLog('dase watches…');
+            }
+          }
+          if (dase.style === 'follow') session.followedDrags++;
+          dase.style = Math.random() < 0.5 ? 'follow' : 'watch';
+        }
+        if (gTypeNow(pointer, duration) === 'tap') { session.tapTimes.push(now); if (session.tapTimes.length > 12) session.tapTimes.shift(); if (dase.game && now > dase.game.endAt - 200) dase.game.user.push(now); }
+        pointer.onDase = false;
+        session.stressPeak = Math.max(session.stressPeak, dase.stress);
+        if (session.hueTrail.length < 200) session.hueTrail.push(Number(dase.hue.toFixed(3)));
+        session.durations.push(duration);
+        session.interactionCount++;
+
+        // Classify raw gesture type purely by movement & duration
+        let gType = 'tap';
+        if (pointer.totalDist > 22) {
+          gType = 'drag';
+          session.touches.drag++;
+          session.velocities.push(pointer.peakVelocity);
+        } else if (duration >= 240) {
+          gType = 'hold';
+          session.touches.hold++;
+        } else {
+          gType = 'tap';
+          session.touches.tap++;
+        }
+
+        // Repetition vs Variation tracking
+        const { nx, ny } = getNormCoords(pointer.lastX, pointer.lastY);
+        const cellKey = `${Math.min(7, Math.floor(nx * 8))},${Math.min(5, Math.floor(ny * 6))}`;
+        if (session.lastGestureType !== null) {
+          if (gType === session.lastGestureType && cellKey === session.lastCellKey) {
+            session.repetitions++;
+          } else {
+            session.variations++;
+          }
+        }
+        session.lastGestureType = gType;
+        session.lastCellKey = cellKey;
+
+        // Compact raw log line
+        const dtStr = session.intervals.length
+          ? `Δt:${(session.intervals[session.intervals.length - 1] / 1000).toFixed(1)}s`
+          : 'Δt:0.0s';
+        const vStr = gType === 'drag' ? ` · v:${Math.round(pointer.peakVelocity)}` : '';
+        pushRawLog(`${gType} · ${Math.round(duration)}ms${vStr} · ${dtStr}`);
+
+        // Organic 3-Stage Progression (no timers)
+        if (session.stage === 1 && session.interactionCount >= 4) {
+          setStage(2);
+        } else if (session.stage === 2) {
+          session.stage2Interactions++;
+          if (session.stage2Interactions >= 6) {
+            setStage(3);
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      // =========================================================================
+      // 6. STAGE 3 UNLABELED TACTILE MEDIUM TUNER
+      // =========================================================================
+      const tunerPad = document.getElementById('tunerPad');
+      const tunerHandle = document.getElementById('tunerHandle');
+      let tuningActive = false;
+
+      function applyTunerFromEvent(e) {
+        const rect = tunerPad.getBoundingClientRect();
+        const nx = Math.max(0.06, Math.min(0.94, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0.15, Math.min(0.85, (e.clientY - rect.top) / rect.height));
+
+        tunerHandle.style.left = `${nx * 100}%`;
+        tunerHandle.style.top = `${ny * 100}%`;
+
+        // Map X -> wave propagation speed (0.10..0.40), Y -> damping/viscosity (0.964..0.993)
+        fluid.normX = (nx - 0.06) / 0.88;
+        fluid.normY = 1 - (ny - 0.15) / 0.70;
+        fluid.speedSq = 0.10 + fluid.normX * 0.30;
+        fluid.damping = 0.964 + fluid.normY * 0.029;
+
+        // Subtle tactile ripple feedback in the water
+        disturb(0.5 + (fluid.normX - 0.5) * 0.25, 0.82, 2.5, 0.22);
+      }
+
+      const tunerDemo = { on: false, done: false, t0: 0 };
+      function startTunerDemo() { tunerDemo.on = true; tunerDemo.t0 = performance.now(); tunerPad.classList.add('beckon'); }
+      function runTunerDemo(now) {
+        if (!tunerDemo.on) return;
+        const k = (now - tunerDemo.t0) / 1000;
+        if (k > 5.2 || session.mediumEdits) { tunerDemo.on = false; tunerDemo.done = true; fluid.speedSq = 0.24; fluid.damping = 0.986; tunerHandle.style.left = '50%'; tunerHandle.style.top = '50%'; return; }
+        const u = 0.5 + 0.38 * Math.sin(k * 1.25), v = 0.5 + 0.3 * Math.sin(k * 0.9 + 1);
+        tunerHandle.style.left = `${u * 100}%`; tunerHandle.style.top = `${v * 100}%`;
+        fluid.speedSq = 0.10 + u * 0.30; fluid.damping = 0.964 + (1 - v) * 0.029;
+        if (Math.floor(k * 3) !== Math.floor((k - 0.016) * 3)) disturb(0.5, 0.6, 3, 0.35);
+      }
+      tunerPad.addEventListener('pointerdown', (e) => {
+        tunerPad.classList.remove('beckon');
+        e.stopPropagation();
+        tuningActive = true;
+        session.mediumEdits++;
+        try { tunerPad.setPointerCapture(e.pointerId); } catch (_) {}
+        applyTunerFromEvent(e);
+      });
+
+      tunerPad.addEventListener('pointermove', (e) => {
+        if (!tuningActive) return;
+        e.stopPropagation();
+        applyTunerFromEvent(e);
+      });
+
+      const endTuner = (e) => {
+        if (!tuningActive) return;
+        e.stopPropagation();
+        tuningActive = false;
+        tunedAt = performance.now();
+        pushRawLog(`medium · d:${fluid.damping.toFixed(3)} · c:${fluid.speedSq.toFixed(2)}`);
+      };
+      tunerPad.addEventListener('pointerup', endTuner);
+      tunerPad.addEventListener('pointercancel', endTuner);
+
+      // =========================================================================
+      // 7. RENDERING LIQUID SURFACE + DASE UNDER-SURFACE GLOW
+      // =========================================================================
+      function renderLiquid() {
+        const w = simW;
+        const h = simH;
+        const daseGridX = dase.x * w;
+        const daseGridY = dase.y * h;
+        const daseOp = dase.opacity;
+        const glowBoost = 1 + dase.breathingGlow * 0.75;
+        const dcR = dase.rgb[0], dcG = dase.rgb[1], dcB = dase.rgb[2];
+        const tnow = performance.now() / 1000;
+        const mA = dase.opacity * dase.height * (1.9 + (dase.holding ? 1.6 : 0) + (dase.replay ? 0.6 : 0));
+        const mSig = (dase.holding ? 3.6 : 4.2) + dase.height * (dase.holding ? 3.2 : 4.5) + Math.sin(tnow * (dase.holding ? 5.5 : 2.1)) * (dase.holding ? 0.7 : 0.4), mS2 = mSig * mSig;
+        const mcx = daseGridX + dase.tremble * Math.sin(tnow * 47) * 1.2 + dase.lean[0] * mSig * 0.6, mcy = daseGridY - dase.height * 2.2 + dase.tremble * Math.cos(tnow * 53) * 1.2 + dase.lean[1] * mSig * 0.6;
+
+        for (let y = 0; y < h; y++) {
+          const row = y * w;
+          const yPrev = y > 0 ? (y - 1) * w : row;
+          const yNext = y < h - 1 ? (y + 1) * w : row;
+
+          for (let x = 0; x < w; x++) {
+            const i = row + x;
+            const xPrev = x > 0 ? x - 1 : x;
+            const xNext = x < w - 1 ? x + 1 : x;
+
+            // Surface normal gradient (+ DaSE: the water itself rises into her shape)
+            let dx = curr[row + xNext] - curr[row + xPrev];
+            let dy = curr[yNext + x] - curr[yPrev + x];
+            let mk = 0;
+            if (mA > 0.01) {
+              const mx = x - mcx, my = y - mcy, md = mx * mx + my * my;
+              if (md < mS2 * 9) { const m = mA * Math.exp(-md / mS2); dx += -4 * mx / mS2 * m; dy += -4 * my / mS2 * m; mk = m / mA; }
+            }
+
+            // Directional light & caustic specular highlight
+            const light = (dx * 0.65 + dy * 0.76);
+            const slope = Math.min(1.6, Math.hypot(dx, dy));
+            const spec = Math.pow(Math.max(0, light * 1.45), 2.4);
+
+            // Dark: obsidian -> indigo -> muted cyan -> silver-blue. Light: paper-white water with soft blue-grey shadows.
+            let r, g, b;
+            if (lite) {
+              const sh = Math.max(0, -light * 1.2);
+              r = 238 - slope * 22 - sh * 70 + spec * 12;
+              g = 241 - slope * 16 - sh * 52 + spec * 10;
+              b = 244 - slope * 8 - sh * 30 + spec * 8;
+            } else {
+              r = 5 + slope * 14 + spec * 150;
+              g = 8 + slope * 34 + spec * 198;
+              b = 15 + slope * 58 + spec * 225;
+            }
+
+            if (mA > 0.01) { // cast shadow below-right of her, so she stands out of the water
+              const sx = x - mcx - mSig * 0.7, sy = y - mcy - mSig * 0.9; const shd = Math.exp(-(sx * sx + sy * sy) / (mS2 * 1.3)) * Math.min(1, mA / 2) * (1 - mk);
+              r *= 1 - shd * (lite ? 0.22 : 0.6); g *= 1 - shd * (lite ? 0.2 : 0.6); b *= 1 - shd * (lite ? 0.15 : 0.6);
+            }
+            if (mk > 0.02) {
+              const tk = Math.min(1, mk * 1.3) * 0.92, shade = Math.max(0.22, Math.min(1.45, 0.62 + light * 0.75));
+              r += (dcR * shade + spec * 120 - r) * tk; g += (dcG * shade + spec * 120 - g) * tk; b += (dcB * shade + spec * 120 - b) * tk;
+            }
+            // Subtle under-surface luminous focal glow for DaSE
+            if (daseOp > 0.01) {
+              const ddx = x - daseGridX;
+              const ddy = y - daseGridY;
+              const distSq = ddx * ddx + ddy * ddy;
+              if (distSq < 900) {
+                const falloff = Math.exp(-distSq / (145 * glowBoost)) * daseOp;
+                const sub = 1 - Math.min(0.85, dase.height * 0.8);
+                if (lite) { r -= falloff * (255 - dcR) * 0.9 * glowBoost * sub; g -= falloff * (255 - dcG) * 0.9 * glowBoost * sub; b -= falloff * (255 - dcB) * 0.9 * glowBoost * sub; }
+                else { r += falloff * dcR * 0.6 * glowBoost * sub; g += falloff * dcG * 0.6 * glowBoost * sub; b += falloff * dcB * 0.6 * glowBoost * sub; }
+              }
+            }
+
+            const p = i << 2;
+            pixels[p] = r > 255 ? 255 : r < 0 ? 0 : r;
+            pixels[p + 1] = g > 255 ? 255 : g < 0 ? 0 : g;
+            pixels[p + 2] = b > 255 ? 255 : b < 0 ? 0 : b;
+            pixels[p + 3] = 255;
+          }
+        }
+
+        offCtx.putImageData(imgData, 0, 0);
+        ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
+      }
+
+      // DaSE as a drop that rises out of the water, with the water's own texture, then sinks back
+      function drawDrop() {
+        if (dase.opacity < 0.05 || dase.height < 0.03) return;
+        const W = canvas.width, H = canvas.height, sc = Math.min(W, H);
+        const t = performance.now() / 1000;
+        const jx = dase.tremble * Math.sin(t * 47) * sc * 0.004, jy = dase.tremble * Math.cos(t * 53) * sc * 0.004;
+        const h = dase.height * dase.opacity;
+        const cx = dase.x * W + jx, cy = dase.y * H - h * sc * 0.03 + jy;
+        const rad = sc * (0.022 + 0.022 * h) * (1 + 0.05 * Math.sin(t * 2.2));
+        const [cr, cg, cb] = dase.rgb.map(v => Math.round(v));
+        ctx.save();
+        // shadow / dent in the water under her
+        const sg = ctx.createRadialGradient(dase.x * W, dase.y * H + rad * 0.5, rad * 0.2, dase.x * W, dase.y * H + rad * 0.5, rad * 1.8);
+        sg.addColorStop(0, lite ? `rgba(30,40,60,${0.28 * h})` : `rgba(0,0,0,${0.55 * h})`); sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(dase.x * W, dase.y * H + rad * 0.5, rad * 1.8, rad * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+        // the drop: wobbling outline, coloured body, bright rim and highlight
+        ctx.beginPath();
+        for (let k = 0; k <= 40; k++) {
+          const a = (k / 40) * Math.PI * 2;
+          const wob = 1 + 0.06 * Math.sin(a * 3 + t * 2.1) + 0.04 * Math.sin(a * 5 - t * 3.3) + dase.tremble * 0.08 * Math.sin(a * 9 + t * 30);
+          const px = cx + Math.cos(a) * rad * wob, py = cy + Math.sin(a) * rad * wob * (1 + 0.12 * (1 - h));
+          k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        const bg = ctx.createRadialGradient(cx - rad * 0.35, cy - rad * 0.4, rad * 0.1, cx, cy, rad * 1.05);
+        bg.addColorStop(0, `rgba(${Math.min(255, cr + 90)},${Math.min(255, cg + 90)},${Math.min(255, cb + 90)},${0.95 * h})`);
+        bg.addColorStop(0.55, `rgba(${cr},${cg},${cb},${0.9 * h})`);
+        bg.addColorStop(1, `rgba(${Math.round(cr * 0.45)},${Math.round(cg * 0.45)},${Math.round(cb * 0.45)},${0.85 * h})`);
+        ctx.fillStyle = bg; ctx.fill();
+        ctx.lineWidth = Math.max(1, sc * 0.0018); ctx.strokeStyle = `rgba(255,255,255,${0.35 * h})`; ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(cx - rad * 0.35, cy - rad * 0.42, rad * 0.28, rad * 0.16, -0.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${0.75 * h})`; ctx.fill();
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 8. TELEMETRY UI, LOCALSTORAGE BASELINES & DELTA COMPARISON
+      // =========================================================================
+      const drawer = document.getElementById('telemetryDrawer');
+      const drawerToggleBtn = document.getElementById('drawerToggleBtn');
+      const drawerCloseBtn = document.getElementById('drawerCloseBtn');
+      const baselineSelect = document.getElementById('baselineSelect');
+
+      function toggleDrawer(force) {
+        const isOpen = typeof force === 'boolean' ? force : !drawer.classList.contains('open');
+        drawer.classList.toggle('open', isOpen);
+        drawerToggleBtn.classList.toggle('active', isOpen);
+      }
+
+      drawerToggleBtn.addEventListener('click', () => toggleDrawer());
+      drawerCloseBtn.addEventListener('click', () => toggleDrawer(false));
+      document.getElementById('audioToggleBtn').addEventListener('click', () => audioEngine.toggle());
+
+      // Manual stage controls
+      document.querySelectorAll('.stage-btn').forEach(btn => {
+        btn.addEventListener('click', () => setStage(Number(btn.dataset.stage), true));
+      });
+
+      // DaSE presence style toggle
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          dase.mode = btn.dataset.mode;
+          document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+          pushRawLog(`dase_mode -> ${dase.mode}`);
+        });
+      });
+
+      function loadSavedBaselines() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function populateBaselineSelect(selectedId = '') {
+        const list = loadSavedBaselines();
+        baselineSelect.innerHTML = '<option value="">בחר סשן בסיס להשוואה...</option>';
+        list.forEach((item, idx) => {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          const timeStr = new Date(item.createdAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+          opt.textContent = `בסיס #${idx + 1} (${timeStr} · ${item.metrics.interactions} פעולות)`;
+          if (item.id === selectedId) opt.selected = true;
+          baselineSelect.appendChild(opt);
+        });
+        renderDeltaTable();
+      }
+
+      function renderDeltaTable() {
+        const wrap = document.getElementById('deltaTableWrap');
+        const rowsEl = document.getElementById('deltaRows');
+        const selectedId = baselineSelect.value;
+        if (!selectedId) {
+          wrap.classList.add('hidden');
+          return;
+        }
+        const saved = loadSavedBaselines().find(s => s.id === selectedId);
+        if (!saved) {
+          wrap.classList.add('hidden');
+          return;
+        }
+
+        const cur = computeSummaryMetrics();
+        const base = saved.metrics;
+
+        const fields = [
+          { label: 'שהיית פתיחה', k: 'initialLatencyMs', unit: 'ms' },
+          { label: 'משך מגע ממוצע', k: 'avgDurationMs', unit: 'ms' },
+          { label: 'מרווח ממוצע', k: 'avgIntervalMs', unit: 'ms' },
+          { label: 'חפיפת גלים', k: 'waveOverlapPct', unit: '%' },
+          { label: 'כיסוי מרחבי', k: 'spatialCoveragePct', unit: '%' },
+          { label: 'השהיית תגובה לדאסי', k: 'daseDelayMs', unit: 'ms' }
+        ];
+
+        rowsEl.innerHTML = fields.map(f => {
+          const cv = cur[f.k];
+          const bv = base[f.k];
+          if (cv === null || bv === null || cv === undefined || bv === undefined) {
+            return `<div class="metric-row"><span class="metric-label">${f.label}</span><span class="mono delta-zero">—</span></div>`;
+          }
+          const diff = cv - bv;
+          const sign = diff > 0 ? '+' : '';
+          const cls = diff > 0 ? 'delta-pos' : diff < 0 ? 'delta-neg' : 'delta-zero';
+          return `<div class="metric-row"><span class="metric-label">${f.label}</span><span class="mono ${cls}">${sign}${diff}${f.unit}</span></div>`;
+        }).join('');
+
+        wrap.classList.remove('hidden');
+      }
+
+      baselineSelect.addEventListener('change', renderDeltaTable);
+
+      document.getElementById('saveSessionBtn').addEventListener('click', () => {
+        const list = loadSavedBaselines();
+        const snapshot = {
+          id: session.id,
+          createdAt: new Date().toISOString(),
+          metrics: computeSummaryMetrics()
+        };
+        list.push(snapshot);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(-12)));
+        } catch (_) {}
+        populateBaselineSelect(snapshot.id);
+        pushRawLog(`saved baseline (${snapshot.metrics.interactions} acts)`);
+      });
+
+      document.getElementById('newSessionBtn').addEventListener('click', () => {
+        session = createFreshSession();
+        dase.active = false;
+        dase.opacity = 0;
+        dase.pulseCount = 0;
+        dase.shiftCount = 0;
+        dase.lastPulseTime = 0;
+        dase.lastShiftTime = 0;
+        dase.awaitingShiftResponse = false;
+        dase.height = dase.heightT = 0; dase.stress = 0; dase.tremble = 0; dase.seekPending = false; dase.holding = false; dase.beats = []; dase.game = null; dase.lastGame = 0; dase.replay = null; dase.style = 'follow';
+        curr.fill(0);
+        prev.fill(0);
+        next.fill(0);
+        setStage(1);
+        renderRawLog();
+        renderDeltaTable();
+      });
+
+      document.getElementById('copyJsonBtn').addEventListener('click', () => {
+        const curMetrics = computeSummaryMetrics();
+        const selectedId = baselineSelect.value;
+        const base = selectedId ? loadSavedBaselines().find(s => s.id === selectedId) : null;
+
+        const payload = {
+          sessionId: session.id,
+          timestamp: new Date().toISOString(),
+          daseMode: dase.mode,
+          rawInteractionBaseline: curMetrics,
+          comparedToBaselineId: base ? base.id : null,
+          delta: base ? {
+            initialLatencyMs: (curMetrics.initialLatencyMs ?? 0) - (base.metrics.initialLatencyMs ?? 0),
+            avgDurationMs: (curMetrics.avgDurationMs ?? 0) - (base.metrics.avgDurationMs ?? 0),
+            avgIntervalMs: (curMetrics.avgIntervalMs ?? 0) - (base.metrics.avgIntervalMs ?? 0),
+            waveOverlapPct: curMetrics.waveOverlapPct - base.metrics.waveOverlapPct,
+            spatialCoveragePct: curMetrics.spatialCoveragePct - base.metrics.spatialCoveragePct
+          } : null
+        };
+
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const ta = document.createElement('textarea');
+        ta.value = jsonStr;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+
+        const fb = document.getElementById('copyFeedback');
+        fb.style.opacity = '1';
+        setTimeout(() => { fb.style.opacity = '0'; }, 1600);
+      });
+
+      function updateTelemetryUI() {
+        const m = computeSummaryMetrics();
+        document.getElementById('statInteractionCount').textContent = m.interactions;
+        document.getElementById('mInitialLatency').textContent = m.initialLatencyMs !== null ? `${m.initialLatencyMs} ms` : '—';
+        document.getElementById('mTouchProfile').textContent = `${m.touches.tap} / ${m.touches.hold} / ${m.touches.drag}`;
+        document.getElementById('mAvgDuration').textContent = m.avgDurationMs !== null ? `${m.avgDurationMs} ms` : '—';
+        document.getElementById('mAvgInterval').textContent = m.avgIntervalMs !== null ? `${m.avgIntervalMs} ms` : '—';
+        document.getElementById('mCadenceSD').textContent = m.cadenceSDMs !== null ? `${m.cadenceSDMs} · ${m.medianIntervalMs} ms` : '—';
+        document.getElementById('mWaveOverlap').textContent = `${m.waveOverlapPct}%`;
+        document.getElementById('mAvgVelocity').textContent = m.avgVelocityPxS !== null ? `${m.avgVelocityPxS} px/s` : '—';
+        document.getElementById('mSpatialCoverage').textContent = `${m.spatialCoveragePct}%`;
+        document.getElementById('mRepVarRatio').textContent = m.variationPct !== null ? `${100 - m.variationPct}% / ${m.variationPct}%` : '—';
+        document.getElementById('mDaseDelay').textContent = m.daseDelayMs !== null ? `${m.daseDelayMs} ms` : '—';
+        document.getElementById('mDaseProximity').textContent = m.daseProximityPct !== null ? `${m.daseProximityPct}%` : '—';
+        document.getElementById('mPhaseAlign').textContent = m.phaseAlignment !== null ? m.phaseAlignment.toFixed(2) : '—';
+        document.getElementById('mShiftResponses').textContent = `${m.shiftResponses} / ${m.shiftTotal}`;
+        document.getElementById('mMediumEdits').textContent = m.mediumEdits;
+        document.getElementById('mMediumRaw').textContent = `${m.viscosityRaw} / ${m.waveSpeedRaw}`;
+        document.getElementById('mIdleSettling').textContent = `${m.idleSettlingMs} ms`;
+        document.getElementById('mDaseTouch').textContent = `${m.daseTaps} / ${m.daseHolds}`;
+        document.getElementById('mColorPicks').innerHTML = m.colorPicks.length ? m.colorPicks.map(h => `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-start:3px;background:hsl(${Math.round(h * 360)},70%,55%)"></span>`).join('') + ` ${m.colorPicks.length}` : '—';
+        document.getElementById('mStress').textContent = `${m.harassEvents} / ${m.stressPeak.toFixed(2)}`;
+        document.getElementById('mSeek').textContent = `${m.seeks} (${m.seekAnswered} / ${m.seekIgnored})`;
+        document.getElementById('mEcho').textContent = `${m.echoes}`;
+        document.getElementById('mLead').textContent = `${m.leads} (${m.leadJoined} · ${m.leadAccuracy !== null ? m.leadAccuracy.toFixed(2) : '—'})`;
+        document.getElementById('mFollow').textContent = `${(m.followMs / 1000).toFixed(1)} s`;
+        document.getElementById('mMimic').textContent = `${m.mimics} (${m.mimicWatched})`;
+
+        if (baselineSelect.value) {
+          renderDeltaTable();
+        }
+      }
+
+      // =========================================================================
+      // 8b. LIGHT / DARK, CONTINUE, AND THE LOCAL RECORD
+      // =========================================================================
+      let lite = false;
+      try { const t = localStorage.getItem('dase_water_theme'); lite = t ? t === 'lite' : window.matchMedia('(prefers-color-scheme: light)').matches; } catch (_) {}
+      function applyTheme() { document.body.classList.toggle('lite', lite); }
+      applyTheme();
+      document.getElementById('themeBtn').addEventListener('click', () => {
+        lite = !lite; applyTheme(); session.themeChanges = (session.themeChanges || 0) + 1;
+        try { localStorage.setItem('dase_water_theme', lite ? 'lite' : 'dark'); } catch (_) {}
+        pushRawLog(`theme -> ${lite ? 'light' : 'dark'}`);
+      });
+      const nextBtn = document.getElementById('nextBtn');
+      let tunedAt = 0;
+      function finishMeeting() {
+        const m = computeSummaryMetrics();
+        const record = { id: session.id, createdAt: new Date().toISOString(), theme: lite ? 'light' : 'dark', daseMode: dase.mode, metrics: m };
+        try {
+          const all = JSON.parse(localStorage.getItem('dase_water_sessions') || '[]');
+          all.push(record); localStorage.setItem('dase_water_sessions', JSON.stringify(all.slice(-30)));
+          const list = loadSavedBaselines(); list.push({ id: session.id, createdAt: record.createdAt, metrics: m });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(-12)));
+        } catch (_) {}
+        populateBaselineSelect();
+        nextBtn.classList.remove('visible');
+        if (!(window.__startCharacter && window.__startCharacter(record))) document.getElementById('endCard').classList.add('on');
+      }
+      nextBtn.addEventListener('click', finishMeeting);
+      document.getElementById('endData').addEventListener('click', () => { document.getElementById('endCard').classList.remove('on'); toggleDrawer(true); });
+      document.getElementById('endAgain').addEventListener('click', () => { document.getElementById('endCard').classList.remove('on'); document.getElementById('newSessionBtn').click(); tunedAt = 0; });
+
+      // =========================================================================
+      // 9. MAIN ANIMATION LOOP
+      // =========================================================================
+      let lastFrameTime = performance.now();
+      let lastUiUpdate = 0;
+
+      function animate(now) {
+        const dt = Math.min(40, now - lastFrameTime);
+        lastFrameTime = now;
+
+        // Continuous standing-wave pulse while user holds stationary on the liquid
+        if (pointer.active && pointer.totalDist <= 22 && (now - pointer.startTime) > 220) {
+          if (now - pointer.holdPulseTimer > 160) {
+            pointer.holdPulseTimer = now;
+            const { nx, ny } = getNormCoords(pointer.lastX, pointer.lastY);
+            disturb(nx, ny, 4.4, 0.48);
+          }
+        }
+
+        { const el = now - session.startTime, idleN = session.lastActionEndTime ? now - session.lastActionEndTime : 0;
+          const met = (session.echoes >= 1 ? 1 : 0) + (session.leads >= 1 ? 1 : 0) + (session.mimics >= 1 ? 1 : 0) + (session.daseHolds >= 1 ? 1 : 0);
+          const enough = (tunedAt && session.stage >= 3 && now - tunedAt > 2500) || (el > 60000 && met >= 2) || el > 120000;
+          if (enough && !pointer.active && !tuningActive && idleN > 1500) nextBtn.classList.add('visible'); }
+        if (window.__waterPaused) { requestAnimationFrame(animate); return; }
+        runTunerDemo(now);
+        updateDase(now, dt);
+        stepWavePhysics();
+        renderLiquid();
+
+        // Throttle DOM telemetry updates to ~6Hz when drawer is open
+        if (drawer.classList.contains('open') && now - lastUiUpdate > 160) {
+          lastUiUpdate = now;
+          updateTelemetryUI();
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      window.addEventListener('resize', () => {
+        initGrid();
+      });
+
+      const boot = function () { if (boot.done) return; boot.done = true;
+        initGrid();
+        populateBaselineSelect();
+        setStage(1);
+        requestAnimationFrame(animate);
+        window.__daseAlive = true;
+      };
+      if (document.readyState === 'complete') boot(); else window.addEventListener('load', boot);
+      setTimeout(boot, 1500);
+    })();
+  </script>
+
+  <!-- ================= Screen 3: the character born from the water ================= -->
+  <style>
+    #s3 { position:fixed; inset:0; z-index:50; display:none; background:#05070c; color:#dbe7f3; font-family:'Heebo',system-ui,sans-serif; }
+    #s3.on { display:block; }
+    #s3.lite { background:#eef1f4; color:#18202c; }
+    #s3cv { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+    #s3top { position:absolute; top:calc(18px + env(safe-area-inset-top)); inset-inline:0; text-align:center; font-weight:300; font-size:19px; pointer-events:none; transition:opacity .6s; }
+    #s3top small { display:block; font-size:13px; opacity:.6; margin-top:3px; }
+    #s3labs { position:absolute; inset-inline:0; pointer-events:none; }
+    #s3labs span { position:absolute; transform:translateX(-50%); font-size:12.5px; opacity:.8; white-space:nowrap; transition:opacity .3s; }
+    #s3labs span.on { opacity:1; font-weight:500; }
+    #s3dots { position:absolute; top:calc(70px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; gap:8px; }
+    #s3dots i { width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.25; }
+    #s3dots i.on { opacity:.9; cursor:pointer; }
+    #s3dots i.cur { opacity:.6; transform:scale(1.35); }
+    #s3dots { pointer-events:auto; }
+    #s3dots i { padding:0; box-sizing:content-box; border:6px solid transparent; background-clip:content-box; }
+    #s3end { position:absolute; inset-inline:0; bottom:calc(26px + env(safe-area-inset-bottom)); text-align:center; display:none; }
+    #s3end.on { display:block; }
+    #s3end p { margin:0 0 10px; font-size:14px; opacity:.75; padding:0 20px; }
+    #s3end button { min-height:44px; padding:8px 20px; border-radius:22px; border:1px solid rgba(148,184,218,.35); background:transparent; color:inherit; cursor:pointer; margin:4px; font:inherit; }
+    #s3snd { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; width:38px; height:38px; border-radius:50%; border:1px solid rgba(148,184,218,.25); background:transparent; color:inherit; cursor:pointer; opacity:.7; font-size:16px; }
+    #s3pan { position:absolute; top:calc(58px + env(safe-area-inset-top)); right:12px; width:230px; padding:12px; border-radius:16px; background:rgba(12,16,24,.82); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border:1px solid rgba(148,184,218,.18); display:none; direction:rtl; font-size:13px; z-index:2; }
+    #s3.lite #s3pan { background:rgba(255,255,255,.85); border-color:rgba(24,32,44,.12); }
+    #s3pan.on { display:block; }
+    #s3pan .tp { display:flex; gap:5px; margin-bottom:10px; }
+    #s3pan .tp button { flex:1; min-height:34px; border-radius:17px; border:1px solid rgba(148,184,218,.3); background:transparent; color:inherit; font:inherit; cursor:pointer; padding:0; }
+    #s3pan .tp button.on { background:rgba(148,184,218,.25); }
+    #s3pan label { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0; opacity:.9; }
+    #s3pan input { width:140px; accent-color:#9fb8d8; }
+    #s3back { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:12px; width:38px; height:38px; border-radius:50%; border:1px solid rgba(148,184,218,.25); background:transparent; color:inherit; cursor:pointer; opacity:.6; }
+  </style>
+  <div id="s3">
+    <canvas id="s3cv"></canvas>
+    <button id="s3back" aria-label="חזרה למים" title="אחורה">‹</button>
+    <button id="s3snd" aria-label="צליל" title="צליל">♪</button>
+    <div id="s3pan"><div class="tp"><button data-t="רך">רך</button><button data-t="מים">מים</button><button data-t="פעמונים">פעמונים</button><button data-t="כבוי">כבוי</button></div>
+      <label>עוצמה<input type="range" id="s3v" min="0" max="100"></label><label>רקע<input type="range" id="s3b" min="0" max="100"></label><label>תגובות<input type="range" id="s3f" min="0" max="100"></label></div>
+    <div id="s3top"><span id="s3t">דאסי - DaSE|e</span><small id="s3s">גע בהצעה כדי לנסות · גע בדמות כדי לבחור</small></div>
+    <div id="s3dots"></div>
+    <div id="s3labs"></div>
+    <div id="s3end"><p id="s3sum"></p><button id="s3next" style="border-color:rgba(148,184,218,.7)">המשך ›</button><button id="s3copy">העתק נתונים</button><button id="s3again">שוב מההתחלה</button></div>
+  </div>
+  <script>
+  (function(){
+    'use strict';
+    const $=i=>document.getElementById(i);
+    const root=$('s3'),cv=$('s3cv');let gl=null;
+    const FSRC=`precision highp float;
+uniform vec2 R;uniform vec2 OFF;uniform float T,P,TH,FC,CO,MI,SP,BR,BD,TU,PA,LT,KI,TT,TCH,DR,DA,STY,VIV;uniform vec3 K[8];uniform vec4 FP[8],FQ[8];uniform vec3 BG;uniform sampler2D NZ;uniform float LANG;
+float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// smooth value noise from a random texture: one lookup instead of four hashes
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(NZ,(i+f+.5)/256.).r;}
+float fbmF(vec2 p){float s=0.,a=.5;for(int i=0;i<OF;i++){s+=a*n(p);p*=2.03;a*=.5;}return s+a*.5;}
+float fbmM(vec2 p){float s=0.,a=.5;for(int i=0;i<OM;i++){s+=a*n(p);p*=2.03;a*=.5;}return s+a*.5;}
+
+vec3 envS(vec3 d){float sky=smoothstep(-.35,.95,d.y);vec3 c=mix(vec3(.04,.045,.06),vec3(.7,.74,.8),sky*sky);
+ vec2 a=d.xy-vec2(-.45,.55),b=d.xy-vec2(.55,.3);c+=vec3(1.)*exp(-dot(a,a)*14.)*1.5+vec3(.9,.95,1.)*exp(-dot(b,b)*30.)*.7;return c;}
+float dropS(vec2 p,float Rb){float r=length(p),a=atan(p.y,p.x);
+ float slow=TU*(.035*sin(a*2.+T*.35)+.022*sin(a*3.-T*.27)+.014*sin(a*5.+T*.5));
+ float trem=SP*(.006*sin(a*11.+T*(9.+SP*8.))+.004*sin(a*17.-T*13.));
+ float d=r-(Rb+slow+trem);
+ if(FC>.5&&FC<1.5){float rh=Rb*(.36+.12*(1.-TH))+TU*.02*sin(a*3.+T*.4)+trem*.6;d=max(d,rh-r);}
+ if(FC>1.5){for(int i=0;i<3;i++){float fi=float(i);float an=fi*2.0944+T*.08;vec2 hc=vec2(cos(an),sin(an))*Rb*.48;float rh=Rb*.17*(1.+.15*sin(T*.6+fi*2.));d=max(d,rh-length(p-hc));}}
+ return d;}
+float dropH(vec2 p,float Rb,float T0){float k=clamp(-dropS(p,Rb)/T0,0.,1.);return T0*sqrt(k*(2.-k));}
+vec4 liquidL(vec2 p,float R0,inout vec3 bg){float r=length(p),a=atan(p.y,p.x);
+ float shk=exp(-TT*1.4)*TCH;float Rb=R0*.82;float T0=.035+TH*.07;
+ float sd=dropS(p,Rb);vec3 col0=K[3];
+ // ripples on the water around the drop
+ float o1=max(sd,0.);
+ float rip=.35*sin(o1*80.-T*2.2)*exp(-o1*12.)*(.3+SP)+shk*1.2*sin(o1*70.-TT*9.)*exp(-abs(o1-TT*.25)*14.);
+ bg+=(LT>.5?-.05:.07)*mix(col0,vec3(1.),.4)*max(rip,0.)*smoothstep(0.,.01,o1);
+ if(sd>.004)return vec4(0.);
+ float e=.002;float h0=dropH(p,Rb,T0),hx=dropH(p+vec2(e,0.),Rb,T0),hy=dropH(p+vec2(0.,e),Rb,T0);
+ vec3 nn=normalize(vec3(-(hx-h0)/e,-(hy-h0)/e,1.));float k=h0/T0;
+ // dominant colours flowing inside: 1 to 4 of them
+ float CN=1.+floor(CO*3.99);
+ float fl=fbmF(p*2.4+vec2(T*.05,-T*.04)*(1.+BR*3.)+fbmF(p*1.6-T*.03)*1.5);
+ float f=clamp(fl*1.6-.3,0.,1.)*(CN-1.);
+ vec3 c=mix(K[0],K[2],clamp(f,0.,1.));c=mix(c,K[5],clamp(f-1.,0.,1.));c=mix(c,K[7],clamp(f-2.,0.,1.));
+ c=CN<1.5?col0:c;
+ vec3 L=normalize(vec3(-.45,.55,.7));float dif=max(dot(nn,L),0.);
+ float spec=pow(max(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.),70.)*1.3;
+ float fr=.03+.97*pow(1.-nn.z,3.);vec3 rd=reflect(vec3(0.,0.,-1.),nn);
+ vec3 water=LT>.5?bg*mix(vec3(1.),c,.35+.45*k)*(.85+.15*dif)+envS(rd)*fr*.3+vec3(spec)
+                  :c*(.18+.5*dif)*(.4+.6*k)+c*.25*k+envS(rd)*fr*.9+vec3(spec);
+ vec3 merc=envS(rd)*mix(vec3(1.),c*1.25+.2,.35)+vec3(spec)*.4;
+ vec3 irid=.5+.5*cos(6.2832*(k*1.2+fr*2.+fl+vec3(0.,.33,.67)));
+ vec3 o=mix(water,merc,STY);o=mix(o,o*.5+irid*(.25+.5*(1.-k)),MI*.8);
+ return vec4(o*mix(.3,1.,P)*VIV,smoothstep(.003,-.002,sd));}
+vec3 neonL(vec2 p,float R0,out vec3 ab){float r=length(p),a=atan(p.y,p.x);vec3 col=vec3(0.);ab=vec3(0.);
+ float w=.0012+TH*.006,sp=.006+DR*.05;
+ for(int i=0;i<8;i++){float fi=float(i);if(fi>=FC)break;vec4 fp=FP[i],fq=FQ[i];
+  float ri=R0+(fi-(FC-1.)*.5)*sp*(.55+.9*fq.w)+fp.z*.8+.012*sin(T*.17*fq.y+fq.z);
+  vec2 cc=vec2(sin(fq.z*1.7+T*.05*fq.y),cos(fq.z*2.3-T*.04))*(.008+.02*fq.x/3.5)*(.6+TU);
+  vec2 q=p-cc;float sq=1.+.07*sin(fq.z*3.);float ax=fq.z+T*.03;vec2 qa=vec2(cos(ax)*q.x+sin(ax)*q.y,-sin(ax)*q.x+cos(ax)*q.y);qa.x*=sq;
+  float rq=length(qa),aq=atan(qa.y,qa.x)+ax;
+  float ds=mod(fi,2.)<.5?1.:-1.;
+  float rot=T*(.08+BR*1.1)*fq.y*ds+fq.z;
+  float ext=mix(.45,.97,CO)*(.8+.2*fq.w);
+  float ang=mod((aq-rot)*ds,6.2832)/6.2832;
+  float wob=TU*.012*sin(aq*(3.+fi)+T*.7*fq.y+fq.z);
+  float d=abs(rq-ri-wob);
+  float m=ang<ext?pow(ang/ext,1.4):0.;
+  float core=exp(-d*d/(w*w)),glow=(w*.9)/(d+.003)*(.22+MI*.6);
+  vec3 c=mix(K[0],K[7],.5+.5*sin(a+fq.z));
+  float I=(core*1.3+glow)*m;
+  float ah=rot+ext*6.2832*ds;float hr=ri+TU*.012*sin(ah*(3.+fi)+T*.7*fq.y+fq.z);vec2 hq=vec2(cos(ah-ax)*hr/sq,sin(ah-ax)*hr);vec2 hp=cc+vec2(cos(ax)*hq.x-sin(ax)*hq.y,sin(ax)*hq.x+cos(ax)*hq.y);float hd=length(p-hp);
+  float hI=(.00002+.00004*SP)/(hd*hd+.000018);
+  col+=c*I+mix(c,vec3(1.),.5)*hI;ab+=(1.-c*.9)*(I+hI*.6);}
+ for(int i=0;i<NSP;i++){float fi=float(i);float h1=h(vec2(fi,1.3)),h2=h(vec2(fi,7.1)),h3=h(vec2(fi,3.7));
+  float life=fract(T*(.05+.07*h2)+h1);float ang=h1*6.2832+T*.04*(h2-.5);
+  vec2 q=vec2(cos(ang),sin(ang))*(R0+(h3-.5)*.12+life*.05);float dd=length(p-q);
+  float sI=.0000022/(dd*dd+.0000025)*sin(life*3.1416)*SP;vec3 sc=mix(K[0],K[7],h3);col+=sc*sI;ab+=(1.-sc*.9)*sI*.6;}
+ float bx=(r-R0)/.1;float hz=exp(-bx*bx)*MI*.22;vec3 hc=mix(K[0],K[7],.5+.5*sin(a+T*.05));col+=hc*hz;ab+=(1.-hc*.9)*hz*.5;
+ float pr=mix(.25,1.,P);ab*=pr;return col*pr;}
+vec4 ringR(vec2 p,float R0,float tr,float ph,vec3 bg0){float r=length(p),a=atan(p.y,p.x);vec2 dir=vec2(cos(a),sin(a));
+ float wob=TU*.025*sin(a*3.+T*.25+ph)+TU*.012*sin(a*5.-T*.18+ph*2.);
+ float d=r-(R0+wob),ad=abs(d);if(ad>tr+.004)return vec4(0.);
+ float z=sqrt(max(tr*tr-d*d,0.));vec3 nn=normalize(vec3(dir*d,z+1e-4));
+ vec3 rd=reflect(vec3(0.,0.,-1.),nn);float fr=.04+.96*pow(1.-nn.z,5.);vec3 tint=K[3];
+ vec3 metal=envS(rd)*mix(vec3(.95),tint*1.2+.15,.55);
+ float th=z/tr;vec3 glass=LT>.5?bg0*mix(vec3(1.),tint*.8,.12+.6*pow(1.-th,1.5))+envS(rd)*fr*.6:bg0*.8+tint*pow(1.-th,1.5)*.55+tint*.06+envS(rd)*fr*1.8;
+ glass=mix(glass,mix(vec3(.85,.9,.95),tint,.3)*(.45+.55*nn.z)+envS(rd)*.12,MI*.8);
+ vec3 c=mix(glass,metal,STY);
+ vec3 L=normalize(vec3(-.45,.55,.7));c+=vec3(1.)*pow(max(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.),mix(80.,12.,MI))*mix(1.2,.35,MI);
+ return vec4(c*VIV*mix(.3,1.,P),smoothstep(tr+.002,tr-.002,ad));}
+vec4 realL(vec2 p,float R0,inout vec3 bg){float n=max(FC,1.);float tr=(.02+TH*.07)/mix(1.,1.7,step(1.5,n));
+ vec3 bg0=bg;float shd=0.;vec3 col=vec3(0.);float al=0.;
+ for(int i=0;i<5;i++){float fi=float(i);if(fi>=n)break;vec4 fq=FQ[i];
+  vec2 cc=n>1.5?vec2(cos(fq.z+T*.05*fq.y),sin(fq.z*1.3+T*.04))*(.012+.025*fq.w):vec2(0.);
+  float Ri=R0*(1.-.04*(n-1.))+(fi-(n-1.)*.5)*tr*(1.1+DR*1.2);
+  vec2 ps=p-cc-vec2(.022,-.038);float ds=abs(length(ps)-Ri)-tr*.8;shd=max(shd,exp(-max(ds,0.)*max(ds,0.)/.0016));
+  vec4 rc=ringR(p-cc,Ri,tr,fq.z,bg0);col=mix(col,rc.rgb,rc.a);al=max(al,rc.a);}
+ bg*=1.-(LT>.5?.32:.6)*shd;return vec4(col/max(al,1e-3),al);}
+void main(){
+ vec2 p=(gl_FragCoord.xy-OFF-.5*R)/min(R.x,R.y);
+ p.y-=.06;
+ float r=length(p),a=atan(p.y,p.x);vec2 dir=vec2(cos(a),sin(a));
+ if(LANG>.5){float shk=exp(-TT*1.6)*TCH;float R0=.28*(1.+BD*.05*sin(T*BR*6.2832))+shk*.02;vec3 bg=BG,o;
+  if(LANG<1.5){if(LT<.5)bg+=K[3]*.035*exp(-r*r*5.);vec4 L=liquidL(p,R0,bg);o=mix(bg,L.rgb+(LT<.5?vec3(0.):vec3(0.)),L.a);}
+  else if(LANG<2.5){vec3 ab;vec3 c=neonL(p,R0,ab);c=max(vec3(0.),mix(vec3(dot(c,vec3(.3,.59,.11))),c,VIV));float mx=max(max(c.r,c.g),c.b)+1e-4;vec3 tm=c/mx*(1.-exp(-mx*1.8))+vec3(max(0.,mx-1.5)*.07);o=LT>.5?BG*exp(-ab*1.5*VIV):BG+tm;}
+  else{bg+=LT>.5?vec3(.03)*exp(-r*r*3.):vec3(.05,.055,.065)*exp(-r*r*3.);vec4 L=realL(p,R0,bg);o=mix(bg,L.rgb,L.a);}
+  gl_FragColor=vec4(o,1.);return;}
+ float br=sin(T*BR*6.2832);
+ float sh=exp(-TT*1.6)*TCH;
+ float R0=.28*(1.+BD*.05*br)+KI*.006+sh*.02;
+ vec3 col=vec3(0.),ab=vec3(0.),avg=vec3(0.);
+ float w=.0022+TH*.06;
+ float ad=abs(atan(sin(a-DA),cos(a-DA)));
+ float dR=abs(r-R0),near=smoothstep(.62,.38,dR);
+ if(dR<.62)for(int i=0;i<8;i++){
+  float fi=float(i);if(fi>=FC)break;
+  vec4 fp=FP[i],fq=FQ[i];
+  float ph=fq.z;
+  vec2 q=dir*(.9+fi*.25)+vec2(T*.05*fq.y,ph);
+  float coh=clamp(CO-sh*.8,0.,1.);
+  float off=(1.-coh)*(.05*fq.w*sin(a*fp.w+T*.11*fq.y+ph)+.07*(fbmF(q*1.1)-.5)*(1.+TU*2.))+TU*.006*sin(a*5.+T*.9*fq.y+ph)+fp.z*(1.-coh*.7);
+  off+=sh*.06*sin(a*(3.+fi)+fi*1.3+TT*5.);
+  off+=DR*.07*exp(-ad*ad*5.)*(fi/max(FC-1.,1.)-.35);
+  off*=FC>1.5?1.:.35;
+  float d=abs(r-(R0+off));
+  float sw=.5+.5*sin(a+T*.07*fq.y+ph*1.7);
+  float arc=mix(pow(max(sw,1e-4),fq.x),1.,CO*.35);
+  arc*=.62+.38*sin(T*(.05+.04*fq.y)+ph*3.);
+  float wi=w*fp.x*(.7+.6*sw);
+  float core=exp(-d*d/(wi*wi*.25+1e-6));
+  float glow=(wi*.35+.0015)/(d+.004)*near;
+  if(STY>.5){core=smoothstep(wi*.6,wi*.3,d)*1.5;glow*=.4;}
+  float I=(core*1.2+glow*.55)*arc*fp.y*1.4/sqrt(FC);
+  vec3 c=K[i];
+  col+=c*I;ab+=(1.-c*.92)*I;avg+=c;
+ }
+ avg/=max(FC,1.);
+ float bx=(r-R0)/(.05+MI*.16);float band=exp(-bx*bx);
+ float m=fbmM(p*3.+vec2(T*.03,-T*.02)+fbmM(p*2.-T*.02));
+ float ra=a+T*.05;vec4 wq=pow(max(vec4(0.),.5+.5*cos(vec4(ra)-vec4(0.,1.5708,3.1416,4.7124))),vec4(2.));
+ vec3 mc=(K[0]*wq.x+K[2]*wq.y+K[4]*wq.z+K[6]*wq.w)/(wq.x+wq.y+wq.z+wq.w+1e-3);
+ float mI=band*m*MI*(STY>.5?.2:1.);
+ col+=mc*mI;ab+=(1.-mc*.9)*mI*.5;
+ col+=avg*exp(-r*r/(R0*R0*.45))*MI*.10;
+ float wx=(r-(R0+(1.-exp(-TT*1.2))*.45))/.012;float wave=exp(-wx*wx)*exp(-TT*1.4)*TCH;
+ col+=avg*wave*.9;ab+=(1.-avg*.9)*wave*.5;
+ if(dR<.32)for(int i=0;i<NSP;i++){
+  float fi=float(i);
+  float h1=h(vec2(fi,1.3)),h2=h(vec2(fi,7.1)),h3=h(vec2(fi,3.7));
+  float life=fract(T*(.04+.06*h2)+h1);
+  float ang=h1*6.2832+T*.03*(h2-.5);
+  float rad=R0+(h3-.5)*.06+life*.09*(SP+KI*.6+sh*1.5);
+  vec2 sp=vec2(cos(ang),sin(ang))*rad;
+  float dd=length(p-sp);
+  vec3 sc=h3<.33?K[0]:(h3<.66?K[1]:K[2]);
+  vec2 dv=p-sp;float shp=STY>.5?(.0000045/(abs(dv.x*dv.y)+.0000012))*exp(-dd*dd*2500.):.000012/(dd*dd+.00002);
+  float sI=shp*sin(life*3.1416)*(SP+KI*.4+sh);
+  col+=sc*sI;ab+=(1.-sc*.9)*sI*.6;
+ }
+ float pres=mix(.22,1.,P)*(1.+PA*.55)*(1.+sh*.5);
+ col*=pres;ab*=pres;
+ float gx=(r-R0)/(w+.012);col+=vec3(1.,.86,.72)*exp(-gx*gx)*PA*.14;
+ float l=dot(col,vec3(.3,.59,.11));
+ col=max(vec3(0.),mix(vec3(l),col,(.45+.55*P)*VIV));
+ if(STY>.5){float q0=max(max(col.r,col.g),col.b);float q=q0<.1?0.:(q0<.45?.6:(q0<.95?.95:1.25));if(q0>.001)col=col/q0*q;}
+ float mx=max(max(col.r,col.g),col.b)+1e-4;
+ vec3 tm=col/mx*(1.-exp(-mx*1.8));
+ tm+=vec3(max(0.,mx-1.5)*.07*(1.-STY));
+ vec3 o;
+ if(LT>.5)o=BG*exp(-ab*1.5*VIV);
+ else{o=BG+tm;if(STY>.5)o+=avg*.045*smoothstep(.8,0.,r);}
+ gl_FragColor=vec4(o,1.);
+}`;
+    const VS='attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}';
+
+    // ---- sound for screen 3: a calm bed under everything, soft answers to touches, a small panel ----
+    const SND={ctx:null,on:false,pad:[],tpl:'מים',vol:.6,bg:.5,fx:.4,changes:[],bellT:2,t0:0,
+      load(){try{const v=JSON.parse(localStorage.getItem('dase_sound_v1')||'null');if(v){this.tpl=v.tpl??this.tpl;this.vol=v.vol??this.vol;this.bg=v.bg??this.bg;this.fx=v.fx??this.fx}}catch(_){}},
+      save(){try{localStorage.setItem('dase_sound_v1',JSON.stringify({tpl:this.tpl,vol:this.vol,bg:this.bg,fx:this.fx}))}catch(_){}},
+      state(){return{template:this.tpl,volume:this.vol,background:this.bg,reactions:this.fx,changes:this.changes}},
+      init(){if(this.ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=this.ctx=new AC();
+        this.master=c.createGain();this.master.gain.value=0;this.master.connect(c.destination);
+        const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;lp.Q.value=.3;lp.connect(this.master);
+        this.bgG=c.createGain();this.bgG.connect(lp);this.fxG=c.createGain();this.fxG.connect(lp);
+        const dl=c.createDelay(1.5);dl.delayTime.value=.33;const fb=c.createGain();fb.gain.value=.38;const dm=c.createBiquadFilter();dm.type='lowpass';dm.frequency.value=1200;
+        this.fxG.connect(dl);dl.connect(dm);dm.connect(fb);fb.connect(dl);const wet=c.createGain();wet.gain.value=.35;dm.connect(wet);wet.connect(lp);
+        const N=c.sampleRate*3,b=c.createBuffer(1,N,c.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<N;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}this.noise=b;
+        try{const o=c.createOscillator(),g=c.createGain();g.gain.value=.0001;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.05)}catch(_){}},
+      levels(){if(!this.ctx)return;const t=this.ctx.currentTime;this.master.gain.setTargetAtTime(this.on?this.vol*.55:0,t,.35);this.bgG.gain.setTargetAtTime(this.bg,t,.35);this.fxG.gain.setTargetAtTime(this.fx,t,.2)},
+      start(){this.init();if(!this.ctx)return;if(this.ctx.state==='suspended')this.ctx.resume();this.on=true;this.buildPad();this.levels()},
+      stop(){if(!this.ctx)return;this.on=false;this.levels();const t=this.ctx.currentTime;this.pad.forEach(n=>{try{n.nodes.forEach(o=>o.stop(t+1.5))}catch(_){}});this.pad=[]},
+      buildPad(){if(!this.ctx)return;const c=this.ctx,t=c.currentTime;this.pad.forEach(n=>{try{n.g.gain.setTargetAtTime(0,t,.5);n.nodes.forEach(o=>o.stop(t+3))}catch(_){}});this.pad=[];
+        if(this.tpl==='כבוי')return;
+        const g=c.createGain();g.gain.value=0;g.gain.setTargetAtTime(1,t,1.2);g.connect(this.bgG);const nodes=[];
+        const lfo=(f,depth,target)=>{const o=c.createOscillator(),og=c.createGain();o.frequency.value=f;og.gain.value=depth;o.connect(og);og.connect(target);o.start();nodes.push(o)};
+        const padG=c.createGain();padG.gain.value=this.tpl==='מים'?.05:.085;const pf=c.createBiquadFilter();pf.type='lowpass';pf.frequency.value=520;padG.connect(pf);pf.connect(g);lfo(.05,160,pf.frequency);lfo(.07,.025,padG.gain);
+        [[110,-5,.5],[110,6,.5],[164.8,0,.28],[220,3,.25],[277.2,-3,.18]].forEach(([f,dt,a])=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f;o.detune.value=dt;const og=c.createGain();og.gain.value=a;o.connect(og);og.connect(padG);o.start();nodes.push(o)});
+        if(this.tpl==='מים'){const s=c.createBufferSource();s.buffer=this.noise;s.loop=true;const bp=c.createBiquadFilter();bp.type='lowpass';bp.frequency.value=650;const ng=c.createGain();ng.gain.value=.11;s.connect(bp);bp.connect(ng);ng.connect(g);lfo(.09,.08,ng.gain);lfo(.06,300,bp.frequency);s.start();nodes.push(s)}
+        this.pad.push({g,nodes})},
+      tick(dt){if(this.on&&this.tpl==='פעמונים'){this.bellT-=dt;if(this.bellT<=0){this.bellT=3+Math.random()*5;const sc=[392,440,523.3,587.3,659.3,784];this.note(sc[Math.random()*sc.length|0],3,.03,true)}}},
+      note(f,dur,peak,bed){if(!this.ctx||!this.on)return;const c=this.ctx,t=c.currentTime;const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(peak,t+.09);g.gain.exponentialRampToValueAtTime(.0001,t+dur);g.connect(bed?this.bgG:this.fxG);
+        [[1,1,-3],[1,.5,4],[2,.1,0]].forEach(([r,a,d])=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f*r;o.detune.value=d;const og=c.createGain();og.gain.value=a;o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+.1)})},
+      react(k,i){const sc=[392,440,523.3,587.3];if(k==='try')this.note(sc[i]||440,1.6,.08);else if(k==='undo')this.note(329.6,1.3,.05);else if(k==='keep'){this.note(392,2.6,.07);setTimeout(()=>this.note(587.3,2.6,.05),140)}else if(k==='birth')this.note(196,4,.07,true)},
+      set(k,v){this[k]=v;this.changes.push({k,v,ms:Math.round(performance.now()-this.t0)});this.save();if(k==='tpl')this.buildPad();this.levels()}};
+    SND.load();
+    function syncPan(){[...document.querySelectorAll('#s3pan [data-t]')].forEach(b=>b.classList.toggle('on',b.dataset.t===SND.tpl));$('s3v').value=SND.vol*100;$('s3b').value=SND.bg*100;$('s3f').value=SND.fx*100}
+    document.querySelectorAll('#s3pan [data-t]').forEach(b=>b.onclick=()=>{SND.set('tpl',b.dataset.t);syncPan()});
+    [['s3v','vol'],['s3b','bg'],['s3f','fx']].forEach(([id,k])=>{const el=$(id);el.oninput=()=>{SND[k]=el.value/100;SND.levels()};el.onchange=()=>SND.set(k,el.value/100)});
+    let U={},PRG=null,running=false;
+    const hsv=(h,s,v)=>{h=((h%1)+1)%1;const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return[f(5),f(3),f(1)]};
+    // ---- the look: the same knobs as the DaSEe ring ----
+    const KEYS=['P','TH','FC','CO','MI','SP','BR','BD','TU','STY','VIV','HUE','HS','GAP'];
+    const LANGS=['נימים','נוזלית','קווית','ריאלית'];
+    let cur={},tgt={},start={},prev=null,FP=new Float32Array(32),FQ=new Float32Array(32),lite=false,sig='mixed',rec=null,LOOK4=[];
+    function traits(seed){let x=seed*9301+49297;const r=()=>{x=(x*9301+49297)%233280;return x/233280};
+      for(let i=0;i<8;i++){FP.set([.45+Math.pow(r(),1.6)*1.4,.55+r()*.7,(r()-.5)*.036,2+Math.floor(r()*5)],i*4);FQ.set([.6+r()*2.9,.6+r()*1.2,r()*6.283,.5+r()*1.1],i*4)}}
+    traits(7);
+    function signature(m){const t=m.touches||{tap:0,hold:0,drag:0};const n=Math.max(1,t.tap+t.hold+t.drag);
+      if(t.drag/n>.65&&(m.avgVelocityPxS||0)>1500)return'sweep';if(t.tap/n>.65)return'tap';return'mixed'}
+    // one starting look per language, each shaped by how the person moved in the water
+    function langLook(lang,m,hue){const L={P:1,BD:.6,VIV:1,HUE:hue,HS:.55,STY:0,LANG:lang,GAP:.35};
+      if(lang===0){Object.assign(L,{TH:.3,FC:5,CO:.55,MI:.45,SP:.5,BR:.18,TU:.35});
+        if(sig==='sweep')Object.assign(L,{FC:6,CO:.3,TU:.65,TH:.38,MI:.65,BR:.1,SP:.35});
+        if(sig==='tap')Object.assign(L,{FC:7,CO:.85,TU:.12,TH:.18,MI:.3,BR:.32,SP:.85})}
+      if(lang===1){Object.assign(L,{TH:.4,FC:0,CO:.35,MI:.1,SP:.25,BR:.15,TU:.3});
+        if(sig==='sweep')Object.assign(L,{TU:.6,SP:.2,BR:.25});if(sig==='tap')Object.assign(L,{TU:.15,SP:.7})}
+      if(lang===2){Object.assign(L,{TH:.3,FC:3,CO:.45,MI:.12,SP:.5,BR:.2,TU:.2});
+        if(sig==='sweep')Object.assign(L,{FC:4,CO:.25,TU:.45,BR:.14});if(sig==='tap')Object.assign(L,{FC:2,CO:.75,SP:.85,BR:.3})}
+      if(lang===3){Object.assign(L,{TH:.35,FC:1,CO:.5,MI:.08,SP:.3,BR:.12,TU:0});
+        if(sig==='sweep')Object.assign(L,{TU:.4,TH:.45});if(sig==='tap')Object.assign(L,{TH:.25,STY:.0})}
+      const tempo=m.medianIntervalMs||1500;L.BR=Math.max(.06,Math.min(.4,L.BR*(1500/Math.max(400,tempo))));return L}
+    function startLook(m){sig=signature(m);const hue=(m.colorPicks&&m.colorPicks.length?m.colorPicks[m.colorPicks.length-1]:m.finalHue)??.55;
+      LOOK4=[0,1,2,3].map(l=>langLook(l,m,hue));return Object.assign({},LOOK4[1])}   // she is born from the water: liquid first
+    // rounds: first the language, then three rounds that belong to that language. each suggestion = the same figure with one thing changed
+    const COLOR={name:'צבע',opts:[['קרוב',{HUE:+.06}],['הפוך',{HUE:+.5}],['חם',{HUE:'=.06',HS:.7}],['קר',{HUE:'=.58',HS:.6}]]};
+    const CL=[['שקטה',{BR:-.08,TU:-.2,SP:-.3,P:-.15}],['חיה',{BR:+.12,TU:+.25,SP:+.35}]];
+    const LANGR={name:'שפה',opts:[0,1,2,3].map(i=>[LANGS[i],o=>Object.assign({},LOOK4[i],{HUE:o.HUE,HS:o.HS})])};
+    const BY={
+      0:[{name:'חומר',opts:[['זכוכית',{STY:0,MI:.15,TH:.14,VIV:1.25,SP:.6}],['עשן',{MI:.95,CO:.25,TH:.5,VIV:.75,SP:.2}],['משי',{CO:.9,TU:'=.08',TH:.12,MI:.35,SP:.3}],['מתכת',{STY:1,VIV:1.3,SP:.25,TH:.22}]]},
+         {name:'כיוון',opts:[...CL,['צפופה',{FC:8,CO:.92}],['פתוחה',{FC:3,CO:.25}]]},COLOR],
+      1:[{name:'צורה',opts:[['שלמה',{FC:0}],['חור',{FC:1}],['חורים',{FC:3}],['מעוותת',{TU:'=.85'}]]},
+         {name:'תנועה',opts:[['רגועה',{SP:'=0',TU:-.1,BR:-.06}],['רוטטת',{SP:'=.9'}],['נושמת',{BR:+.15,SP:'=.05'}],['זורמת',{TU:+.3,BR:+.12}]]},
+         {name:'חומר',opts:[['מים',{STY:0,MI:0}],['שמן',{STY:.15,MI:.9}],['כספית',{STY:1,MI:0}],["ג'לי",{STY:0,MI:.2,TH:.85}]]},
+         {name:'צבעים',opts:[['אחד',{CO:0}],['שניים',{CO:.35}],['קשת',{CO:1,HS:.75}],['הפוך',{HUE:+.5}]]}],
+      2:[{name:'מבנה',opts:[['קשת אחת',{FC:1,CO:.7}],['כפולה',{FC:2,CO:.55}],['רבות',{FC:6,CO:.3}],['שביטים',{FC:3,CO:.08,SP:'=.95'}]]},
+         {name:'רווח',opts:[['צפוף',{GAP:.08}],['בינוני',{GAP:.35}],['מרווח',{GAP:.65}],['פזור',{GAP:.95,TU:+.3}]]},
+         {name:'כיוון',opts:[...CL,['דקה',{TH:.06,MI:.05}],['זוהרת',{TH:.55,MI:.5}]]},COLOR],
+      3:[{name:'חומר',opts:[['זכוכית',{STY:0,MI:0}],['מתכת',{STY:1,MI:0}],['קרח',{STY:0,MI:.85}],['ענבר',{STY:0,MI:.35,HUE:'=.08',HS:.85}]]},
+         {name:'טבעות',opts:[['אחת',{FC:1}],['שתיים',{FC:2}],['שלוש',{FC:3}],['חמש',{FC:5}]]},
+         {name:'צורה',opts:[['דקה',{TH:.1}],['עבה',{TH:.7}],['גלית',{TU:'=.7'}],['מושלמת',{TU:'=0'}]]},COLOR]};
+    function NRf(){return 1+BY[tgt.LANG].length}function RND(){return round===0?LANGR:BY[tgt.LANG][round-1]}let hist=[];
+    const REL={BR:1,TU:1,SP:1,P:1,HUE:1};
+    function applyDelta(o,d){if(typeof d==='function')return d(o);const r=Object.assign({},o);for(const k in d){const v=d[k];if(typeof v==='string'&&v[0]==='=')r[k]=+v.slice(1);else if(REL[k])r[k]=o[k]+v;else r[k]=v}
+      r.BR=Math.max(.04,Math.min(.5,r.BR));r.TU=Math.max(0,Math.min(1,r.TU));r.SP=Math.max(0,Math.min(1.2,r.SP));r.P=Math.max(.4,Math.min(1,r.P));r.HUE=((r.HUE%1)+1)%1;return r}
+    let round=0,tried=null,roundT0=0,log=[];
+    // ---- gl ----
+    function initGL(){if(gl)return true;gl=cv.getContext('webgl',{antialias:false,premultipliedAlpha:false})||cv.getContext('experimental-webgl');if(!gl)return false;
+      const src=FSRC.replace('precision highp float;','precision highp float;\n#define OF 3\n#define OM 3\n#define NSP 18\n');
+      const sh=(t,c)=>{const x=gl.createShader(t);gl.shaderSource(x,c);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
+      PRG=gl.createProgram();gl.attachShader(PRG,sh(gl.VERTEX_SHADER,VS));gl.attachShader(PRG,sh(gl.FRAGMENT_SHADER,src));gl.linkProgram(PRG);gl.useProgram(PRG);
+      const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+      const loc=gl.getAttribLocation(PRG,'v');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+      'R OFF T P TH FC CO MI SP BR BD TU PA LT KI TT TCH DR DA STY VIV BG K FP FQ LANG'.split(' ').forEach(k=>U[k]=gl.getUniformLocation(PRG,k));
+      const N=256,bb=new Uint8Array(N*N);for(let i=0;i<bb.length;i++)bb[i]=Math.random()*256|0;const tx=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tx);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,N,N,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,bb);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.uniform1i(gl.getUniformLocation(PRG,'NZ'),0);
+      return true}
+    let SC=Math.min(devicePixelRatio||1,1.5)*.8;
+    function size(){cv.width=Math.round(innerWidth*SC);cv.height=Math.round(innerHeight*SC);placeLabels()}
+    addEventListener('resize',()=>{if(running)size()});
+    function pal(L){const out=new Float32Array(24);const spr=L.LANG===2?.032:L.LANG===1?.022+(L.CO||0)*.09*(L.HS/.55):.022;for(let i=0;i<8;i++){const c=hsv(L.HUE+(i-3.5)*spr,Math.min(1,L.HS*(.85+.3*((i*37)%7)/7)),.95-.05*(i%3));out.set(c,i*3)}return out}
+    function draw(L,x,y,w,h,t,tt,tch){gl.viewport(x,y,w,h);gl.scissor(x,y,w,h);
+      gl.uniform2f(U.R,w,h);gl.uniform2f(U.OFF,x,y);gl.uniform1f(U.T,t);
+      ['P','TH','CO','MI','SP','BR','BD','TU','STY','VIV'].forEach(k=>gl.uniform1f(U[k],L[k]));gl.uniform1f(U.FC,Math.round(L.FC));gl.uniform1f(U.LANG,L.LANG||0);
+      gl.uniform1f(U.PA,0);gl.uniform1f(U.LT,lite?1:0);gl.uniform1f(U.KI,0);gl.uniform1f(U.TT,tt);gl.uniform1f(U.TCH,tch);gl.uniform1f(U.DR,(L.LANG===2||L.LANG===3)?(L.GAP||0):0);gl.uniform1f(U.DA,0);
+      gl.uniform3fv(U.K,pal(L));gl.uniform4fv(U.FP,FP);gl.uniform4fv(U.FQ,FQ);gl.uniform3f(U.BG,...(lite?[.93,.945,.957]:[.02,.027,.047]));
+      gl.drawArrays(gl.TRIANGLES,0,3)}
+    // layout: the main figure in the upper part, four live suggestions in a row below it
+    function slots(){const W=cv.width,H=cv.height,m=Math.min(W,H);const s=Math.min(W/4.4,H*.2);const y=Math.round(H*.1);
+      return [0,1,2,3].map(i=>({x:Math.round(W/2+(i-1.5)*s*1.08-s/2),y,w:Math.round(s),h:Math.round(s)}))}
+    function placeLabels(){if(!running)return;const sl=slots(),k=innerWidth/cv.width;if(round>=NRf()){$('s3labs').innerHTML='';return}const R=RND();
+      $('s3labs').innerHTML=R.opts.map((o,i)=>`<span data-i="${i}" style="left:${(sl[i].x+sl[i].w/2)*k}px;top:${innerHeight-(sl[i].y)*k+4}px">${o[0]}</span>`).join('')}
+    let t0=0,birth=0,touchT=-9,last=0,langFade=1;
+    function frame(n){if(!running)return;const t=(n-t0)/1000;const dt=Math.min(.05,(n-last)/1000);last=n;
+      if(cur.LANG!==tgt.LANG){cur=Object.assign({},tgt);langFade=0}langFade=Math.min(1,langFade+dt*1.6);SND.tick(dt);
+      for(const k of KEYS){const a=cur[k],b=tgt[k];if(k==='HUE'){let d=((b-a+1.5)%1)-.5;cur[k]=((a+d*Math.min(1,dt*3))%1+1)%1}else cur[k]=a+(b-a)*Math.min(1,dt*3)}
+      birth=Math.min(1,birth+dt*.45);
+      gl.enable(gl.SCISSOR_TEST);gl.viewport(0,0,cv.width,cv.height);gl.scissor(0,0,cv.width,cv.height);
+      const main=Object.assign({},cur,{P:cur.P*(.15+.85*birth)*(.25+.75*langFade)});
+      draw(main,0,0,cv.width,cv.height,t,t-touchT,1);
+      if(round<NRf()&&birth>.6){const sl=slots(),R=RND();R.opts.forEach((o,i)=>{const L=applyDelta(tried===i&&prev?prev:cur,o[1]);draw(L,sl[i].x,sl[i].y,sl[i].w,sl[i].h,t+i*3,9,0)})}
+      requestAnimationFrame(frame)}
+    // ---- touch ----
+    cv.addEventListener('pointerup',e=>{if(!running||birth<.6)return;const k=cv.width/innerWidth;const x=e.clientX*k,y=cv.height-e.clientY*k;
+      if(round<NRf()){const sl=slots();const i=sl.findIndex(s=>x>=s.x&&x<=s.x+s.w&&y>=s.y&&y<=s.y+s.h);
+        if(i>=0){const R=RND();if(tried===i){SND.react('undo',i);tgt=Object.assign({},prev);tried=null;log.push({round,ev:'undo',opt:R.opts[i][0],ms:Math.round(performance.now()-roundT0)})}
+          else{SND.react('try',i);if(prev==null)prev=Object.assign({},tgt);tgt=applyDelta(prev,R.opts[i][1]);tried=i;log.push({round,ev:'try',opt:R.opts[i][0],ms:Math.round(performance.now()-roundT0)})}
+          touchT=(performance.now()-t0)/1000;[...$('s3labs').children].forEach((s,j)=>s.classList.toggle('on',j===tried));return}
+        const cx=cv.width/2,cy=cv.height/2+cv.height*.06*(Math.min(cv.width,cv.height)/cv.height);
+        if(Math.hypot(x-cx,y-(cv.height/2))<Math.min(cv.width,cv.height)*.36){if(performance.now()-roundT0<1100)return;const R=RND();SND.react('keep');
+          log.push({round,ev:'keep',opt:tried!=null?R.opts[tried][0]:'ללא שינוי',ms:Math.round(performance.now()-roundT0)});
+          hist.push(Object.assign({},prev||tgt));if(tried!=null)hist[hist.length-1]=Object.assign({},prev);prev=null;tried=null;round++;roundT0=performance.now();touchT=(performance.now()-t0)/1000;
+          dots();
+          if(round>=NRf())finish();else{placeLabels();step()}}}});
+    function dots(){const n=NRf();$('s3dots').innerHTML=Array.from({length:n},(_,j)=>`<i data-j="${j}" class="${j<round?'on':''}${j===round?' cur':''}"></i>`).join('');
+      [...$('s3dots').children].forEach(d=>d.onclick=()=>{const j=+d.dataset.j;if(j<round)goBack(round-j)})}
+    function step(){if(round<NRf())$('s3s').textContent=`שלב ${round+1} מתוך ${NRf()} · ${RND().name} · גע בהצעה כדי לנסות, בדמות כדי לבחור`}
+    // going back: one round at a time, with what you chose there restored as "before"
+    function goBack(nb){for(let q=0;q<nb&&hist.length;q++){tgt=hist.pop();round--}
+      prev=null;tried=null;roundT0=performance.now();touchT=(performance.now()-t0)/1000;log.push({round,ev:'back',ms:0});
+      $('s3end').classList.remove('on');$('s3t').textContent='דאסי - DaSE|e';dots();placeLabels();step()}
+    function dist(a,b){let s=0;if(a.LANG!==b.LANG)s+=2;else if(a.LANG===0||a.LANG===2)s+=Math.abs(a.FC-b.FC)/7;['TH','CO','MI','SP','TU','STY'].forEach(k=>s+=Math.abs(a[k]-b[k]));s+=Math.abs(a.BR-b.BR)*3;let dh=Math.abs(a.HUE-b.HUE);dh=Math.min(dh,1-dh)*2;s+=dh;return +(s/10).toFixed(2)}
+    function finish(){$('s3labs').innerHTML='';const miss=dist(start,tgt);
+      const kept=log.filter(l=>l.ev==='keep').map(l=>l.opt);
+      const out={id:'c_'+Date.now(),at:new Date().toISOString(),signature:sig,lang:LANGS[tgt.LANG],start,final:tgt,miss,kept,log,sound:SND.state(),water:rec};
+      window.__daseChar=out;try{localStorage.setItem('dase_character',JSON.stringify(out))}catch(_){}
+      $('s3t').textContent='דאסי - DaSE|e';$('s3s').textContent='זו הדמות שלך · היא תלווה אותך מכאן';
+      $('s3sum').textContent=(miss<.12?'כמעט לא שינית ממה שהמים ניחשו.':miss<.3?'שינית קצת ממה שהמים ניחשו.':'הלכת רחוק ממה שהמים ניחשו, וזה מלמד אותנו הרבה.')+' בחרת: '+kept.join(' · ');
+      $('s3end').classList.add('on')}
+    $('s3copy').onclick=()=>{const ta=document.createElement('textarea');ta.value=JSON.stringify(window.__daseChar,null,2);document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(_){}ta.remove();$('s3copy').textContent='הועתק'};
+    $('s3next').onclick=()=>{try{localStorage.setItem('dase_meet_seen','1')}catch(_){}location.href='index.html'};
+    $('s3again').onclick=()=>{stop();document.getElementById('newSessionBtn').click()};
+    $('s3back').onclick=()=>{if(tried!=null){tgt=Object.assign({},prev);prev=null;tried=null;placeLabels();return}if(round>0)goBack(1);else stop()};
+    $('s3snd').onclick=()=>$('s3pan').classList.toggle('on');
+    function stop(){SND.stop();$('s3pan').classList.remove('on');running=false;root.classList.remove('on');document.getElementById('liquidCanvas').style.opacity=1;window.__waterPaused=false}
+    window.__startCharacter=function(record){rec=record;lite=record.theme==='light';root.classList.toggle('lite',lite);
+      try{if(!initGL())throw new Error('no webgl')}catch(e){alert0(e);return false}
+      start=startLook(record.metrics||{});cur=Object.assign({},start,{});tgt=Object.assign({},start);prev=null;tried=null;round=0;log=[];birth=0;hist=[];
+      $('s3end').classList.remove('on');$('s3t').textContent='דאסי - DaSE|e';$('s3s').textContent='גע בהצעה כדי לנסות · גע בדמות כדי לבחור';
+      dots();SND.changes=[];SND.t0=performance.now();SND.start();SND.react('birth');syncPan();
+      root.classList.add('on');running=true;size();t0=performance.now();last=t0;touchT=0;roundT0=t0;placeLabels();step();
+      document.getElementById('liquidCanvas').style.transition='opacity 1.2s';document.getElementById('liquidCanvas').style.opacity=0;window.__waterPaused=true;
+      requestAnimationFrame(frame);return true};
+    function alert0(e){const b=document.getElementById('errBox');if(b){b.style.display='block';b.textContent+='\nscreen3: '+(e.message||e)}}
+  })();
+  </script>
+</body>
+</html>
