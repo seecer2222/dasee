@@ -130,7 +130,7 @@
   var PENDING_PASTE = null, ASKING = 0;
   function hsh(t) { var h = 5381; t = String(t); for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function nextWords(n) {
-    var used = rd('dase_words_used', {}), out = [], seen = {};
+    var used = rd('dase_words_used', {}), out = [], seen = {}; rd('dase_words_no', []).forEach(function (w) { seen[w] = 1; });
     var add = function (label, src) { if (!label || seen[label] || out.length >= n) return; var id = 'w' + hsh(src + '|' + label); if (used[id]) return; seen[label] = 1; out.push({ id: id, label: String(label).slice(0, 40), ai_name: src }); };
     // 1. words that DaSE or your own AI suggested after an earlier game
     rd('dase_games_raw', []).filter(function (x) { return x.kind === 'door_reply'; }).slice(-4).reverse()

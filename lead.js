@@ -25,6 +25,7 @@
       '.ldc{display:flex;flex-direction:column;gap:8px}.ldc button{display:block;width:100%;text-align:start;color:inherit;font:inherit;background:rgba(128,128,128,.09);border:1px solid rgba(128,128,128,.32);border-radius:14px;padding:10px 13px;cursor:pointer;opacity:0;animation:ldIn .5s forwards}' +
       '.ldc button:hover{border-color:#6fb6d8}.ldc b{font-weight:500;font-size:16px}.ldc i{font-style:normal;font-size:12px;opacity:.65;margin-inline-start:8px}.ldc small{display:block;font-size:13px;opacity:.8}' +
       '.ldw{opacity:.65;padding:6px 0;animation:ldB 1.8s ease-in-out infinite}.ldf{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px}.ldf input{flex:1;max-width:150px;accent-color:#6fb6d8}.ldf span{opacity:.8}' +
+      '.ldy{opacity:.6!important}.ldq{border-bottom:1px solid rgba(128,128,128,.3);margin:0 0 12px;padding:0 0 12px;font-size:15px}.ldb{display:flex;gap:8px;margin-top:8px}.ldb button{color:inherit;font:inherit;background:none;border:1px solid rgba(128,128,128,.4);border-radius:18px;min-height:40px;padding:4px 16px;cursor:pointer}' +
       '@keyframes ldIn{from{transform:translateY(6px)}to{opacity:1;transform:none}}@keyframes ldB{50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.ldc button{opacity:1!important}}';
     document.head.appendChild(s);
   }
@@ -63,7 +64,28 @@
   function clean(a) {
     return (Array.isArray(a) ? a : []).filter(function (c) { return c && WORLDS[c.world]; }).slice(0, 3).map(function (c) {
       return { world: c.world, word: String(c.word || '').slice(0, 40), goal: String(c.goal || '').slice(0, 90), intent: c.intent || 'want', src: 'ai',
-        words: (Array.isArray(c.words) ? c.words : []).filter(function (w) { return w && w.t; }).slice(0, 8) }; });
+        why: String(c.why || '').slice(0, 70), words: (Array.isArray(c.words) ? c.words : []).filter(function (w) { return w && w.t; }).slice(0, 8) }; });
+  }
+  // what the user confirmed. Words from the games always may go (the games already do); the mirror only if NBZ allows it, and then it is written there
+  function learned(done) {
+    if (!window.Know) { done(null); return; }
+    var fired = 0, fin = function (k) { if (fired) return; fired = 1; clearTimeout(t); done(k && (k.words.length || k.me.length) ? k : null); }, t = setTimeout(function () { fin(null); }, 1200);
+    var n = rd('dase_nbz_v1', null), ok = !!(n && n.perm && n.perm.mirror);
+    window.Know.refresh().then(function () { return window.Know.forLead(ok); }).then(function (k) {
+      if (!fired && k.me.length) { var d = new Date().toDateString(), l = n.log || []; if (!l.some(function (x) { return x.how === 'lead' && new Date(x.ts || 0).toDateString() === d; })) {
+        l.unshift({ at: new Date().toLocaleString('he-IL'), ts: Date.now(), purpose: 'דאסי מציעה לאן ללכת', how: 'lead', chars: k.me.join(' ').length, inc: ['mirror'], exc: [], masked: 0 }); n.log = l.slice(0, 300); if (window.DS && DS.set) DS.set('dase_nbz_v1', JSON.stringify(n)); else wr('dase_nbz_v1', n); } }
+      fin(k); }).catch(function () { fin(null); });
+  }
+  // one question, straight to the user: a word that keeps coming back. Once a day at most, only at the end of a world, and never twice about the same word
+  function askBack(box) {
+    if (!window.Know) return; var day = new Date().toDateString(); if (rd('dase_know_asked', '') === day) return;
+    window.Know.refresh().then(window.Know.askWord).then(function (c) {
+      if (!c || !box.isConnected || rd('dase_know_asked', '') === day) return; wr('dase_know_asked', day); log({ ev: 'know_ask', n: c.plus });
+      var q = document.createElement('div'); q.className = 'ldq'; q.innerHTML = '<div>' + T('שמתי לב שהמילה "' + esc(c.name) + '" חזרה אצלך ב־' + c.plus + ' משחקים. היא חשובה לך?', 'The word "' + esc(c.name) + '" came back in ' + c.plus + ' of your games. Does it matter to you?') + '</div><div class="ldb"><button type="button" data-k="yes">' + T('כן', 'Yes') + '</button><button type="button" data-k="no">' + T('לא', 'No') + '</button><button type="button" data-k="later">' + T('לא עכשיו', 'Not now') + '</button></div>';
+      q.onclick = function (e) { var b = e.target.closest('[data-k]'); if (!b) return; var k = b.getAttribute('data-k'); log({ ev: 'know_say', a: k });
+        if (k === 'later') { q.remove(); return; }
+        window.Know.say(c.id, k).then(function () { q.innerHTML = '<div>' + (k === 'yes' ? T('תודה. אקח אותה איתי הלאה.', 'Thank you. I will carry it on.') : T('בסדר. לא אביא אותה יותר.', 'All right. I will not bring it back.')) + '</div>'; }, function () { q.innerHTML = '<div>' + T('זה לא נשמר. ננסה בפעם אחרת.', 'It was not saved. Another time.') + '</div>'; }); };
+      box.insertBefore(q, box.firstChild); }).catch(function () {});
   }
   function ask(ctx, done) {
     if (!CFG.ai || ctx.noAi) { done(local(ctx)); return; }
@@ -71,13 +93,13 @@
     var end = function (j) { if (over) return; over = 1; clearTimeout(t); var u = (j && j.u) || {}, cards = clean(j && j.cards);
       log({ ev: 'ai', ph: 'lead', ok: cards.length || (j && j.care) ? 1 : 0, ms: Date.now() - t0, st: st, k: 'lead', ln: u.line || null, tin: u.in == null ? null : u.in, tout: u.out == null ? null : u.out, usd: u.usd == null ? null : u.usd, cut: u.cut == null ? null : u.cut });
       done(cards.length ? cards : local(ctx), !!(j && j.care)); };
-    fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
-      body: JSON.stringify({ phase: 'lead', at: ctx.at, game: ctx.world || 'home', picks: (ctx.picks || []).slice(-10), intent: ctx.intent || '', free: free(), recent: recent(), lang: en() ? 'en' : 'he' }) })
-      .then(function (r) { st = r.status; return r.ok ? r.json() : null; }).then(end).catch(function () { end(null); });
+    learned(function (know) { if (over) return; fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
+      body: JSON.stringify({ phase: 'lead', at: ctx.at, game: ctx.world || 'home', picks: (ctx.picks || []).slice(-10), intent: ctx.intent || '', free: free(), recent: recent(), known: know, lang: en() ? 'en' : 'he' }) })
+      .then(function (r) { st = r.status; return r.ok ? r.json() : null; }).then(end).catch(function () { end(null); }); });
   }
   function cards(el, list, from) {
     css(); el.className = 'ldc'; el.innerHTML = list.map(function (c, i) {
-      return '<button type="button" data-l="' + i + '" style="animation-delay:' + i * .12 + 's"><b>' + esc(c.word || WORLDS[c.world][en() ? 1 : 0]) + '</b>' + (c.word ? '<i>' + esc(WORLDS[c.world][en() ? 1 : 0]) + '</i>' : '') + '<small>' + esc(c.goal) + '</small></button>'; }).join('');
+      return '<button type="button" data-l="' + i + '" style="animation-delay:' + i * .12 + 's"><b>' + esc(c.word || WORLDS[c.world][en() ? 1 : 0]) + '</b>' + (c.word ? '<i>' + esc(WORLDS[c.world][en() ? 1 : 0]) + '</i>' : '') + '<small>' + esc(c.goal) + '</small>' + (c.why ? '<small class="ldy">' + esc(c.why) + '</small>' : '') + '</button>'; }).join('');
     el.onclick = function (e) { var b = e.target.closest('[data-l]'); if (b) go(list[+b.getAttribute('data-l')], from); };
   }
   function slider(onChange) {
@@ -104,7 +126,8 @@
         cards(c, list, ctx.at); });
     };
     if (!ctx.noAi) w.appendChild(slider(draw));
-    draw(); return w;
+    draw(); if (ctx.at === 'end' && !ctx.noAi) setTimeout(function () { askBack(w); }, 900);
+    return w;
   }
   window.Lead = { take: take, go: go, block: block, cards: cards, clean: clean, slider: slider, free: free, local: local };
 })();

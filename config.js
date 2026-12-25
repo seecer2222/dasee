@@ -1,7 +1,7 @@
 /* DaSE settings for this address. The coding agent fills clientId after the Google key is made. */
 window.DASE_CFG = {
-  version: '0.2.6',
-  notes: ["דאסי מציעה לאן ללכת: בעולמות, בשיחה, ובסוף כל עולם יש \"מה הלאה?\"", "אפשר לקבוע כמה חופש יש לדאסי: צמודה אליי, ביחד, או תפתיע אותי", "חזרה למים בכל רגע, מתוך \"עולמות\"", "הזוהרים זהים בכל המכשירים המחוברים", "האזור הפרטי של 18+ נשאר רק במכשיר"],
+  version: '0.2.7',
+  notes: ["המים הם משחקון: נכנסים ויוצאים בכל רגע, ותמיד יש דרך חזרה", "דאסי שמה לב למילים שחוזרות אצלך, ושואלת פעם אחת אם הן חשובות", "מה שאמרת לה משפיע על מה שהיא מציעה, ומסתנכרן בין המכשירים שלך", "אפשר להרשות לדאסי להשתמש במה שאישרת במראה. זה כבוי עד שתדליק ב־NBZ"],
   hosted: true,             // true on the real address: turns on offline + home-screen support
   owner: 'seecer.2222@gmail.com',  // whose Drive receives testers' shared journals
   ai: 'https://api.dasee.me',   // the small middleman that asks Claude (Cloudflare Worker)

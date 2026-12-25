@@ -74,6 +74,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffc145;outline-offse
 .stats div{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
 .stats small{color:var(--mut)}
 .perm{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0;min-height:48px}
+.perm .chip{flex:none;white-space:nowrap}
 .perm small{color:var(--mut);display:block}
 .part{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
 .part.off{opacity:.4}
@@ -276,6 +277,7 @@ body.inj .stage{display:none}
 <script>window.DASE_CFG=window.DASE_CFG||{}</script>
 <script src="config.js"></script>
 <script src="glow.js"></script>
+<script src="know.js"></script>
 <script src="lead.js"></script>
 <style>#glowBar{z-index:4!important;bottom:calc(46px + env(safe-area-inset-bottom))!important}</style>
 <script src="ds.js"></script>
@@ -1175,7 +1177,7 @@ addEventListener('pointerup',()=>{padOn=false});
 const NK='dase_nbz_v1';
 function loadN(){try{const n=JSON.parse(localStorage.getItem(NK)||'null');if(n)return n}catch(_){}return{perm:{journey:false,names:true,sensitive:false},log:[],imports:[],aiStyle:{}}}
 function saveN(n){try{DS.set(NK,JSON.stringify(n))}catch(_){}}
-const PERM=[['journey','המילים שבחרתי במשחק','עוזר לבינה להבין את היום שלך'],['names','שמות הפריטים שכבר במראה','עוזר למזג בין בינות. בלי פרטים, רק שמות'],['sensitive','עובדות רגישות','בריאות, כסף, משפחה, קשרים. כבוי כברירת מחדל']];
+const PERM=[['journey','המילים שבחרתי במשחק','עוזר לבינה להבין את היום שלך'],['names','שמות הפריטים שכבר במראה','עוזר למזג בין בינות. בלי פרטים, רק שמות'],['mirror','מה שאישרתי במראה, לדאסי','כדי שתציע כיוונים שמתאימים לך. רק מה שסימנת נכון, בלי דברים רגישים. נשלח בלי לשאול בכל פעם, ונרשם כאן. כבוי כברירת מחדל'],['sensitive','עובדות רגישות','בריאות, כסף, משפחה, קשרים. כבוי כברירת מחדל']];
 const FIND=[[/[\w.+-]+@[\w-]+\.[\w.]+/g,'מייל'],[/(?:\+?972[-\s]?|0)(?:[2-9]\d?)[-\s]?\d{3}[-\s]?\d{4}/g,'טלפון'],[/\b\d{9}\b/g,'מספר מזהה'],[/\b(?:\d[ -]?){13,19}\b/g,'מספר כרטיס'],[/https?:\/\/\S+/g,'קישור']];
 function scan(t){const out=[];FIND.forEach(([re,l])=>{(t.match(re)||[]).forEach(m=>out.push([l,m]))});return out}
 let G=null;
@@ -1212,7 +1214,7 @@ function quality(n){const ps=n.items.filter(x=>x.kind==='pattern');const iss=[];
  const fr=ps.filter(x=>/friction|קושי/.test(x.cat||'')).length;if(ps.length&&fr<2){s-=10;iss.push('מעט קשיים, אולי מחמיא מדי')}
  return{score:Math.max(0,s),iss}}
 // NBZ screen
-let nAdv=false;const CL={base:'הבקשה',journey:'מילים מהמשחק',names:'שמות מהמראה',sensitive:'רגיש'};
+let nAdv=false;const CL={base:'הבקשה',journey:'מילים מהמשחק',names:'שמות מהמראה',mirror:'מה שאישרת',sensitive:'רגיש'};
 function renderN(){const n=loadN();const p=loadP();const out=n.log.length,masked=n.log.reduce((a,l)=>a+(l.masked||0),0),kept=n.log.reduce((a,l)=>a+(l.exc||[]).length,0);
  let h=`<div class="stats"><div><div class="big">${out}</div><small>פעמים שמידע יצא</small></div><div><div class="big">${masked}</div><small>פרטים מזהים שהוסתרו</small></div><div><div class="big">${kept}</div><small>חלקים שנשארו אצלך</small></div></div>`;
  h+=`<div class="sec">מה מותר לצאת לבינות</div>`+PERM.map(([k,l,d])=>`<div class="perm"><div>${l}<small>${d}</small></div><button class="chip" data-pm="${k}" aria-pressed="${!!n.perm[k]}">${n.perm[k]?'מותר':'לא מותר'}</button></div>`).join('');
@@ -1580,7 +1582,7 @@ function afterGate(){try{const D=window.__dase||{};const seed=window.Lead&&local
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','lead.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','lead.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1645,7 +1647,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  meet:e=>'מפגש ראשון: דמות '+(e.lang||'')+(e.kept?' ('+e.kept+')':''),open_show:e=>'הוצעו מילים מהמפגש ('+(e.src==='ai'?'מהבינה':'מקומי')+')',open_pick:e=>'בחרת מילה מהמפגש ('+(e.src==='ai'?'של הבינה':'מקומית')+'), מקום '+(e.at+1),
  lang:e=>'החלפת שפת דמות: '+(['נימים','נוזלית','קווית','ריאלית'][e.l]||e.l),ver_save:()=>'שמרת גרסה של הדמות',ver_load:()=>'טענת גרסה של הדמות',upd_start:e=>'התחיל עדכון ל-'+e.to,upd_done:e=>'עודכן מ-'+e.from+' ל-'+e.v,
  surprise:e=>'הופיעה הפתעה ('+({old:'מילה ישנה',contra:'סתירה',world:'עולם שלא ביקרת'}[e.k]||e.k)+')',surprise_go:()=>'נכנסת להפתעה',
- worlds:()=>'נפתחו העולמות',world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',water:'המים'}[e.g]||e.g),lead_go:e=>'הלכת עם כיוון של דאסי: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',journey:'מסע',water:'המים'}[e.w]||e.w),
+ worlds:()=>'נפתחו העולמות',know_ask:e=>'דאסי שאלה על מילה שחזרה '+(e.n||'')+' פעמים',know_say:e=>'ענית לדאסי: '+({yes:'כן',no:'לא',later:'לא עכשיו'}[e.a]||''),world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',water:'המים'}[e.g]||e.g),lead_go:e=>'הלכת עם כיוון של דאסי: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',journey:'מסע',water:'המים'}[e.w]||e.w),
  ai:e=>'פנייה לדאסי ('+({next:'מסע',end:'סיום מסע',open:'מילים ראשונות',door:'שאל את דאסי',talk:'שיחה',round:'סיבוב בועות',tiles:'אריחים',insight:'סיכום בועות',topic:'נושא חדש',game:'עולם',lead:'כיוונים'}[e.k||e.ph]||e.ph)+'): '+(e.ms/1000).toFixed(1)+' שנ׳'+(e.usd!=null?', '+(e.usd*100).toFixed(1)+' סנט':'')+(e.ok?'':' · לא הגיעה תשובה')+(e.cut?' · נקטעה':''),
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),

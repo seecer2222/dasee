@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
+<link rel="icon" href="icon-192.png">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>דאסי - DaSE|e · מפגש ראשון</title>
@@ -1638,8 +1639,10 @@
         pushRawLog(`theme -> ${lite ? 'light' : 'dark'}`);
       });
       const nextBtn = document.getElementById('nextBtn');
-      // back to the water, any time (meet.html?again=1): DaSE comes with the colour and temper of the figure you chose, and there is a way home
-      const AGAIN = /[?&]again=1/.test(location.search);
+      // the water is a game of its own. Whoever already has a figure always gets the game, whatever address brought them here (0.2.7):
+      // DaSE comes with the colour and temper of that figure, and nothing leads back to shaping it. The way home is on every screen.
+      let HASFIG = false; try { HASFIG = !!(JSON.parse(localStorage.getItem('dase_character') || 'null') || {}).final; } catch (_) {}
+      const AGAIN = HASFIG || /[?&]again=1/.test(location.search);
       if (AGAIN) {
         try {
           const f = (JSON.parse(localStorage.getItem('dase_character') || 'null') || {}).final;
@@ -1650,12 +1653,15 @@
             dase.mode = (+f.SP || 0) + (+f.TU || 0) > 0.9 ? 'curious' : 'quiet';
           }
         } catch (_) {}
+      }
+      {
         const h = document.createElement('a'); h.id = 'homeLink'; h.href = 'index.html'; h.textContent = '‹ דאסי'; h.setAttribute('aria-label', 'חזרה לבית');
-        h.style.cssText = 'position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;font:14px Heebo,system-ui,sans-serif;color:inherit;opacity:.75;text-decoration:none;border:1px solid rgba(128,128,128,.4);border-radius:18px;padding:7px 13px;background:rgba(127,127,127,.12)';
+        h.style.cssText = 'position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;font:14px Heebo,system-ui,sans-serif;color:inherit;opacity:.75;text-decoration:none;border:1px solid rgba(128,128,128,.4);border-radius:18px;padding:7px 13px;background:rgba(127,127,127,.12)';
         document.body.appendChild(h);
+        h.addEventListener('click', () => { if (AGAIN && session.initialLatencyMs !== null) keepWater(); });
       }
       let tunedAt = 0;
-      function finishMeeting() {
+      function keepWater() { // one record of this time in the water
         const m = computeSummaryMetrics();
         const record = { id: session.id, createdAt: new Date().toISOString(), theme: lite ? 'light' : 'dark', daseMode: dase.mode, metrics: m };
         try {
@@ -1665,6 +1671,10 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(-12)));
         } catch (_) {}
         populateBaselineSelect();
+        return record;
+      }
+      function finishMeeting() {
+        const record = keepWater();
         nextBtn.classList.remove('visible');
         if (AGAIN) { location.href = 'index.html'; return; }
         if (!(window.__startCharacter && window.__startCharacter(record))) document.getElementById('endCard').classList.add('on');
@@ -1704,7 +1714,7 @@
         { const el = now - session.startTime, idleN = session.lastActionEndTime ? now - session.lastActionEndTime : 0;
           const met = (session.echoes >= 1 ? 1 : 0) + (session.leads >= 1 ? 1 : 0) + (session.mimics >= 1 ? 1 : 0) + (session.daseHolds >= 1 ? 1 : 0);
           const enough = (tunedAt && session.stage >= 3 && now - tunedAt > 2500) || (el > 60000 && met >= 2) || el > 120000;
-          if (enough && !pointer.active && !tuningActive && idleN > 1500) nextBtn.classList.add('visible'); }
+          if (enough && !AGAIN && !pointer.active && !tuningActive && idleN > 1500) nextBtn.classList.add('visible'); }
         if (window.__waterPaused) { requestAnimationFrame(animate); return; }
         runTunerDemo(now);
         updateDase(now, dt);

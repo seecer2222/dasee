@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   const LS = G.localStorage;
-  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync' };
+  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync' };
   const SYNCED = new Set(Object.values(KEYS));
   const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near', 'Q'];
   const look = r => { if (!r) return null; const o = Object.assign({}, r); LOCAL_RING.forEach(k => delete o[k]); return o; };
@@ -88,6 +88,13 @@
     Object.entries((B && B.devs) || {}).forEach(([k, x]) => { if (x && (!d[k] || (x.t || 0) > (d[k].t || 0))) d[k] = x; });
     return Object.keys(d).length ? { devs: d } : null;
   }
+  // what the user said about things DaSE noticed: joined by id. A "forget" removes the words of that thing everywhere
+  function mergeKnow(A, B) {
+    const ev = uniq(((A && A.events) || []).concat((B && B.events) || []).filter(e => e && e.id && e.card), e => e.id).sort((x, y) => (x.t || 0) - (y.t || 0) || (x.id < y.id ? -1 : 1));
+    const dead = new Map(); ev.forEach(e => { if (e.type === 'forget') dead.set(e.card, Math.max(dead.get(e.card) || 0, e.t || 0)); });
+    const l = ev.filter(e => e.type === 'forget' || !dead.has(e.card) || (e.t || 0) > dead.get(e.card)).slice(-1500);
+    return l.length ? { events: l } : null;
+  }
   // snapshot = {v, dev, at, meta, docs:{ring, journeys, profile, nbz}}
   function mergeSnap(L, R) {
     const lm = L.meta || {}, rm = R.meta || {}, out = { meta: Object.assign({}, lm), docs: {} };
@@ -98,10 +105,11 @@
     out.docs.profile = mergeProfile(ld.profile, rdc.profile);
     out.docs.nbz = mergeNbz(ld.nbz, rdc.nbz);
     out.docs.glow = mergeGlow(ld.glow, rdc.glow);
+    out.docs.know = mergeKnow(ld.know, rdc.know);
     return out;
   }
   function localSnap() {
-    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null) } };
+    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null) } };
   }
   function applySnap(m) { // raw writes, keep stamps as they are
     const before = JSON.stringify(localSnap().docs);
@@ -110,7 +118,9 @@
     if (m.docs.profile) wr(KEYS.profile, m.docs.profile);
     if (m.docs.nbz) wr(KEYS.nbz, m.docs.nbz);
     if (m.docs.glow) { wr(KEYS.glow, m.docs.glow); try { G.Glow && G.Glow.refresh(); } catch (_) {} }
+    if (m.docs.know) wr(KEYS.know, m.docs.know);
     wr('dase_meta', m.meta);
+    try { G.Know && G.Know.refresh(); } catch (_) {}
     return before !== JSON.stringify(localSnap().docs);
   }
 
