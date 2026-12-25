@@ -180,6 +180,7 @@ body.inj .stage{display:none}
   <div id="review"></div>
  </div>
  <div id="mView" hidden>
+  <div id="ixmap"></div>
   <div id="plist"></div>
  </div>
  <p style="color:var(--mut);font-size:13px">מה שיוצא החוצה: רק מה שאתה מעתיק בעצמך. המראה נשמרת רק בטלפון הזה.</p>
@@ -278,6 +279,7 @@ body.inj .stage{display:none}
 <script src="config.js"></script>
 <script src="glow.js"></script>
 <script src="know.js"></script>
+<script src="acts.js"></script>
 <script src="lead.js"></script>
 <style>#glowBar{z-index:4!important;bottom:calc(46px + env(safe-area-inset-bottom))!important}</style>
 <script src="ds.js"></script>
@@ -1015,7 +1017,7 @@ $('mc1').onclick=()=>{const c=consult(true);DS.log('m_copy',{m:1,rid:c.rid});gat
 $('mc2').onclick=()=>{const c=consult();DS.log('m_copy',{m:2,rid:c.rid});gate('הודעה 2: בניית פרופיל',msg2Parts(),null,c.rid+'-2')};
 const showPrompts=()=>{const c=consult();$('mprompt').value='הודעה 1:\n'+MSG1F(c)+'\n\n— — —\n\nהודעה 2:\n'+msg2()};
 
-function openMirror(){MP.classList.add('on');showPrompts();tab(loadP().items.length?'V':'B')}
+function openMirror(){MP.classList.add('on');showPrompts();tab(loadP().items.length?'V':'B');window.DMap&&DMap.draw()}
 $('mclose').onclick=()=>MP.classList.remove('on');
 function tab(w){$('mBuild').hidden=w!=='B';$('mView').hidden=w!=='V';$('mtabB').setAttribute('aria-pressed',w==='B');$('mtabV').setAttribute('aria-pressed',w==='V');if(w==='V')renderP()}
 $('mtabB').onclick=()=>tab('B');$('mtabV').onclick=()=>tab('V');
@@ -1508,7 +1510,7 @@ function render(){const st=DS.status(),e=DS.enc.state();
  else{h=`<p style="margin:4px 0">כבויה. אפשר להצפין את מה שנשמר בדרייב. תקבל קוד שחזור, והשמירה עליו תהיה באחריותך.</p><div class="row">${btn('aon','הפעל הצפנה')}</div>`}
  $('aenc').innerHTML=h;
  $('ainst').innerHTML=standalone()?'<small>DaSE מותקנת במכשיר הזה ✓</small>':inst?`<small>אפשר להוסיף את DaSE למסך הבית, ואז היא נפתחת כמו אפליקציה.</small><div class="row" style="margin-top:8px">${btn('ainstall','הוסף למסך הבית',1)}</div>`:iOS?'<small>באייפון: לחץ על כפתור השיתוף בספארי, ואז "הוסף למסך הבית".</small>':'<small>בכרום: תפריט שלוש הנקודות, ואז "הוסף למסך הבית" או "התקן אפליקציה".</small>';
- {const c=DS.tl.get(),own=DS.isOwner();$('atl').innerHTML=(own?'<small>אתה יובל: היומן שלך נשמר אצלך, והניתוח שלו זמין.</small>':c===true?'<small>היומן משותף עם יובל, בלי מה שכתבת או בחרת.</small>':'<small>היומן נשמר רק אצלך.</small>')+'<div class="row" style="margin-top:8px">'+btn('alog','היומן שלי')+(own?'':btn('atlt',c===true?'הפסק לשתף':'שתף עם יובל'))+'</div>'}
+ {const c=DS.tl.get(),own=DS.isOwner();$('atl').innerHTML=(own?'<small>אתה יובל: היומן שלך נשמר אצלך, והניתוח שלו זמין.</small>':c===true?'<small>היומן משותף עם יובל, בלי מה שכתבת או בחרת.</small>':'<small>היומן נשמר רק אצלך.</small>')+'<div class="row" style="margin-top:8px">'+btn('alog','היומן שלי')+(own?btn('acrea','חדר היוצר',1):btn('atlt',c===true?'הפסק לשתף':'שתף עם יובל'))+'</div>'}
  $('adev').textContent='מזהה מכשיר: '+DS.dev+(CFG.version?' · גרסה '+CFG.version:'');
  const pr=$('proto');if(pr)pr.textContent='אב טיפוס · '+(st.linked?'נשמר בטלפון ובדרייב שלך':'כל מה שנאסף נשמר רק בטלפון הזה');
 }
@@ -1534,6 +1536,7 @@ $('acct').addEventListener('click',async e=>{const id=e.target.id;
   else if(DS.tl.get()===true&&st.linked){$('ivmsg').textContent='הבקשה נשלחה ליובל.';DS.sync({interactive:true})}
   else{$('ivmsg').innerHTML='הבקשה נשמרה אצלך. כדי שתגיע ליובל צריך '+(st.linked?'':'להתחבר עם גוגל ו')+'להסכים לשיתוף היומן. <button class="chip" id="ivok">אני מסכים</button>'}}
  if(id==='ivok'){if(!DS.status().linked){if(!(await DS.signIn()))return}DS.tl.set(true);$('ivmsg').textContent='הבקשה נשלחה ליובל.';DS.sync({interactive:true})}
+ if(id==='acrea'){if(!window.Creator)await new Promise(y=>{const c=document.createElement('script');c.src='creator.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Creator){$('acct').classList.remove('on');Creator.open()}else msg('חדר היוצר לא נטען. בדוק את החיבור.')}
  if(id==='atlt'){DS.tl.set(DS.tl.get()!==true);render();DS.sync({interactive:true})}
  if(id==='ainstall'&&inst){inst.prompt();try{await inst.userChoice}catch(_){}inst=null;render()}
 });
@@ -1582,7 +1585,7 @@ function afterGate(){try{const D=window.__dase||{};const seed=window.Lead&&local
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','lead.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','lead.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1647,7 +1650,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  meet:e=>'מפגש ראשון: דמות '+(e.lang||'')+(e.kept?' ('+e.kept+')':''),open_show:e=>'הוצעו מילים מהמפגש ('+(e.src==='ai'?'מהבינה':'מקומי')+')',open_pick:e=>'בחרת מילה מהמפגש ('+(e.src==='ai'?'של הבינה':'מקומית')+'), מקום '+(e.at+1),
  lang:e=>'החלפת שפת דמות: '+(['נימים','נוזלית','קווית','ריאלית'][e.l]||e.l),ver_save:()=>'שמרת גרסה של הדמות',ver_load:()=>'טענת גרסה של הדמות',upd_start:e=>'התחיל עדכון ל-'+e.to,upd_done:e=>'עודכן מ-'+e.from+' ל-'+e.v,
  surprise:e=>'הופיעה הפתעה ('+({old:'מילה ישנה',contra:'סתירה',world:'עולם שלא ביקרת'}[e.k]||e.k)+')',surprise_go:()=>'נכנסת להפתעה',
- worlds:()=>'נפתחו העולמות',know_ask:e=>'דאסי שאלה על מילה שחזרה '+(e.n||'')+' פעמים',know_say:e=>'ענית לדאסי: '+({yes:'כן',no:'לא',later:'לא עכשיו'}[e.a]||''),world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',water:'המים'}[e.g]||e.g),lead_go:e=>'הלכת עם כיוון של דאסי: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',journey:'מסע',water:'המים'}[e.w]||e.w),
+ worlds:()=>'נפתחו העולמות',act:e=>'חלון "'+e.id+'": '+({show:'הופיע',yes:'בוא ננסה',later:'לא עכשיו',never:'לא להציע'}[e.a]||''),ix_copy:e=>'העתקת שאלה לבינה, לאינדקס',ix_apply:e=>e.ok?'הבאת תשובה לאינדקס: '+(e.n||0)+' חדשים':'תשובה לאינדקס שלא נקראה',ix_say:e=>'ענית על משפט באינדקס',know_ask:e=>'דאסי שאלה על מילה שחזרה '+(e.n||'')+' פעמים',know_say:e=>'ענית לדאסי: '+({yes:'כן',no:'לא',later:'לא עכשיו'}[e.a]||''),world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',water:'המים'}[e.g]||e.g),lead_go:e=>'הלכת עם כיוון של דאסי: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',journey:'מסע',water:'המים'}[e.w]||e.w),
  ai:e=>'פנייה לדאסי ('+({next:'מסע',end:'סיום מסע',open:'מילים ראשונות',door:'שאל את דאסי',talk:'שיחה',round:'סיבוב בועות',tiles:'אריחים',insight:'סיכום בועות',topic:'נושא חדש',game:'עולם',lead:'כיוונים'}[e.k||e.ph]||e.ph)+'): '+(e.ms/1000).toFixed(1)+' שנ׳'+(e.usd!=null?', '+(e.usd*100).toFixed(1)+' סנט':'')+(e.ok?'':' · לא הגיעה תשובה')+(e.cut?' · נקטעה':''),
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
@@ -1666,6 +1669,7 @@ $('jlraw').onclick=()=>{raw=!raw;$('jlraw').textContent=raw?'במילים':'כמ
 window.DASE_LOGVIEW=openLog;
 })();
 </script>
+<script src="map.js"></script>
 
 </body>
 </html>

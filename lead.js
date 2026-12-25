@@ -126,7 +126,7 @@
         cards(c, list, ctx.at); });
     };
     if (!ctx.noAi) w.appendChild(slider(draw));
-    draw(); if (ctx.at === 'end' && !ctx.noAi) setTimeout(function () { askBack(w); }, 900);
+    draw(); if (ctx.at === 'end' && !ctx.noAi) setTimeout(function () { (window.Acts ? window.Acts.at('end') : Promise.resolve(false)).then(function (shown) { if (!shown) askBack(w); }, function () { askBack(w); }); }, 900);
     return w;
   }
   window.Lead = { take: take, go: go, block: block, cards: cards, clean: clean, slider: slider, free: free, local: local };

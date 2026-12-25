@@ -73,7 +73,7 @@
         c.claims.push({ ev: e.id, snap: e.snap, ai: d.ai, t: e.t, value: d.value, conf: d.conf, origin: d.origin, quote: d.quote, said_at: d.said_at, link: d.link });
         c.sensitive = c.sensitive || !!d.sensitive; c.intimate = c.intimate || !!d.intimate;
         if (d.about && d.about !== 'me') c.about = d.about; if (d.when) c.when = d.when;
-        ['text', 'evidence', 'falsifier', 'trigger', 'cost', 'cat', 'topic', 'a', 'b', 'extra'].forEach(function (k) { if (!c[k] && d[k]) c[k] = d[k]; });
+        if (d.area) c.area = d.area; ['text', 'evidence', 'falsifier', 'trigger', 'cost', 'cat', 'topic', 'a', 'b', 'extra'].forEach(function (k) { if (!c[k] && d[k]) c[k] = d[k]; });
       } else if (e.type === 'hint') c.hints.push({ ev: e.id, t: e.t, world: d.world, ref: d.ref, dir: d.dir === -1 ? -1 : 1 });
       else if (e.type === 'say') { c.says.push({ t: e.t, a: d.a, text: d.text || '', value: d.value }); }
     });
@@ -152,7 +152,7 @@
   function put(k, v) { try { if (G.DS && G.DS.set) G.DS.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
   // what the user said is kept twice: in the store, and in a short list that syncs to the user's own Drive with the rest
   function told(evs) { var d = LS(KS, null), l = (d && d.events) || []; var dead = {}; evs.forEach(function (e) { if (e.type === 'forget') dead[e.card] = 1; }); put(KS, { events: l.filter(function (e) { return !dead[e.card]; }).concat(evs).slice(-1500) }); return evs; }
-  function say(card, a, o) { if (['yes', 'no', 'edit', 'past', 'unsure'].indexOf(a) < 0) return Promise.reject(new Error('know: bad answer')); o = o || {}; return serial(function () { return add(told([{ id: uid(), t: now(), type: 'say', card: card, data: { a: a, text: str(o.text, 90), value: o.value } }])).then(noWords); }); }
+  function say(card, a, o) { if (['yes', 'no', 'edit', 'past', 'unsure'].indexOf(a) < 0) return Promise.reject(new Error('know: bad answer')); o = o || {}; return serial(function () { return add(told([{ id: uid(), t: now(), type: 'say', card: card, data: { a: a, text: str(o.text, 160), value: o.value } }])).then(noWords); }); }
   function hint(card, world, ref, dir) { return serial(function () { return add([{ id: uid(), t: now(), type: 'hint', card: card, data: { world: str(world, 20), ref: str(ref, 60), dir: dir === -1 ? -1 : 1 } }]); }); }
   function own(kind, name, o) { o = o || {}; var id = cardId(kind, name), t = now(); return serial(function () { return add(told([{ id: uid(), t: t, type: 'claim', card: id, data: Object.assign({ kind: kind, name: str(name, 90), ai: 'me', origin: 'explicit', conf: 3 }, o) }, { id: uid(), t: t + 1, type: 'say', card: id, data: { a: 'yes' } }])).then(function () { return id; }); }); }
   function forget(card) { // really removes the words: its events and the raw answers that held it. Only the empty id stays, so it does not return.
@@ -214,7 +214,47 @@
       var a = { confirmed: 'yes', corrected: 'edit', rejected: 'no' }[x.state];
       if (a) evs.push({ id: 'm.' + x.id + '.say', t: t + 1, type: 'say', card: id, data: { a: a, text: '', value: a === 'edit' ? x.value : undefined } });
     });
+    // "how to talk to me" and "what annoys me", as the AIs already answered: guesses for the index
+    ((p && p.dna) || []).forEach(function (x, i) {
+      [['lens', 'what_works'], ['shut', 'what_annoys']].forEach(function (q) { pieces(x && x[q[1]]).forEach(function (w, k) { evs.push(ixEvent('m.dna.' + i + q[0] + k, 1, q[0], w, { ai: str(x.ai, 40) || 'AI', origin: 'inferred', conf: 2 })); }); });
+    });
     return evs;
+  }
+  // ---------- the index: not who the person is, but how they see the world. Five places, each made of guesses until the person says so ----------
+  var AREAS = ['lens', 'shut', 'belief', 'words', 'now'];
+  var pieces = function (t) { return str(t, 600).replace(/[.]+$/, '').split(/\s*[,،;]\s*/).map(function (w) { return w.trim(); }).filter(function (w) { return w.length > 2 && w.length < 90; }).slice(0, 6); };
+  var ixId = function (area, text) { return cardId('index:' + area, text); };
+  function ixEvent(id, t, area, text, d) { return { id: id, t: t, type: 'claim', card: ixId(area, text), data: Object.assign({ kind: 'index', area: area, name: str(text, 160), about: 'me' }, d) }; }
+  var areaOf = function (c) { return c.area || (c.kind === 'word' ? 'words' : c.kind === 'loop' ? 'now' : c.kind === 'pattern' && c.cat === 'thinking' ? 'lens' : ''); };
+  function map() { // what is shown, and what is still missing
+    return all('cards').then(function (l) {
+      var m = {}, t = now(), rank = function (c) { return c.state === 'repeat' ? 0 : 1; };
+      AREAS.forEach(function (a) { m[a] = { known: [], guess: [] }; });
+      l.forEach(function (c) { var a = areaOf(c); if (!a || c.intimate || c.about !== 'me' || c.state === 'wrong' || c.state === 'past') return;
+        if (a === 'words' && c.kind === 'word' && !isKnown(c) && c.plus < 3) return; // one or two choices in a game say nothing yet
+        c.old = a === 'now' && t - Math.max(c.said || 0, c.last || 0) > 21 * DAY; if (c.old) return;
+        (isKnown(c) ? m[a].known : m[a].guess).push(c); });
+      AREAS.forEach(function (a) { m[a].known.sort(function (x, y) { return y.said - x.said || (x.id < y.id ? -1 : 1); }); m[a].guess.sort(function (x, y) { return rank(x) - rank(y) || y.last - x.last || (x.id < y.id ? -1 : 1); }); });
+      return m; });
+  }
+  // what would sharpen the map most. Something waiting for the person's own answer is not a gap: they come before any AI
+  function gap(done) {
+    return map().then(function (m) {
+      var best = null; done = done || {};
+      AREAS.forEach(function (a, i) { var k = m[a].known.length, g = m[a].guess.length, s = !k && !g ? 3 : k && k < 3 && !g ? 2 : k >= 3 && !g ? 1 : 0; if (done[a] && now() - done[a] < 7 * DAY) s = 0;
+        if (s && (!best || s > best.s)) best = { area: a, s: s, level: k ? 2 : 1, known: m[a].known.map(function (c) { return c.name; }).slice(0, 5) }; });
+      if (best) { var top = AREAS.filter(function (a) { return a !== best.area && m[a].known.length; }).sort(function (x, y) { return m[y].known.length - m[x].known.length; })[0]; best.strong = top || ''; }
+      return best; });
+  }
+  function learn(j, ai) { // an AI's answer about one place in the index
+    return serial(function () {
+      var area = AREAS.indexOf(j && j.area) >= 0 ? j.area : null, t = now(), res = { added: 0, same: 0 }; if (!area) return Promise.reject(new Error('area'));
+      return all('events').then(function (old) {
+        var g = graves(old), cs = build(old).filter(function (c) { return areaOf(c) === area; }), evs = [];
+        (Array.isArray(j.items) ? j.items : []).slice(0, 5).forEach(function (x) { var w = str(x && x.text, 160); if (w.length < 3 || x.when === 'past') return;
+          var id = ixId(area, w), hit = cs.filter(function (c) { return c.id === id || sim(c.name, w) >= .75; })[0]; if (g.shut(id)) return; if (hit) { id = hit.id; res.same++; } else { res.added++; cs.push({ id: id, name: w, kind: 'index', area: area }); }
+          evs.push({ id: 'x.' + hash(ai + '|' + area + '|' + w), t: t, type: 'claim', card: id, data: { kind: 'index', area: area, name: w, ai: str(ai, 40) || 'AI', origin: str(x.said, 12), conf: Math.max(1, Math.min(3, Math.round(+x.confidence || 1))), quote: str(x.quote, 200), said_at: str(x.said_at, 20), falsifier: str(x.falsifier), sensitive: !!x.sensitive, about: 'me' } }); });
+        return add(told(evs)).then(function () { return res; }); }); });
   }
   function gameEvents(js) {
     var evs = [], seen = {};
@@ -256,5 +296,5 @@
   }
   function keep() { var s = G.navigator && G.navigator.storage; return s && s.persist ? s.persist() : Promise.resolve(false); }
 
-  G.Know = { ingest: ingest, claims: claims, say: say, hint: hint, own: own, forget: forget, wipe: wipe, cards: cards, where: where, toAsk: toAsk, context: context, compare: compare, snaps: snaps, out: out, join: join, refresh: refresh, sources: sources, askWord: askWord, forLead: forLead, room: room, keep: keep, _build: build, _recheck: recheck };
+  G.Know = { ingest: ingest, claims: claims, say: say, hint: hint, own: own, forget: forget, wipe: wipe, cards: cards, where: where, toAsk: toAsk, context: context, compare: compare, snaps: snaps, out: out, join: join, refresh: refresh, sources: sources, askWord: askWord, forLead: forLead, map: map, gap: gap, learn: learn, AREAS: AREAS, room: room, keep: keep, _build: build, _recheck: recheck };
 })(typeof window !== 'undefined' ? window : globalThis);

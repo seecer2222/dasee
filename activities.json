@@ -1,0 +1,4 @@
+{"v":1,"list":[
+{"id":"ask-ai-1","from":"dase","title":"","text":"יש בינה שאתה מדבר איתה הרבה? היא כבר יודעת עליך דברים. אפשר להביא אותם לכאן, ואתה מחליט מה נשאר.","yes":"בוא ננסה","glow":1,"when":{"at":"end","worlds":5,"asked":false},"do":"ask"},
+{"id":"ask-gap","from":"dase","title":"","text":"@gap","yes":"לשאול אותה","glow":1,"when":{"at":"end","worlds":5,"asked":true,"gap":true},"again":4,"do":"ask"}
+]}
