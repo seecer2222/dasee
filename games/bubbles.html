@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="icon" href="../icon-192.png">
-<script src="../config.js"></script>
+<script src="../shell.js"></script><script src="../config.js"></script>
 <script src="../know.js"></script><script src="../acts.js"></script><script src="../lead.js"></script><script src="shim.js"></script><script src="../glow.js"></script>
 
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -11,14 +11,17 @@
 <meta name="claude:search" content="משחק בחירה בתלת מימד לטלפון: עשרות אפשרויות צבעוניות לפי קטבים על ספירה אחת גדולה, בוחרים מה כן ומוחקים מה לא, ובינה בונה את הסט הבא לעומק או לרוחב עד שמגיעים לדיוק. נושאים כמו איך אני מרגיש, מה בא לי לעשות היום, מה להכין לצהריים ומה אני מחפש בקשר, עם ניצוצות, שילוב אפשרויות, זיכרון בין משחקים ותובנה בסוף.">
 
 <style>
-:root{color-scheme:dark;--bg:#07071a;--ink:#f2f3ff;--mute:rgba(225,230,255,.62);--line:rgba(220,228,255,.16);--glass:rgba(16,16,40,.82);--gold:#ffd166;--pink:#ff6fae;--cyan:#4fd8ff;--lime:#b7f36b}
+:root{color-scheme:dark;--bg:#07071a;--ink:#f2f3ff;--mute:rgba(225,230,255,.62);--line:rgba(220,228,255,.16);--glass:rgba(var(--g),.82);--gold:#ffd166;--pink:#ff6fae;--cyan:#4fd8ff;--lime:#b7f36b}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,"Segoe UI","Arial Hebrew",Arial,sans-serif;overscroll-behavior:none}
-button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.07);border-radius:999px;padding:10px 14px;min-height:44px;font-size:15px;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:rgba(var(--w),.07);border-radius:999px;padding:10px 14px;min-height:44px;font-size:15px;touch-action:manipulation}
 button:disabled{opacity:.4}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .on{background:rgba(255,209,102,.2)!important;border-color:var(--gold)!important;color:#fff3d1!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>:root{--h1:#1c1b29}.top{top:calc(48px + env(safe-area-inset-top))!important}.top>.row{display:none!important}#d5bar .ttl{font-size:15px;font-weight:500;line-height:1.2;text-align:center;cursor:pointer;min-width:0}#d5bar .ttl span,#d5bar .ttl small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#d5bar .ttl small{font-size:12px}#glowBar{right:auto!important;left:10px!important;bottom:calc(80px + env(safe-area-inset-bottom))!important}#hint{bottom:calc(126px + env(safe-area-inset-bottom))!important}#toneChip{pointer-events:auto;align-self:center;margin:4px auto 0!important}body:has(#home:not([style*="none"])) #d5bar .ttl{visibility:hidden}
+#home{padding-top:calc(56px + env(safe-area-inset-top))!important}#home a[href="../"]{display:none}#flat{top:calc(112px + env(safe-area-inset-top))!important}#swipe{top:calc(100px + env(safe-area-inset-top))!important}#calibV{padding-top:calc(60px + env(safe-area-inset-top))!important}
 </style>
 </head>
 <body>
@@ -78,7 +81,7 @@ function setLang(l){try{localStorage.setItem('bub_lang',JSON.stringify(l))}catch
 .pk{border-radius:22px;padding:16px 14px;min-height:126px;text-align:start;display:flex;flex-direction:column;justify-content:space-between;border:0;font-size:17px;font-weight:500;color:#fff}
 .pk small{font-size:13px;font-weight:400;opacity:.9;display:block;margin-top:4px}
 .pk i{font-style:normal;font-size:28px;line-height:1}
-.own{background:rgba(255,255,255,.06)!important;border:1px dashed rgba(255,255,255,.35)!important}
+.own{background:rgba(var(--w),.06)!important;border:1px dashed rgba(var(--w),.35)!important}
 .wallet{display:inline-flex;align-items:center;gap:6px;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.45);border-radius:999px;padding:5px 12px;font-size:15px;color:#ffe7a8}
 #aiState{font-size:13px;color:var(--mute);margin-top:6px}
 </style>
@@ -109,7 +112,7 @@ function setLang(l){try{localStorage.setItem('bub_lang',JSON.stringify(l))}catch
 .poles span{flex:none;font-size:12px;border-radius:999px;padding:3px 10px;border:1px solid}
 #toast{position:fixed;top:68px;left:50%;transform:translateX(-50%);background:rgba(30,22,60,.94);border:1px solid rgba(255,209,102,.5);border-radius:999px;padding:8px 16px;font-size:15px;opacity:0;transition:opacity .3s;z-index:60;pointer-events:none;white-space:nowrap}
 #chip{position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:4;background:rgba(60,18,48,.8);border:1px solid rgba(255,111,174,.5);color:#ffd2e6;border-radius:999px;padding:5px 12px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
-#hint{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:4;color:var(--ink);background:rgba(16,16,40,.6);border-radius:14px;padding:6px 12px;font-size:14px;text-align:center;width:min(92vw,460px);pointer-events:none;transition:opacity .5s}
+#hint{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:4;color:var(--ink);background:rgba(var(--g),.6);border-radius:14px;padding:6px 12px;font-size:14px;text-align:center;width:min(92vw,460px);pointer-events:none;transition:opacity .5s}
 #busy{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:55;display:none;place-items:center;background:rgba(7,7,26,.45);pointer-events:none}
 #busy div{background:rgba(30,22,70,.92);border:1px solid rgba(160,140,255,.5);border-radius:20px;padding:14px 20px;font-size:16px;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.6}}
@@ -119,7 +122,7 @@ function setLang(l){try{localStorage.setItem('bub_lang',JSON.stringify(l))}catch
 <div id="flat"></div>
 <style>
 #swipe{position:fixed;top:64px;right:0;bottom:84px;left:0;inset:64px 0 84px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:10px}
-.card{width:min(82vw,340px);height:min(42vh,320px);border-radius:28px;display:grid;place-items:center;text-align:center;padding:20px;font-size:clamp(26px,7vw,36px);font-weight:500;color:#fff;touch-action:none;user-select:none;position:relative;border:1px solid rgba(255,255,255,.25);text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.card{width:min(82vw,340px);height:min(42vh,320px);border-radius:28px;display:grid;place-items:center;text-align:center;padding:20px;font-size:clamp(26px,7vw,36px);font-weight:500;color:#fff;touch-action:none;user-select:none;position:relative;border:1px solid rgba(var(--w),.25);text-shadow:0 2px 10px rgba(0,0,0,.5)}
 .card small{position:absolute;top:14px;left:0;right:0;inset-inline:0;font-size:13px;font-weight:400;opacity:.85}
 .card .tag{position:absolute;bottom:14px;left:0;right:0;inset-inline:0;font-size:13px;font-weight:400;opacity:.85}
 .sbtn{display:flex;gap:14px}.sbtn button{width:64px;height:64px;font-size:24px;padding:0}
@@ -154,7 +157,7 @@ function setLang(l){try{localStorage.setItem('bub_lang',JSON.stringify(l))}catch
 #next{background:linear-gradient(90deg,#5b3cff,#b14bff);border:0;font-weight:500}
 #done{background:rgba(255,209,102,.16);border-color:rgba(255,209,102,.5)}
 .cap{font-size:12px;color:var(--mute);text-align:center;line-height:1.35}
-.dir{display:flex;gap:4px;background:rgba(255,255,255,.05);border-radius:16px;padding:3px}
+.dir{display:flex;gap:4px;background:rgba(var(--w),.05);border-radius:16px;padding:3px}
 .dir button{flex:1;border:0;min-height:38px;border-radius:13px;font-size:14px;background:transparent}
 </style>
 <footer class="bar">
@@ -165,22 +168,22 @@ function setLang(l){try{localStorage.setItem('bub_lang',JSON.stringify(l))}catch
 </footer>
 
 <style>
-.sheet{position:fixed;left:0;right:0;inset-inline:0;bottom:0;z-index:50;background:#12102c;border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .35s;max-height:88vh;overflow-y:auto}
+.sheet{position:fixed;left:0;right:0;inset-inline:0;bottom:0;z-index:50;background:var(--c1);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .35s;max-height:88vh;overflow-y:auto}
 .sheet.open{transform:none}
 .sheet h2{margin:0 0 8px;font-size:20px;font-weight:500}
-input{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;color:var(--ink);font:16px Heebo,sans-serif;padding:12px}
+input{width:100%;background:rgba(var(--w),.06);border:1px solid var(--line);border-radius:14px;color:var(--ink);font:16px Heebo,sans-serif;padding:12px}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-.kpi{background:rgba(255,255,255,.05);border-radius:14px;padding:10px}
+.kpi{background:rgba(var(--w),.05);border-radius:14px;padding:10px}
 .kpi b{display:block;font-size:22px;font-weight:500}
 .kpi small{color:var(--mute);font-size:13px}
-.ev{font-size:13px;display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.ev{font-size:13px;display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(var(--w),.06)}
 .ev span:last-child{color:var(--mute);white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.c{border-radius:999px;padding:7px 12px;font-size:14px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.c{border-radius:999px;padding:7px 12px;font-size:14px;border:1px solid var(--line);background:rgba(var(--w),.04)}
 .c.x{text-decoration:line-through;color:rgba(255,200,220,.55);border-color:rgba(255,111,174,.3)}
 .c.sel{background:rgba(255,209,102,.22);border-color:var(--gold);color:#fff3d1}
 .tl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
-.tl div{background:rgba(255,255,255,.05);border-radius:14px;padding:10px;font-size:14px;line-height:1.5}
+.tl div{background:rgba(var(--w),.05);border-radius:14px;padding:10px;font-size:14px;line-height:1.5}
 .tl b{display:block;color:var(--gold);font-weight:500}
 .ins{background:linear-gradient(135deg,rgba(91,60,255,.35),rgba(255,111,174,.25));border-radius:18px;padding:14px;font-size:17px;line-height:1.6;margin:10px 0}
 .warn{background:rgba(255,111,174,.12);border:1px solid rgba(255,111,174,.4);border-radius:12px;padding:10px;font-size:14px;margin:8px 0}
@@ -310,7 +313,7 @@ input{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);b
 .texrow{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
 .texrow button{flex:none;width:72px;min-height:84px;border-radius:16px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:12px;background-size:cover;text-shadow:0 1px 4px #000}
 .texrow button.sel{outline:3px solid var(--gold);outline-offset:1px}
-.sw{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:middle;margin-inline-end:6px;background-size:cover;border:1px solid rgba(255,255,255,.4)}
+.sw{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:middle;margin-inline-end:6px;background-size:cover;border:1px solid rgba(var(--w),.4)}
 </style>
 
 <script src="three.min.js"></script>
@@ -654,7 +657,7 @@ Return ONLY JSON: {"insight":"2-3 short sentences","question":"one open question
  $('finIn').innerHTML=`
  <div class="row"><div style="color:var(--gold);font-size:14px">צילום רגע · ${esc(stamp)} — לא הגדרה שלך<br><span style="color:var(--mute)">${esc(P.t)} · דיוק ${precision}/5 · ${rounds.length} סיבובים</span></div><button class="icon" id="finX" aria-label="סגור">×</button></div>
  <div class="ins">${text}</div>
- <div class="chips">${final.map(i=>`<span class="c" style="background:${texBg(i,.3)};border-color:${css(i.col,.8)};text-shadow:0 1px 4px rgba(0,0,0,.8)">${esc(i.label)}${i.ctx&&i.ctx.length?`<small style="opacity:.75;margin-inline-start:6px">· ${esc(ctxLabels(i).join(', '))}</small>`:''}</span>`).join('')}</div>
+ <div class="chips">${final.map(i=>`<span class="c" style="background:${texBg(i,.3)};border-color:${css(i.col,.8)};text-shadow:var(--sh)">${esc(i.label)}${i.ctx&&i.ctx.length?`<small style="opacity:.75;margin-inline-start:6px">· ${esc(ctxLabels(i).join(', '))}</small>`:''}</span>`).join('')}</div>
  ${again.length?`<div class="warn" style="background:rgba(79,216,255,.1);border-color:rgba(79,216,255,.4)">↺ חזר גם בפעם הקודמת (${esc(prev.d)}): ${esc(again.join(', '))}</div>`:''}
  ${rate>80?'<div class="warn">כמעט כל ההצעות התקבלו. ייתכן שההצעות מובילות במקום להקשיב.</div>':''}
  ${pickDropped.length?`<div class="warn" id="gt" style="background:rgba(79,216,255,.08);border-color:rgba(79,216,255,.35)">בחרת ואז עזבת: <b>${esc(pickDropped[0])}</b>. סתם ניסוח, או שיש שם משהו?<div class="r2" style="margin-top:8px"><button id="gtY">יש בזה משהו</button><button id="gtN">סתם ניסוח</button></div></div>`:''}
@@ -684,7 +687,7 @@ function tex(draw,w=256,h=256){const c=document.createElement('canvas');c.width=
 function init3(){
  if(!window.THREE)return false;
  try{
- const r=new THREE.WebGLRenderer({canvas:c3,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.setClearColor(0x0d0d14);
+ const r=new THREE.WebGLRenderer({canvas:c3,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));const thm=()=>r.setClearColor(document.documentElement.dataset.th==='light'?0xf1eee9:0x0d0d14);thm();addEventListener('dase-theme',()=>{thm();globeDirty=true});
  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,1,6000);
  sc.add(new THREE.AmbientLight(0xc8c6d8,.75));const l1=new THREE.PointLight(0xffe0c0,1.4);l1.position.set(500,700,800);sc.add(l1);const l2=new THREE.PointLight(0xd99aab,.6);l2.position.set(-700,-300,300);sc.add(l2);const l3=new THREE.PointLight(0x9fc3d6,.6);l3.position.set(300,-600,-400);sc.add(l3);
  const world=new THREE.Group();sc.add(world);
@@ -699,7 +702,9 @@ function init3(){
  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xd9c79e,transparent:true,opacity:.3}));world.add(lines);
  T={shell:[shell1,shell2],r,sc,cam,world,geo:new THREE.SphereGeometry(1,32,24),glowTex,ringTex,dotTex,nodes:new Map(),ray:new THREE.Raycaster(),lines};return true}catch(e){return false}
 }
-function labelTex(t){return tex((x,w,h)=>{let fs=52;x.font=FONT(fs);x.direction=DIRC;x.textAlign='center';x.textBaseline='middle';let L=wrap(x,t,w-40);while(L.some(l=>x.measureText(l).width>w-24)&&fs>22){fs-=2;x.font=FONT(fs)}x.shadowColor='rgba(0,0,0,.95)';x.shadowBlur=14;x.fillStyle='#fff';const lh=fs*1.1;L.forEach((l,i)=>x.fillText(l,w/2,h/2+(i-(L.length-1)/2)*lh))},512,256)}
+const LT=()=>document.documentElement.dataset.th==='light';
+addEventListener('dase-theme',()=>{if(T&&T.nodes){T.nodes.forEach(n=>T.world.remove(n.g));T.nodes.clear()}if(P)refreshDom()});
+function labelTex(t,col){const dk=LT()&&col&&(col[0]*.3+col[1]*.59+col[2]*.11)>105;return tex((x,w,h)=>{let fs=LT()?72:52;x.font=FONT(fs);x.direction=DIRC;x.textAlign='center';x.textBaseline='middle';let L=wrap(x,t,w-40);while(L.some(l=>x.measureText(l).width>w-24)&&fs>22){fs-=2;x.font=FONT(fs)}x.shadowColor=dk?'rgba(255,255,255,.9)':'rgba(0,0,0,.95)';x.shadowBlur=14;x.fillStyle=dk?'#14101f':'#fff';const lh=fs*1.1;L.forEach((l,i)=>x.fillText(l,w/2,h/2+(i-(L.length-1)/2)*lh))},512,256)}
 function node(it){
  let n=T.nodes.get(it.id);if(n)return n;const col=new THREE.Color(css(it.col));
  const mat=new THREE.MeshPhysicalMaterial({color:col,emissive:col.clone().multiplyScalar(it.own0?.15:.4),roughness:.14,clearcoat:1,clearcoatRoughness:.1,transparent:true,opacity:.95});
@@ -708,9 +713,9 @@ function node(it){
   const rough={fuzz:.95,velvet:.9,rough:.95,grain:.9,stone:.85,cloud:.8,knot:.8,sticky:.25,glass:.04,metal:.3,smooth:.08}[it.tex];if(rough!=null){mat.roughness=rough;mat.clearcoat=rough>.7?0:1}if(it.tex==='metal')mat.metalness=.7;if(it.tex==='glass')mat.opacity=.8}
  if(relief&&it.tex&&TEXK.has(it.tex)&&!T.geoHi)T.geoHi=new THREE.SphereGeometry(1,96,64);
  const g=new THREE.Group(),m=new THREE.Mesh(relief&&it.tex&&TEXK.has(it.tex)?T.geoHi:T.geo,mat);m.userData.id=it.id;g.add(m);
- const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:T.glowTex,color:col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));g.add(glow);
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:T.glowTex,color:col,transparent:true,blending:LT()?THREE.NormalBlending:THREE.AdditiveBlending,depthWrite:false}));glow.userData.g=1;g.add(glow);
  const ring=new THREE.Sprite(new THREE.SpriteMaterial({map:T.ringTex,transparent:true,depthWrite:false,opacity:0}));g.add(ring);
- const lab=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex(it.disp),transparent:true,depthTest:false,depthWrite:false}));lab.renderOrder=10;g.add(lab);
+ const lab=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex(it.disp,it.col),transparent:true,depthTest:false,depthWrite:false}));lab.renderOrder=10;g.add(lab);
  const dot=new THREE.Sprite(new THREE.SpriteMaterial({map:T.dotTex,transparent:true,depthTest:false,depthWrite:false,opacity:0}));dot.renderOrder=11;g.add(dot);
  T.world.add(g);n={g,m,mat,glow,ring,lab,dot};T.nodes.set(it.id,n);return n;
 }
@@ -787,7 +792,7 @@ function size2(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHei
 function Pj(p){const cy=Math.cos(rotY),sy=Math.sin(rotY);let x=p.x*cy+p.z*sy,z=-p.x*sy+p.z*cy;const cx=Math.cos(rotX),sx=Math.sin(rotX);const y=p.y*cx+z*sx;z=-p.y*sx+z*cx;const f=900/Math.max(220,900-z),b=Math.min(W,H-160)/740*zoom;return{x:W/2+x*f*b,y:64+(H-148)/2+y*f*b,z,f:f*b}}
 function draw2(){
  if(c2.width!==Math.floor(innerWidth*Math.min(devicePixelRatio||1,2))||H!==innerHeight)size2();
- const bg=g2.createRadialGradient(W/2,H*.42,10,W/2,H/2,Math.max(W,H)*.8);bg.addColorStop(0,'#1c1b29');bg.addColorStop(.55,'#111019');bg.addColorStop(1,'#0d0d14');g2.fillStyle=bg;g2.fillRect(0,0,W,H);
+ const bg=g2.createRadialGradient(W/2,H*.42,10,W/2,H/2,Math.max(W,H)*.8);(document.documentElement.dataset.th==='light'?['#fbf9f5','#f4f1ec','#ebe7e0']:['#1c1b29','#111019','#0d0d14']).forEach((c,i)=>bg.addColorStop([0,.55,1][i],c));g2.fillStyle=bg;g2.fillRect(0,0,W,H);
  const C=Pj({x:0,y:0,z:0}),SR=330*C.f,sh=g2.createRadialGradient(C.x-SR*.35,C.y-SR*.4,SR*.05,C.x,C.y,SR);sh.addColorStop(0,'rgba(180,170,255,.16)');sh.addColorStop(.7,'rgba(106,92,255,.06)');sh.addColorStop(1,'rgba(106,92,255,.15)');g2.fillStyle=sh;g2.beginPath();g2.arc(C.x,C.y,SR,0,7);g2.fill();g2.strokeStyle='rgba(170,180,255,.22)';g2.lineWidth=1;g2.stroke();
  proj=items.map(it=>({it,p:Pj(it)}));
  items.forEach(it=>{if(!it.parent||it.gone)return;const a=proj.find(q=>q.it.id===it.parent),b=proj.find(q=>q.it===it);if(!a||a.it.gone)return;g2.strokeStyle=`rgba(255,226,160,${.3*it.o})`;g2.beginPath();g2.moveTo(a.p.x,a.p.y);g2.lineTo(b.p.x,b.p.y);g2.stroke()});
@@ -809,7 +814,7 @@ function pick2(x,y){let best=null;proj.forEach(({it,p})=>{if(it.gone||it.core||i
 function renderFlat(){
  const core=items.filter(i=>i.core&&!i.gone),cur=items.filter(i=>!i.core&&!i.gone&&!i.own0&&!i.hid).sort((a,b)=>(poles[a.pole]||0)-(poles[b.pole]||0)||a.v-b.v);
  flat.innerHTML=(core.length?`<div style="color:var(--mute);font-size:14px">נאסף עד עכשיו</div><div class="chips" style="justify-content:center">${core.map(i=>`<span class="c" style="border-color:rgba(217,199,158,.5)">${esc(i.disp)}${ctxOn&&i.ctx&&i.ctx.length?`<small style="opacity:.7"> · ${esc(ctxLabels(i).join(', '))}</small>`:''}</span>`).join('')}</div>`:'')+
- `<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px">${cur.map(i=>`<button data-id="${i.id}" style="min-height:48px;padding:8px 14px;font-size:15px;border-radius:20px;background:${i.state==='drop'?css(i.col,.08):texBg(i,.32)};text-shadow:0 1px 4px rgba(0,0,0,.8);border:${i.state==='keep'?'2px solid #d9c79e':i.state==='drop'?'2px dashed #d99aab':'1px solid '+css(i.col,.7)};${i.state==='drop'?'text-decoration:line-through;opacity:.55':''}">${esc(i.disp)}${ctxOn&&i.state==='keep'?`<span class="cdot ${i.ctx&&i.ctx.length?'':'blink'}" data-ctx="${i.id}" role="button" aria-label="הקשר" style="background:${i.ctx&&i.ctx.length?ctxCol(i.ctx[0]):'#fff'}"></span>`:''}</button>`).join('')}<button data-own="1" style="min-height:48px;border-radius:20px;border-style:dashed">✎ משהו אחר</button></div>`;
+ `<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px">${cur.map(i=>`<button data-id="${i.id}" style="min-height:48px;padding:8px 14px;font-size:15px;border-radius:20px;background:${i.state==='drop'?css(i.col,.08):texBg(i,.32)};text-shadow:var(--sh);border:${i.state==='keep'?'2px solid #d9c79e':i.state==='drop'?'2px dashed #d99aab':'1px solid '+css(i.col,.7)};${i.state==='drop'?'text-decoration:line-through;opacity:.55':''}">${esc(i.disp)}${ctxOn&&i.state==='keep'?`<span class="cdot ${i.ctx&&i.ctx.length?'':'blink'}" data-ctx="${i.id}" role="button" aria-label="הקשר" style="background:${i.ctx&&i.ctx.length?ctxCol(i.ctx[0]):'#fff'}"></span>`:''}</button>`).join('')}<button data-own="1" style="min-height:48px;border-radius:20px;border-style:dashed">✎ משהו אחר</button></div>`;
 }
 flat.addEventListener('click',e=>{const dd=e.target.closest('[data-ctx]');if(dd){e.stopPropagation();const it=items.find(i=>i.id===+dd.dataset.ctx);if(it)openCtx(it);return}const b=e.target.closest('button');if(!b)return;if(b.dataset.own){openSheet('ownS');return}const it=items.find(i=>i.id===+b.dataset.id);if(it)apply(it)});
 
@@ -820,7 +825,7 @@ function renderSwipe(){
  const sw=$('swipe');if(!P){sw.innerHTML='';return}
  const deck=items.filter(i=>!i.core&&!i.gone&&!i.own0&&!i.hid&&i.state==='idle').sort(deckSort);
  const done=items.filter(i=>!i.core&&!i.gone&&!i.own0&&!i.hid&&i.state!=='idle').length;
- if(!deck.length){sw.innerHTML=`<div class="card" style="background:rgba(255,255,255,.06)"><span>סיימת את החפיסה<br><small style="position:static;display:block;margin-top:8px">${done} החלטות · לחץ "סיבוב הבא"</small></span></div>`;return}
+ if(!deck.length){sw.innerHTML=`<div class="card" style="background:rgba(var(--w),.06)"><span>סיימת את החפיסה<br><small style="position:static;display:block;margin-top:8px">${done} החלטות · לחץ "סיבוב הבא"</small></span></div>`;return}
  const it=deck[0];
  sw.innerHTML=`<div style="font-size:13px;color:var(--mute)">ימינה = כן · שמאלה = לא · ${deck.length} נשארו</div>
  <div class="card" id="sc" style="background:${it.tex&&TEXK.has(it.tex)?`url(${texURL(it.tex,it.col)}) center/cover`:`linear-gradient(160deg,${css(it.col,.95)},${css(it.col,.55)})`}"><small>${esc(it.pole==='__own'?'':it.pole)}</small><span id="scT"></span><div class="tag">${it.ai?'מוצע':''}</div></div>
@@ -1336,7 +1341,7 @@ function qualityFlags(){const f=S.quality_flags,dur=(S.ended_utc_ms-S.started_ut
  const vis=Object.values(O).filter(o=>o.origin==='ai'&&E.some(e=>e.event_type==='visible'&&e.instance_id===o.instance_id)),ch=vis.filter(o=>E.some(e=>e.event_type==='keep'&&e.instance_id===o.instance_id));
  if(vis.length>=5&&ch.length/vis.length>.8&&!f.includes('ai_led'))f.push('ai_led');persist(true)}
 /* the closing question — one tap, skippable */
-function endReflection(){const box=$('finIn');if(!box)return;const d=document.createElement('div');d.id='endQ';d.className='warn';d.style.cssText='background:rgba(255,255,255,.04);border-color:var(--line)';
+function endReflection(){const box=$('finIn');if(!box)return;const d=document.createElement('div');d.id='endQ';d.className='warn';d.style.cssText='background:rgba(var(--w),.04);border-color:var(--line)';
  const opts=[['new','מצאתי משהו חדש'],['sharpened','חידדתי משהו שידעתי'],['not_found','לא מצאתי'],['tired','התעייפתי']];
  d.innerHTML='<div>מה יצא לך מזה?</div><div class="chips" style="margin-top:6px">'+opts.map(([k,t])=>`<button class="c" data-er="${k}">${t}</button>`).join('')+'<button class="c" data-er="">דלג</button></div>';
  const ins=box.querySelector('.ins');(ins||box.firstChild).after(d);
@@ -1404,7 +1409,7 @@ function sameSession(){const s=DL.session,id=s?s.session_id:null;if(id!==presSid
 
 /* direction sheet */
 (function(){
- const st=document.createElement('style');st.textContent='.tcard{display:flex;flex-direction:column;gap:6px;width:100%;padding:12px 14px;border-radius:16px;text-align:start;margin:0 0 8px}.tcard.sel{border:1.5px solid var(--gold)!important;background:rgba(217,199,158,.10)!important}.tbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.05)}.tmix{font-size:11px;color:var(--mute)}.tmix b{font-weight:400}#toneChip{min-height:26px;padding:2px 10px;font-size:11px;margin-top:3px;border-radius:999px}#presBar{position:fixed;z-index:21;inset-inline-start:12px;max-width:62vw;display:none;gap:6px;flex-wrap:wrap;align-items:center}#presBar button{min-height:34px;padding:3px 11px;font-size:12px;border-radius:999px;background:rgba(17,17,25,.85);backdrop-filter:blur(10px)}#presBar .pm{border-color:var(--cyan)!important;background:rgba(159,195,214,.16)!important}.pchip{min-height:44px;margin:0 0 8px 6px;border-radius:999px}.pchip.on{border:1.5px solid var(--cyan)!important;background:rgba(159,195,214,.16)!important}.prow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}.prow .ib{min-height:36px;padding:2px 10px;font-size:12px;border-radius:10px}.prow .ib.on{border:1.5px solid var(--cyan)!important;background:rgba(159,195,214,.16)!important}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}.two>div{padding:12px;border-radius:14px;display:flex;flex-direction:column;gap:6px;font-size:14px}';
+ const st=document.createElement('style');st.textContent='.tcard{display:flex;flex-direction:column;gap:6px;width:100%;padding:12px 14px;border-radius:16px;text-align:start;margin:0 0 8px}.tcard.sel{border:1.5px solid var(--gold)!important;background:rgba(217,199,158,.10)!important}.tbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:rgba(var(--w),.05)}.tmix{font-size:11px;color:var(--mute)}.tmix b{font-weight:400}#toneChip{min-height:26px;padding:2px 10px;font-size:11px;margin-top:3px;border-radius:999px}#presBar{position:fixed;z-index:21;inset-inline-start:12px;max-width:62vw;display:none;gap:6px;flex-wrap:wrap;align-items:center}#presBar button{min-height:34px;padding:3px 11px;font-size:12px;border-radius:999px;background:rgba(var(--g),.85);backdrop-filter:blur(10px)}#presBar .pm{border-color:var(--cyan)!important;background:rgba(159,195,214,.16)!important}.pchip{min-height:44px;margin:0 0 8px 6px;border-radius:999px}.pchip.on{border:1.5px solid var(--cyan)!important;background:rgba(159,195,214,.16)!important}.prow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}.prow .ib{min-height:36px;padding:2px 10px;font-size:12px;border-radius:10px}.prow .ib.on{border:1.5px solid var(--cyan)!important;background:rgba(159,195,214,.16)!important}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}.two>div{padding:12px;border-radius:14px;display:flex;flex-direction:column;gap:6px;font-size:14px}';
  document.head.append(st);
  const t=document.createElement('div');t.className='sheet';t.id='toneS';t.setAttribute('aria-label','כיוון');
  t.innerHTML='<div class="row"><h2>באיזה כיוון לחקור הפעם?</h2><button class="icon" id="toneX" aria-label="סגור">×</button></div><p style="color:var(--mute);margin:0 0 10px;font-size:14px">אפשר לשנות בכל סיבוב.</p><div id="toneList"></div><button id="toneGo" class="on" style="width:100%;margin-top:4px">התחל</button>';
@@ -1413,7 +1418,7 @@ function sameSession(){const s=DL.session,id=s?s.session_id:null;if(id!==presSid
  p.innerHTML='<div class="row"><h2>וגם יש בי עכשיו…</h2><button class="icon" id="presX" aria-label="סגור">×</button></div><p style="color:var(--mute);margin:0 0 10px;font-size:14px;line-height:1.6">אתה בוחר מה בא לך להרגיש. כאן אפשר לסמן מה גם נמצא כרגע, בלי שזה ישנה את הכיוון. זה נשמר בנפרד.</p><div id="presChips"></div><div style="display:flex;gap:6px"><input id="presIn" maxlength="40" placeholder="✎ במילים שלי"><button id="presAdd" style="flex:none">הוסף</button></div><div id="presRows" style="margin-top:8px"></div><p id="presNote" style="color:var(--mute);font-size:12px;line-height:1.6"></p><div class="r2" style="margin-top:6px"><button id="presSkip">דלג</button><button id="presOk" class="on">שמור וחזור</button></div>';
  document.body.append(p);
  const b=document.createElement('div');b.id='presBar';document.body.append(b);
- const c=document.createElement('button');c.id='toneChip';c.setAttribute('aria-label','כיוון');$('roundB').after(c);
+ const c=document.createElement('button');c.id='toneChip';c.setAttribute('aria-label','כיוון');document.querySelector('.top').prepend(c);
 })();
 function renderToneList(){$('toneList').innerHTML=Object.keys(TONES).map(k=>{const m=TONES[k];return`<button class="tcard ${k===toneSel?'sel':''}" data-tone="${k}"><span class="row" style="width:100%"><span style="font-size:17px">${TONE_NAME[k]}</span>${k==='balanced'?'<small style="color:var(--gold)">ברירת מחדל</small>':''}</span><span style="font-size:13px;color:var(--mute);line-height:1.5">${TONE_DESC[k]}</span><span class="tbar" aria-hidden="true"><span style="width:${m.l}%;background:#e8d9a8"></span><span style="width:${m.c}%;background:#9fc3d6"></span><span style="width:${m.d}%;background:#6b4a6e"></span></span><span class="tmix">${k==='listening'?'<span>משתנה תוך כדי</span>':`<span>אור</span> <b>${m.l}%</b> · <span>רגוע</span> <b>${m.c}%</b> · <span>צל</span> <b>${m.d}%</b>`}</span></button>`}).join('')}
 $('toneList').addEventListener('click',e=>{const b=e.target.closest('[data-tone]');if(!b)return;toneSel=b.dataset.tone;renderToneList()});
@@ -1467,13 +1472,13 @@ function summaryBlock(){const box=$('finIn'),s=DL.session;if(!box||!s||s.status!
  const d=document.createElement('div');d.id='twoCol';
  d.innerHTML=`<div class="two"><div style="background:rgba(217,199,158,.08);border:1px solid rgba(217,199,158,.3)"><span style="font-size:13px;color:var(--gold)">${tr(P&&P.key==='want'?'רוצה להרגיש':'מה שבחרת')}</span>${fin.map(o=>`<span>${esc(o.label)}</span>`).join('')}</div>
  <div style="background:rgba(159,195,214,.08);border:1px solid rgba(159,195,214,.3)"><span style="font-size:13px;color:var(--cyan)">${tr('וגם יש בי')}</span>${pm.length?pm.map(m=>`<span>${esc(m.origin==='own'?m.label:tr(m.label))} · ${tr(INT_NAME[m.intensity])}</span>`).join(''):'<span style="color:var(--mute)">—</span>'}<button id="presMore" style="min-height:36px;font-size:13px;margin-top:2px">＋ ${tr('הוסף')}</button></div></div>`+
- (off&&ch?`<div style="padding:12px;border-radius:14px;background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:6px;margin-bottom:8px"><span style="font-size:13px;color:var(--mute)">${tr('מה הוצע לך מול מה שבחרת')}</span><span style="display:flex;gap:8px;align-items:center;font-size:12px"><span style="width:48px">${tr('הוצע')}</span>${bar(off)}</span><span style="display:flex;gap:8px;align-items:center;font-size:12px"><span style="width:48px">${tr('בחרת')}</span>${bar(ch)}</span><span style="font-size:11px;color:var(--mute)">${tr(TONE_NAME[toneMode])} · <span>אור</span> · <span>רגוע</span> · <span>צל</span></span></div>`:'');
+ (off&&ch?`<div style="padding:12px;border-radius:14px;background:rgba(var(--w),.035);display:flex;flex-direction:column;gap:6px;margin-bottom:8px"><span style="font-size:13px;color:var(--mute)">${tr('מה הוצע לך מול מה שבחרת')}</span><span style="display:flex;gap:8px;align-items:center;font-size:12px"><span style="width:48px">${tr('הוצע')}</span>${bar(off)}</span><span style="display:flex;gap:8px;align-items:center;font-size:12px"><span style="width:48px">${tr('בחרת')}</span>${bar(ch)}</span><span style="font-size:11px;color:var(--mute)">${tr(TONE_NAME[toneMode])} · <span>אור</span> · <span>רגוע</span> · <span>צל</span></span></div>`:'');
  const anchor=$('endQ')||box.querySelector('.ins');(anchor||box.firstChild).after(d);$('presMore').onclick=()=>setTimeout(openPres,40)}
 /* ---------- balance slider in the game, personal calibration map (optional), "still true?" ---------- */
 TONE_NAME.custom='מותאם';
 var ANCHORS=[['שמח',.92,.75],['לחוץ',.3,.8],['רגוע',.74,.2],['עייף',.36,.15],['נלהב',.85,.9],['בודד',.1,.3],['כועס',.24,.85],['מחובר',.8,.5],['מפחד',.14,.7],['שקט בראש',.72,.2],['מוצף',.25,.8],['סקרן',.75,.65]];
 (function(){
- const st=document.createElement('style');st.textContent='#calibV{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:45;background:#0d0d14;display:none;flex-direction:column;gap:10px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}#cPad{position:relative;flex:none;height:min(46vh,360px);border-radius:18px;background:linear-gradient(90deg,rgba(107,74,110,.25),rgba(255,255,255,.02) 50%,rgba(232,217,168,.10));border:1px solid var(--line);touch-action:none}#cPad .ax{position:absolute;font-size:11px;color:var(--mute);pointer-events:none}#cPad .dt{position:absolute;transform:translate(-50%,-50%);font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(236,235,242,.12);pointer-events:none;white-space:nowrap}#cPad .cur{background:rgba(159,195,214,.35);border:1.5px solid var(--cyan)}#cClar button.on,#stillB button.on{border:1.5px solid var(--cyan)!important;background:rgba(159,195,214,.16)!important}.balp{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.balp button{min-height:38px;font-size:13px}.balp button.on{border-color:var(--gold)!important}';document.head.append(st);
+ const st=document.createElement('style');st.textContent='#calibV{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:45;background:var(--bg);display:none;flex-direction:column;gap:10px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}#cPad{position:relative;flex:none;height:min(46vh,360px);border-radius:18px;background:linear-gradient(90deg,rgba(107,74,110,.25),rgba(var(--w),.02) 50%,rgba(232,217,168,.10));border:1px solid var(--line);touch-action:none}#cPad .ax{position:absolute;font-size:11px;color:var(--mute);pointer-events:none}#cPad .dt{position:absolute;transform:translate(-50%,-50%);font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(var(--k),.12);pointer-events:none;white-space:nowrap}#cPad .cur{background:rgba(159,195,214,.35);border:1.5px solid var(--cyan)}#cClar button.on,#stillB button.on{border:1.5px solid var(--cyan)!important;background:rgba(159,195,214,.16)!important}.balp{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.balp button{min-height:38px;font-size:13px}.balp button.on{border-color:var(--gold)!important}';document.head.append(st);
  const v=document.createElement('div');v.id='calibV';v.setAttribute('role','dialog');v.setAttribute('aria-label','מפת כיול');
  v.innerHTML='<div class="row"><button class="icon" id="cX" aria-label="סגור">×</button><span id="cProg" style="font-size:13px;color:var(--mute)"></span></div><div style="font-size:15px">גרור או גע במקום שמתאים למילה <b style="font-weight:400">אצלך</b>:</div><div id="cW" style="align-self:center;padding:8px 18px;border-radius:999px;background:rgba(159,195,214,.2);border:1.5px solid var(--cyan);font-size:18px"></div><div id="cPad"><span class="ax" style="top:6px;left:50%;transform:translateX(-50%)">הרבה אנרגיה</span><span class="ax" style="bottom:6px;left:50%;transform:translateX(-50%)">שקט</span><span class="ax" style="right:8px;top:50%;transform:translateY(-50%)">נעים</span><span class="ax" style="left:8px;top:50%;transform:translateY(-50%)">לא נעים</span><div id="cDots"></div></div><div id="cClarW"><div style="font-size:13px;color:var(--mute);margin-bottom:6px">עד כמה זה ברור לך?</div><div class="r3" id="cClar"><button data-c="clear">ברור לי</button><button data-c="roughly">בערך</button><button data-c="unknown">לא יודע</button></div></div><div style="flex:1"></div><div class="r2"><button id="cSkip">דלג על המילה</button><button id="cNext" class="on">הבאה</button></div>';
  document.body.append(v);
@@ -1556,20 +1561,20 @@ $('sum').onclick=finish;
 }
 </script>
 <style>
-:root{--bg:#0d0d14;--ink:#ecebf2;--mute:rgba(236,235,242,.55);--line:rgba(236,235,242,.11);--glass:rgba(17,17,25,.88);--gold:#d9c79e;--pink:#d99aab;--lime:#b5cfa4;--cyan:#9fc3d6}
+:root{--w:255,255,255;--k:236,235,242;--g:17,17,25;--c1:#14141c;--sh:0 1px 4px rgba(0,0,0,.8);--bg:#0d0d14;--ink:#ecebf2;--mute:rgba(var(--k),.55);--line:rgba(var(--k),.11);--glass:rgba(var(--g),.88);--gold:#d9c79e;--pink:#d99aab;--lime:#b5cfa4;--cyan:#9fc3d6}
 html,body{font-weight:300;letter-spacing:.005em}
-button{font-weight:400;font-size:14px;border-radius:12px;background:rgba(255,255,255,.035)}
-.on{background:rgba(236,235,242,.1)!important;border-color:rgba(236,235,242,.42)!important;color:#fff!important}
-#home{background:radial-gradient(120% 60% at 50% -10%,#1c1b29 0%,#0d0d14 62%)}
+button{font-weight:400;font-size:14px;border-radius:12px;background:rgba(var(--w),.035)}
+.on{background:rgba(var(--k),.1)!important;border-color:rgba(var(--k),.42)!important;color:#fff!important}
+#home{background:radial-gradient(120% 60% at 50% -10%,var(--h1) 0%,var(--bg) 62%)}
 #home h1{font-size:clamp(25px,6.2vw,32px);font-weight:300;letter-spacing:-.005em;margin:24px 0 8px}
 #home p{font-size:15px;line-height:1.65}
 .packs{gap:10px}
-.pk{background:#14141c!important;border:1px solid var(--line)!important;border-radius:16px;min-height:108px;font-size:15px;font-weight:400;position:relative;overflow:hidden}
+.pk{background:var(--c1)!important;border:1px solid var(--line)!important;border-radius:16px;min-height:108px;font-size:15px;font-weight:400;position:relative;overflow:hidden}
 .pk::before{content:'';position:absolute;top:0;right:0;bottom:0;left:0;inset:0;background:var(--pbg);opacity:.13;pointer-events:none}
 .pk::after{content:'';position:absolute;top:0;left:0;right:0;inset-inline:0;height:2px;background:var(--pbg);opacity:.75}
 .pk i{font-size:18px;opacity:.6;position:relative}.pk span{position:relative}
 .pk small{opacity:.55;font-size:12px;font-weight:300}
-.own{background:transparent!important;border:1px dashed rgba(236,235,242,.22)!important}.own::before,.own::after{display:none}
+.own{background:transparent!important;border:1px dashed rgba(var(--k),.22)!important}.own::before,.own::after{display:none}
 .wallet{background:transparent;border-color:rgba(217,199,158,.3);color:#d9c79e;font-size:13px;padding:4px 10px}
 .ttl{font-weight:400;font-size:16px}.modes button{font-size:12px}
 .icon{font-size:16px!important}
@@ -1577,38 +1582,41 @@ button{font-weight:400;font-size:14px;border-radius:12px;background:rgba(255,255
 #done{border-color:rgba(217,199,158,.45)}
 #tKeep.on{background:rgba(181,207,164,.12)!important;border-color:rgba(181,207,164,.65)!important;color:#e4f0dc!important}
 #tDrop.on{background:rgba(217,154,171,.12)!important;border-color:rgba(217,154,171,.65)!important;color:#f4dfe5!important}
-.sheet{background:#14141c;border-radius:20px 20px 0 0}.sheet h2{font-weight:400;font-size:18px}
+.sheet{background:var(--c1);border-radius:20px 20px 0 0}.sheet h2{font-weight:400;font-size:18px}
 .poles span{font-size:11px;font-weight:400}
 .c{font-weight:400}.c.sel{background:rgba(217,199,158,.14);border-color:rgba(217,199,158,.7);color:#f3ead6}
-.ins{background:rgba(255,255,255,.045);font-weight:300;border:1px solid var(--line)}
+.ins{background:rgba(var(--w),.045);font-weight:300;border:1px solid var(--line)}
 .card{font-weight:400;border-radius:20px}
-#hint,#toast{font-weight:300}#toast{border-color:rgba(217,199,158,.35);background:rgba(22,22,32,.95)}
+#hint,#toast{font-weight:300}#toast{border-color:rgba(217,199,158,.35);background:rgba(var(--g),.95)}
 .cap{font-size:11px}
-#busy div{background:rgba(22,22,32,.95);border-color:var(--line)}
+#busy div{background:rgba(var(--g),.95);border-color:var(--line)}
 .cdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-start:8px;vertical-align:middle;box-shadow:0 0 0 2px rgba(13,13,20,.85);position:relative}.cdot::after{content:'';position:absolute;top:-14px;right:-14px;bottom:-14px;left:-14px;inset:-14px}
 .cdot.blink{animation:blink 1.4s ease-in-out infinite}@keyframes blink{50%{opacity:.35}}
 #ctxAll.sel2{border-color:rgba(217,199,158,.7);color:#f3ead6}
-.langs{display:flex;gap:2px;border:1px solid var(--line);border-radius:12px;padding:2px}.langs button{min-height:34px;padding:4px 10px;border:0;font-size:12px;background:transparent;border-radius:10px}.langs button.lon{background:rgba(236,235,242,.12);color:#fff}
+.langs{display:flex;gap:2px;border:1px solid var(--line);border-radius:12px;padding:2px}.langs button{min-height:34px;padding:4px 10px;border:0;font-size:12px;background:transparent;border-radius:10px}.langs button.lon{background:rgba(var(--k),.12);color:#fff}
 [dir=ltr] .pk{text-align:left}
 .top{padding:8px 10px 0}.top .row{gap:6px}.ttl{font-size:15px}.ttl small{font-size:12px}
 .r4{display:grid;grid-template-columns:1fr 1fr 1.25fr 1.25fr;gap:6px}.r4 button{border-radius:14px;font-size:14px;padding:8px 6px;min-height:48px}
-.bar{padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:0;background:rgba(13,13,20,.72)}
+.bar{padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:0;background:rgba(var(--g),.72)}
 #menuS .modes{display:flex;flex-wrap:wrap;width:100%}#menuS .modes button{flex:1 1 30%;min-height:42px}
 #menuS .dir{width:100%}#menuS .dir button{min-height:42px}#menuS .poles{flex-wrap:wrap}#menuS .cap{margin-top:6px;text-align:start}
 .mgrid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px}.mgrid button{width:100%;min-height:48px;text-align:start;padding:10px 16px}
 #mWal .wallet{font-size:12px}
-#qbar{pointer-events:auto;max-height:0;overflow:hidden;opacity:0;transition:max-height .3s,opacity .3s;background:rgba(17,17,25,.9);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px;margin-top:6px}
+#qbar{pointer-events:auto;max-height:0;overflow:hidden;opacity:0;transition:max-height .3s,opacity .3s;background:rgba(var(--g),.9);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px;margin-top:6px}
 #qbar.show{max-height:140px;opacity:1;padding:6px}
 .qv{display:flex;gap:4px}.qv button{flex:1;display:flex;flex-direction:column;align-items:center;gap:0;min-height:50px;padding:4px 2px;border:0;background:transparent;font-size:11px;border-radius:12px}.qv i{font-style:normal;font-size:18px;line-height:1.1}
-.qv button.on{background:rgba(236,235,242,.12)}
+.qv button.on{background:rgba(var(--k),.12)}
 .qr{display:flex;gap:8px;align-items:center;margin-top:4px}.qr label{flex:1;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.qr input{flex:1;accent-color:#d9c79e}.qr b{font-weight:400;color:var(--ink);min-width:22px}.qr button{min-height:36px;font-size:12px;padding:4px 12px}
 #qTab{pointer-events:auto;align-self:center;min-height:22px;height:22px;width:56px;padding:0;border-radius:0 0 12px 12px;border-top:0;font-size:13px;line-height:1;opacity:.6;margin-top:-2px}#qTab.hide{visibility:hidden}
 .hview{display:flex;gap:6px;margin:4px 0 12px}.hview button{min-height:38px;font-size:13px}.hview #helpBtnH{margin-inline-start:auto;width:38px;padding:0}
 #hgWrap{position:relative}#hg{width:100%;height:min(62vh,520px);display:block;touch-action:none}.hgcap{text-align:center;font-size:12px;color:var(--mute);margin-top:-6px}
-.hsvg{background:rgba(255,255,255,.03);border-radius:16px;padding:6px}#helpCard h3{font-weight:400;font-size:19px;margin:12px 0 6px}#helpCard p{line-height:1.65;color:rgba(236,235,242,.82);margin:0 0 10px;min-height:5.2em}
-.hdots{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}.hdots span{width:7px;height:7px;border-radius:50%;background:rgba(236,235,242,.25)}.hdots span.on{background:#d9c79e}
+.hsvg{background:rgba(var(--w),.03);border-radius:16px;padding:6px}#helpCard h3{font-weight:400;font-size:19px;margin:12px 0 6px}#helpCard p{line-height:1.65;color:rgba(var(--k),.82);margin:0 0 10px;min-height:5.2em}
+.hdots{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}.hdots span{width:7px;height:7px;border-radius:50%;background:rgba(var(--k),.25)}.hdots span.on{background:#d9c79e}
 .mlink{display:block;text-align:start;padding:12px 16px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;font-size:14px}
-#gIn{position:fixed;z-index:22;inset-inline-end:14px;bottom:calc(96px + env(safe-area-inset-bottom));min-height:40px;padding:6px 14px;border-radius:999px;background:rgba(17,17,25,.85);backdrop-filter:blur(10px);font-size:13px}
+#gIn{position:fixed;z-index:22;inset-inline-end:14px;bottom:calc(96px + env(safe-area-inset-bottom));min-height:40px;padding:6px 14px;border-radius:999px;background:rgba(var(--g),.85);backdrop-filter:blur(10px);font-size:13px}
+
+:root[data-th=light]{color-scheme:light;--w:40,36,60;--k:40,36,60;--g:251,248,243;--c1:#fbf8f3;--sh:none;--bg:#f1eee9;--h1:#ffffff;--ink:#1f1c2b;--mute:rgba(31,28,43,.68);--line:rgba(31,28,43,.18);--glass:rgba(251,248,243,.9);--gold:#8a6420;--pink:#a8445f;--lime:#4c7a34;--cyan:#2d6f8c}
+:root[data-th=light] .on{color:var(--ink)!important}:root[data-th=light] #next{background:#2a2636!important;color:#fff!important}:root[data-th=light] #tKeep.on{color:#2f5a1a!important}:root[data-th=light] #tDrop.on{color:#8c2f49!important}:root[data-th=light] .c.sel,:root[data-th=light] #ctxAll.sel2,:root[data-th=light] .wallet{color:#6d4c12}:root[data-th=light] .pk{color:var(--ink)}:root[data-th=light] .pk::before{opacity:.2}:root[data-th=light] .langs button.lon{color:var(--ink)}:root[data-th=light] .hdots span.on{background:#8a6420}:root[data-th=light] #sNo{color:#8c2f49!important}:root[data-th=light] #sYes{color:#2f5a1a!important}:root[data-th=light] #chip{background:#f7e3ea;color:#8c2f49}
 </style>
 </body>
 </html>

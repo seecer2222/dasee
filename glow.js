@@ -84,19 +84,19 @@
   function css() {
     if (document.getElementById('glowCss')) return;
     var s = document.createElement('style'); s.id = 'glowCss';
-    s.textContent = '#glowBar{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:99990;display:flex;gap:4px;padding:3px;border-radius:18px;border:1px solid rgba(128,128,128,.3);background:rgba(16,18,24,.55);backdrop-filter:blur(8px);cursor:pointer;font:13px Heebo,system-ui,sans-serif;direction:ltr}' +
-      '#glowBar span{display:flex;align-items:center;gap:3px;padding:2px 7px;border-radius:14px;color:#e9ecf3;transition:box-shadow .5s,background .5s}' +
+    s.textContent = '#glowBar{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:99990;display:flex;gap:4px;padding:3px;border-radius:18px;border:1px solid rgba(128,128,128,.3);background:var(--d8);backdrop-filter:blur(8px);cursor:pointer;font:13px Heebo,system-ui,sans-serif;direction:ltr}' +
+      '#glowBar span{display:flex;align-items:center;gap:3px;padding:2px 7px;border-radius:14px;color:var(--d2);transition:box-shadow .5s,background .5s}' +
       '#glowBar span i{font-style:normal}#glowBar span.lock{opacity:.45}#glowBar span.hi{background:rgba(255,255,255,.12)}' +
       '#glowSheet{position:fixed;inset:0;z-index:99995;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45)}#glowSheet.on{display:flex}' +
-      '#glowSheet .gs{width:min(560px,100%);max-height:86vh;overflow:auto;background:#141821;color:#e9ecf3;border:1px solid #2a3242;border-radius:18px 18px 0 0;padding:16px 16px 26px;font:14px/1.55 Heebo,system-ui,sans-serif}' +
-      '#glowSheet h3{margin:0 0 4px;font-size:17px;font-weight:600}#glowSheet h4{margin:16px 0 6px;font-size:14px;font-weight:600;color:#cfd6e4}' +
-      '#glowSheet .gc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}#glowSheet .gk{border:1px solid #2a3242;border-radius:14px;padding:10px;text-align:center}' +
-      '#glowSheet .gk b{display:block;font-size:24px;font-weight:600}#glowSheet .gk small{color:#8a94a8}' +
-      '#glowSheet .gr{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #1e2532;font-size:13px}#glowSheet .gr:last-child{border:0}' +
-      '#glowSheet .mk{display:flex;justify-content:space-between;align-items:center;border:1px dashed #33405a;border-radius:12px;padding:8px 10px;margin:6px 0;opacity:.7;font-size:13px}' +
-      '#glowSheet .rule{background:#1b2230;border-radius:10px;padding:8px 10px;font-size:13px;color:#b8c0d0;margin-top:10px}' +
-      '#glowSheet .x{float:left;background:none;border:1px solid #2a3242;color:#e9ecf3;border-radius:16px;padding:3px 12px;cursor:pointer;font:inherit}' +
-      '#glowSheet .mut{color:#8a94a8;font-size:12px}';
+      '#glowSheet .gs{width:min(560px,100%);max-height:86vh;overflow:auto;background:var(--d1);color:var(--d2);border:1px solid var(--d3);border-radius:18px 18px 0 0;padding:16px 16px 26px;font:14px/1.55 Heebo,system-ui,sans-serif}' +
+      '#glowSheet h3{margin:0 0 4px;font-size:17px;font-weight:600}#glowSheet h4{margin:16px 0 6px;font-size:14px;font-weight:600;color:var(--d5)}' +
+      '#glowSheet .gc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}#glowSheet .gk{border:1px solid var(--d3);border-radius:14px;padding:10px;text-align:center}' +
+      '#glowSheet .gk b{display:block;font-size:24px;font-weight:600}#glowSheet .gk small{color:var(--d5)}' +
+      '#glowSheet .gr{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--d3);font-size:13px}#glowSheet .gr:last-child{border:0}' +
+      '#glowSheet .mk{display:flex;justify-content:space-between;align-items:center;border:1px dashed var(--d3);border-radius:12px;padding:8px 10px;margin:6px 0;opacity:.7;font-size:13px}' +
+      '#glowSheet .rule{background:var(--d4);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--d5);margin-top:10px}' +
+      '#glowSheet .x{float:left;background:none;border:1px solid var(--d3);color:var(--d2);border-radius:16px;padding:3px 12px;cursor:pointer;font:inherit}' +
+      '#glowSheet .mut{color:var(--d5);font-size:12px}';
     document.head.appendChild(s);
   }
   function draw() {

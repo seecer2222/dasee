@@ -3,6 +3,7 @@
 <head>
 <link rel="icon" href="icon-192.png">
   <meta charset="UTF-8" />
+  <script src="shell.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>דאסי - DaSE|e · מפגש ראשון</title>
   <meta name="claude:search" content="A first meeting with no words: a real water surface where touch makes waves that travel and interfere. After a few touches a quiet light under the water starts to pulse with its own rhythm, and later an unlabeled pad lets you make the water lighter or heavier. Dark and light versions; raw touch data stays on the device.">
@@ -256,7 +257,7 @@
   <canvas id="liquidCanvas" aria-label="משטח נוזלי אינטראקטיבי"></canvas>
 
   <!-- Subtle Unobtrusive Top-Left Controls -->
-  <div class="fixed top-3.5 left-3.5 z-30 flex items-center gap-2" dir="ltr">
+  <div hidden style="display:none" dir="ltr">
     <button id="drawerToggleBtn" class="corner-btn" title="טלמטריה גולמית" aria-label="פתח חלונית טלמטריה">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M2 12h3l2.5-6 4 12 3-8 2 2h5.5"/>
@@ -1630,12 +1631,11 @@
       // 8b. LIGHT / DARK, CONTINUE, AND THE LOCAL RECORD
       // =========================================================================
       let lite = false;
-      try { const t = localStorage.getItem('dase_water_theme'); lite = t ? t === 'lite' : window.matchMedia('(prefers-color-scheme: light)').matches; } catch (_) {}
+      lite = !!(window.Shell && Shell.light());
       function applyTheme() { document.body.classList.toggle('lite', lite); }
       applyTheme();
-      document.getElementById('themeBtn').addEventListener('click', () => {
-        lite = !lite; applyTheme(); session.themeChanges = (session.themeChanges || 0) + 1;
-        try { localStorage.setItem('dase_water_theme', lite ? 'lite' : 'dark'); } catch (_) {}
+      addEventListener('dase-theme', () => {
+        lite = Shell.light(); applyTheme(); session.themeChanges = (session.themeChanges || 0) + 1;
         pushRawLog(`theme -> ${lite ? 'light' : 'dark'}`);
       });
       const nextBtn = document.getElementById('nextBtn');
@@ -2162,6 +2162,7 @@ void main(){
     $('s3back').onclick=()=>{if(tried!=null){tgt=Object.assign({},prev);prev=null;tried=null;placeLabels();return}if(round>0)goBack(1);else stop()};
     $('s3snd').onclick=()=>$('s3pan').classList.toggle('on');
     function stop(){SND.stop();$('s3pan').classList.remove('on');running=false;root.classList.remove('on');document.getElementById('liquidCanvas').style.opacity=1;window.__waterPaused=false}
+    addEventListener('dase-theme',()=>{lite=Shell.light();root.classList.toggle('lite',lite)});
     window.__startCharacter=function(record){rec=record;lite=record.theme==='light';root.classList.toggle('lite',lite);
       try{if(!initGL())throw new Error('no webgl')}catch(e){alert0(e);return false}
       start=startLook(record.metrics||{});cur=Object.assign({},start,{});tgt=Object.assign({},start);prev=null;tried=null;round=0;log=[];birth=0;hist=[];

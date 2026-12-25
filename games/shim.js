@@ -182,7 +182,7 @@
     var el = document.getElementById('daseBusy');
     if (!el) {
       var st = document.createElement('style');
-      st.textContent = '#daseBusy{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%) scale(.9);z-index:99998;pointer-events:none;opacity:0;transition:opacity .4s,transform .4s;text-align:center;font:15px Heebo,system-ui,sans-serif;color:#e9e2ff}' +
+      st.textContent = '#daseBusy{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%) scale(.9);z-index:99998;pointer-events:none;opacity:0;transition:opacity .4s,transform .4s;text-align:center;font:15px Heebo,system-ui,sans-serif;color:var(--d2)}' +
         '#daseBusy.on{opacity:1;transform:translate(-50%,-50%) scale(1)}#daseBusy .r{width:84px;height:84px;margin:0 auto 10px;border-radius:50%;position:relative;filter:drop-shadow(0 0 14px rgba(170,140,255,.55))}' +
         '#daseBusy .r:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#7fd6ff,#b98cff,#ff8fd0,#ffd27f,#7fd6ff);-webkit-mask:radial-gradient(circle,transparent 58%,#000 60%,#000 66%,transparent 68%);mask:radial-gradient(circle,transparent 58%,#000 60%,#000 66%,transparent 68%);animation:dsSpin 3.2s linear infinite}' +
         '#daseBusy .r:after{content:"";position:absolute;inset:26px;border-radius:50%;background:radial-gradient(circle,rgba(220,200,255,.9),rgba(160,120,255,.15) 70%,transparent);animation:dsBreath 2.4s ease-in-out infinite}' +
@@ -204,7 +204,7 @@
   (function () { var st = document.createElement('style'); st.textContent = '@supports (-webkit-touch-callout:none){input,textarea,select{font-size:16px!important}canvas,button{-webkit-user-select:none;-webkit-touch-callout:none}}'; document.head.appendChild(st); })();
   // a way home, on every game page
   function home() {
-    if (document.getElementById('daseHome')) return;
+    if (window.Shell || document.getElementById('daseHome')) return; // the way home is in the top bar (shell.js)
     var b = document.createElement('a'); b.id = 'daseHome'; b.href = '../'; b.textContent = '‹ דאסי';
     b.setAttribute('aria-label', 'חזרה לבית');
     b.style.cssText = 'position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:99999;font:14px Heebo,system-ui,sans-serif;color:inherit;opacity:.75;text-decoration:none;border:1px solid rgba(128,128,128,.35);border-radius:18px;padding:6px 12px;background:rgba(127,127,127,.12);backdrop-filter:blur(6px)';
@@ -219,18 +219,18 @@
     if (document.getElementById('d025css')) return;
     var st = document.createElement('style'); st.id = 'd025css';
     st.textContent = '.d5sheet{position:fixed;inset:0;z-index:100001;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5);font:15px/1.5 Heebo,system-ui,sans-serif}' +
-      '.d5box{width:min(520px,100%);max-height:82vh;overflow:auto;background:#151922;color:#eceff5;border:1px solid #2b3344;border-radius:18px 18px 0 0;padding:18px 16px 24px}' +
-      '.d5box h3{margin:0 0 4px;font-size:18px;font-weight:600}.d5box p{margin:0 0 12px;color:#9aa3b5;font-size:13px}' +
-      '.d5chips{display:flex;flex-wrap:wrap;gap:8px}.d5chips button,.d5btn{background:#1e2533;border:1px solid #33405a;color:#eceff5;border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}' +
+      '.d5box{width:min(520px,100%);max-height:82vh;overflow:auto;background:var(--d1);color:var(--d2);border:1px solid var(--d3);border-radius:18px 18px 0 0;padding:18px 16px 24px}' +
+      '.d5box h3{margin:0 0 4px;font-size:18px;font-weight:600}.d5box p{margin:0 0 12px;color:var(--d5);font-size:13px}' +
+      '.d5chips{display:flex;flex-wrap:wrap;gap:8px}.d5chips button,.d5btn{background:var(--d4);border:1px solid var(--d3);color:var(--d2);border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}' +
       '.d5chips button:hover{border-color:#8f7dff}.d5row{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}' +
-      '.d5skip{background:none;border:0;color:#8a94a8;font:inherit;font-size:13px;cursor:pointer}.d5talk{border-color:rgba(190,160,255,.7)!important}' +
-      '#d5fab{position:fixed;right:10px;bottom:calc(52px + env(safe-area-inset-bottom));z-index:99990;background:rgba(16,18,24,.6);backdrop-filter:blur(8px);color:#eceff5;border:1px solid rgba(190,160,255,.55);border-radius:18px;padding:6px 12px;font:13px Heebo,system-ui,sans-serif;cursor:pointer}' +
+      '.d5skip{background:none;border:0;color:var(--d5);font:inherit;font-size:13px;cursor:pointer}.d5talk{border-color:rgba(190,160,255,.7)!important}' +
+      '#d5fab{position:fixed;right:10px;bottom:calc(52px + env(safe-area-inset-bottom));z-index:99990;background:var(--d8);backdrop-filter:blur(8px);color:var(--d2);border:1px solid rgba(190,160,255,.55);border-radius:18px;padding:6px 12px;font:13px Heebo,system-ui,sans-serif;cursor:pointer}' +
       '.d5msgs{display:flex;flex-direction:column;gap:8px;margin:10px 0;min-height:40px}.d5m{padding:8px 11px;border-radius:12px;font-size:14px;white-space:pre-wrap}' +
-      '.d5m.me{background:#26304a;align-self:flex-start}.d5m.ds{background:#1c2230;border:1px solid #2f3a52;align-self:flex-end}' +
-      '.d5in{display:flex;gap:8px}.d5in input{flex:1;background:#0f1218;border:1px solid #33405a;border-radius:12px;color:#eceff5;padding:9px 11px;font:inherit}' +
-      '#d5toast{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99997;background:rgba(20,24,33,.92);border:1px solid #33405a;color:#eceff5;border-radius:16px;padding:7px 14px;font:14px Heebo,system-ui,sans-serif;opacity:0;transition:opacity .4s;pointer-events:none}' +
+      '.d5m.me{background:var(--d7);align-self:flex-start}.d5m.ds{background:var(--d4);border:1px solid var(--d3);align-self:flex-end}' +
+      '.d5in{display:flex;gap:8px}.d5in input{flex:1;background:var(--d6);border:1px solid var(--d3);border-radius:12px;color:var(--d2);padding:9px 11px;font:inherit}' +
+      '#d5toast{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99997;background:var(--d8);border:1px solid var(--d3);color:var(--d2);border-radius:16px;padding:7px 14px;font:14px Heebo,system-ui,sans-serif;opacity:0;transition:opacity .4s;pointer-events:none}' +
       '#d5toast.on{opacity:1}#d5trail{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:visible}' +
-      '#d5gm{position:fixed;left:10px;bottom:calc(52px + env(safe-area-inset-bottom));z-index:99990;background:rgba(16,18,24,.55);color:#cfd6e4;border:1px solid #33405a;border-radius:14px;padding:4px 10px;font:12px Heebo,system-ui,sans-serif;cursor:pointer}';
+      '#d5gm{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:99990;background:var(--d8);color:var(--d5);border:1px solid var(--d3);border-radius:14px;padding:4px 10px;font:12px Heebo,system-ui,sans-serif;cursor:pointer}';
     document.head.appendChild(st);
   }
   function toast(t, ms) { css025(); var e = document.getElementById('d5toast'); if (!e) { e = document.createElement('div'); e.id = 'd5toast'; document.body.appendChild(e); } e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(function () { e.classList.remove('on'); }, ms || 1800); }
@@ -282,12 +282,12 @@
     w.innerHTML = '<div class="d5box" dir="' + (EN ? 'ltr' : 'rtl') + '"><h3>' + (EN ? 'What would you like to get precise?' : 'מה בא לך לדייק?') + '</h3><p>' + (EN ? 'A word or a short sentence. DaSE brings words around it, and you get closer each time. The word is sent to DaSE.' : 'מילה או משפט קצר. דאסי מביאה מילים סביב זה, ובכל בחירה מתקרבים. המילה נשלחת לדאסי.') + '</p>' +
       '<div class="d5in"><input type="text" maxlength="60" aria-label="' + (EN ? 'Your word' : 'המילה שלך') + '" placeholder="' + (EN ? 'For example: restless' : 'למשל: חוסר מנוחה') + '"><button type="button" class="d5btn" data-go="1">' + (EN ? 'Start' : 'מתחילים') + '</button></div>' +
       (sug.length ? '<p style="margin:14px 0 6px">' + (EN ? 'Or continue from where you stopped' : 'או להמשיך ממקום שעצרת בו') + '</p><div class="d5chips">' + sug.map(function (x) { return '<button type="button" data-word="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
-      '<p class="d5care" role="status" style="margin:12px 0 0;color:#eceff5"></p><div class="d5row"><span></span><button type="button" class="d5skip" data-skip="1">' + (EN ? 'Without a word' : 'בלי מילה') + '</button></div></div>';
+      '<p class="d5care" role="status" style="margin:12px 0 0;color:var(--d2)"></p><div class="d5row"><span></span><button type="button" class="d5skip" data-skip="1">' + (EN ? 'Without a word' : 'בלי מילה') + '</button></div></div>';
     var inp = w.querySelector('input');
     function go(t) { t = String(t || '').trim(); if (!t) { inp.focus(); return; }
       if (HARD.test(t)) { w.querySelector('.d5care').textContent = EN ? 'This does not sound like something for a game, and you should not be alone with it. In Israel ERAN answers at 1201 at any hour. In immediate danger call 101.' : 'זה לא נשמע כמו משהו למשחק, ולא כדאי להישאר עם זה לבד. בער"ן עונים בכל שעה, בטלפון 1201. בסכנה מיידית: 101.'; return; }
       w.remove(); HOLD = false; LASTB = 0; CUR = null; HELD.splice(0).forEach(function (id) { try { window.__daseAiReply && window.__daseAiReply(id, null); } catch (_) {} });
-      window.DASE_SEED = { word: t, precise: true }; document.getElementById('app').style.background = '#121417'; window.TILES.newGame(); }
+      window.DASE_SEED = { word: t, precise: true }; document.getElementById('app').style.background = 'var(--tb)'; window.TILES.newGame(); }
     w.onclick = function (e) { var b = e.target.closest('[data-go],[data-word],[data-skip]'); if (!b) return; if (b.hasAttribute('data-word')) go(b.getAttribute('data-word')); else if (b.hasAttribute('data-go')) go(inp.value); else { w.remove(); HOLD = false; var S = window.TILES.state(); if (S.ended || S.commits) window.TILES.newGame(); else release(true); } };
     inp.onkeydown = function (e) { if (e.key === 'Enter') go(inp.value); };
     document.body.appendChild(w); setTimeout(function () { try { inp.focus(); } catch (_) {} }, 60);
@@ -325,8 +325,8 @@
   }
   function fab() {
     if (document.getElementById('d5fab')) return; css025();
-    var b = document.createElement('button'); b.id = 'd5fab'; b.type = 'button'; b.textContent = '💬 ' + (EN ? 'DaSE' : 'דאסי');
-    b.onclick = function () { if (priv()) { toast(EN ? 'This area is only yours. DaSE is not here.' : 'האזור הזה רק שלך. דאסי לא נמצאת כאן.', 2400); return; } talk(TALK.length ? null : ''); }; document.body.appendChild(b);
+    var b = document.createElement('button'); b.id = 'd5fab'; b.type = 'button'; b.textContent = window.Shell ? '💬' : '💬 ' + (EN ? 'DaSE' : 'דאסי'); b.setAttribute('aria-label', EN ? 'Talk with DaSE' : 'לדבר עם דאסי');
+    b.onclick = function () { if (priv()) { toast(EN ? 'This area is only yours. DaSE is not here.' : 'האזור הזה רק שלך. דאסי לא נמצאת כאן.', 2400); return; } talk(TALK.length ? null : ''); }; if (window.Shell) window.Shell.end(b); else document.body.appendChild(b);
   }
 
   // ---- 3. tiles: DaSE guesses before you pick (sealed by default) ----

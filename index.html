@@ -12,6 +12,7 @@
 <title>טבעת DaSE — מעבדת כוונון</title>
 <meta name="claude:search" content="A living light-ring tuning lab: a glowing ring made of independent light filaments, mist and sparks, drawn live in the browser with a shader, paired with a generative ambient sound engine. One text field below the ring reacts to typing and pauses, offering suggestions. A slide-up panel tunes every parameter, palette, dark or light mode, sound and haptics. Like a meditation app orb or a voice-assistant glow.">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500&family=Assistant:wght@400;600&display=swap" rel="stylesheet">
+<script src="shell.js"></script>
 <style>
 :root{--bg:#07090f;--ink:#eef3f8;--mut:#9aa7b6;--line:rgba(255,255,255,.14);--panel:rgba(12,16,24,.92)}
 :root.light{--bg:#f4f1ec;--ink:#1b2230;--mut:#5d6675;--line:rgba(0,0,0,.14);--panel:rgba(250,248,244,.95)}
@@ -27,6 +28,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffc145;outline-offse
 /* older iPhones (before iOS 16.2) do not know color-mix */
 @supports not (color:color-mix(in srgb,red 50%,blue)){#invite,#updv,#jopts button{background:var(--panel)!important}}
 </style>
+<style>.top,#fbb{display:none!important}#d5bar .p{font-family:Rubik,Heebo,sans-serif}#vread{position:fixed;top:calc(54px + env(safe-area-inset-top));inset-inline-start:auto;inset-inline-end:12px;z-index:12}#d5bar{z-index:10}body:has(#invite.on) #d5bar{z-index:21}#creator{top:calc(52px + env(safe-area-inset-top))!important}#updv{z-index:99999!important}</style>
 </head>
 <body>
 <style>
@@ -319,7 +321,8 @@ if(window.claude?.hot?.data)S=Object.assign(S,window.claude.hot.data);
 const save=()=>{try{DS.set('dase_ring_v2',JSON.stringify(S))}catch(e){}};
 window.claude?.hot?.snapshot?.(()=>S);
 window.DASE_ON_PULL=()=>{try{Object.assign(S,JSON.parse(localStorage.getItem('dase_ring_v2')||'{}'));uiL();recolor();buildPanel();if($('mirror').classList.contains('on'))renderP();presenceFromProfile()}catch(_){}};
-function uiL(){document.documentElement.classList.toggle('light',!!S.light||(+S.CALM||0)>.5)}
+function uiL(){S.light=Shell.light();const l=S.light||(+S.CALM||0)>.5;document.documentElement.classList.toggle('light',l);Shell.mark(l)}
+addEventListener('dase-theme',()=>{uiL();save();if($('panel').classList.contains('on'))buildPanel()});
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=id=>document.getElementById(id);
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
@@ -1154,7 +1157,7 @@ function dockCtl(){const c=$('dctl');const k=dsel;
  if(k==='colors'){c.innerHTML='<div class="presets">'+PAL.map((p,i)=>{const cc=p[1]||S.custom;return `<button data-p2="${i}" style="${S.pal===i?'border-color:var(--ink)':''}"><span class="sw" style="display:inline-block;vertical-align:middle;background:conic-gradient(${cc.concat(cc[0]).join(',')})"></span> ${p[0]}</button>`}).join('')+'</div>';return}
  if(k==='Q'){const L=[['auto','אוטומטי','מתאים את עצמו לטלפון'],['low','חסכוני','חוסך סוללה'],['mid','מאוזן',''],['high','מלא','הכי עשיר']];
   c.innerHTML='<div class="presets">'+L.map(q=>`<button data-q="${q[0]}" style="${S.Q===q[0]?'border-color:var(--ink)':''}">${q[1]}</button>`).join('')+'</div><small style="color:var(--mut)">'+(S.Q==='auto'?'כרגע: '+({low:'חסכוני',mid:'מאוזן',high:'מלא'})[QA]+(RS<1?' · רזולוציה '+Math.round(RS*100)+'%':''):'')+'</small>';return}
- if(k==='STY'||k==='light'){S[k]=!S[k];uiL();save();buildPanel();dsel='pad';dockChips();dockCtl();return}
+ if(k==='STY'||k==='light'){if(k==='light')Shell.set(S.light?'dark':'light');else S[k]=!S[k];uiL();save();buildPanel();dsel='pad';dockChips();dockCtl();return}
  if(k==='more'){$('dock').classList.remove('on');buildPanel();$('panel').classList.add('on');dsel='pad';return}
  const d=slDef(k);if(!d){c.innerHTML='';return}
  c.innerHTML=`<div class="lab"><span>${d[2]}</span><span id="dv">${fmt(S[k])}</span></div><input type="range" id="dr" min="${d[3]}" max="${d[4]}" step="${d[5]}" value="${S[k]}" aria-label="${d[2]}"><small style="color:var(--mut)">${d[7]||''}</small>`;
@@ -1456,7 +1459,7 @@ body.inj #fbb{opacity:.35}
 <section class="sheet2" id="tlask" aria-label="עזרה ליובל">
  <div class="ph"><h2>לעזור לשפר את DaSE?</h2><button class="ib" id="tlx" aria-label="סגור">×</button></div>
  <p style="margin:6px 0">אם תסכים, יובל יראה <b>מה עשית</b> באפליקציה: אילו מסכים פתחת, כמה זמן לקח כל שלב, ואיפה משהו נתקע. <b>לא מה שכתבת ולא מה שבחרת.</b></p>
- <small>זה נשמר בקובץ אחד בתיקיית DaSE בדרייב שלך, שמשותף רק עם יובל, לקריאה בלבד. סיכום במספרים (מתי היית, לאילו עולמות נכנסת ואילו סיימת, תקלות) נשמר גם בשרת של דאסי, בלי שם ובלי מייל. אפשר לבטל בכל רגע במסך ☁, ואז הסיכום נמחק מהשרת.</small>
+ <small>זה נשמר בקובץ אחד בתיקיית DaSE בדרייב שלך, שמשותף רק עם יובל, לקריאה בלבד. סיכום במספרים (באילו שעות היית, כמה זמן בכל מסך, לאילו עולמות נכנסת ואילו סיימת, כמה דברים אישרת במפה, תקלות) נשמר גם בשרת של דאסי, בלי שם ובלי מייל. אפשר לבטל בכל רגע במסך ☁, ואז הסיכום נמחק מהשרת.</small>
  <div class="row" style="margin:10px 0"><button class="mbtn" id="tly">כן, אני עוזר</button><button class="chip" id="tlshow">הצג בדיוק מה נשלח</button><button class="chip" id="tln">לא עכשיו</button></div>
 </section>
 <section class="sheet2" id="jl" aria-label="היומן שלי">
@@ -1537,7 +1540,7 @@ $('acct').addEventListener('click',async e=>{const id=e.target.id;
   else if(DS.tl.get()===true&&st.linked){$('ivmsg').textContent='הבקשה נשלחה ליובל.';DS.sync({interactive:true})}
   else{$('ivmsg').innerHTML='הבקשה נשמרה אצלך. כדי שתגיע ליובל צריך '+(st.linked?'':'להתחבר עם גוגל ו')+'להסכים לשיתוף היומן. <button class="chip" id="ivok">אני מסכים</button>'}}
  if(id==='ivok'){if(!DS.status().linked){if(!(await DS.signIn()))return}DS.tl.set(true);$('ivmsg').textContent='הבקשה נשלחה ליובל.';DS.sync({interactive:true})}
- if(id==='acrea'){if(!window.Creator)await new Promise(y=>{const c=document.createElement('script');c.src='creator.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Creator){$('acct').classList.remove('on');Creator.open()}else msg('חדר היוצר לא נטען. בדוק את החיבור.')}
+ if(id==='acrea')window.daseOpen('creator');
  if(id==='atlt'){DS.tl.set(DS.tl.get()!==true);render();DS.sync({interactive:true})}
  if(id==='ainstall'&&inst){inst.prompt();try{await inst.userChoice}catch(_){}inst=null;render()}
 });
@@ -1586,7 +1589,7 @@ function afterGate(){try{const D=window.__dase||{};const seed=window.Lead&&local
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js','shell.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1609,7 +1612,7 @@ if(CFG.hosted&&'serviceWorker' in navigator&&location.protocol==='https:')addEve
 (function(){
 const $=id=>document.getElementById(id),CFG=window.DASE_CFG||{},esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // which screen is open right now
-const SH=[['mirror','המראה'],['nbz','NBZ'],['gate','NBZ · מה יוצא'],['panel','כוונון'],['dock','שליטה'],['acct','החשבון'],['cw','צבעים'],['fb','לכתוב ליובל'],['jl','היומן']];
+const SH=[['worlds','עולמות'],['mirror','המראה'],['nbz','NBZ'],['gate','NBZ · מה יוצא'],['panel','כוונון'],['dock','שליטה'],['acct','החשבון'],['cw','צבעים'],['fb','לכתוב ליובל'],['jl','היומן']];
 const screen=()=>{for(const [id,n] of SH){const e=$(id);if(e&&e.classList.contains('on'))return id}return document.body.classList.contains('inj')?'journey':'home'};
 const opened={};
 const mo=new MutationObserver(ms=>ms.forEach(m=>{const id=m.target.id,on=m.target.classList.contains('on');
@@ -1639,7 +1642,7 @@ $('fb').addEventListener('click',async e=>{if(e.target.id==='fbok'){if(!DS.statu
 function ask(){if(DS.tl.get()!==null||DS.isOwner())return;$('tlask').classList.add('on')}
 setTimeout(()=>{if(screen()==='home')ask();else setTimeout(ask,60000)},45000);
 $('tlx').onclick=$('tln').onclick=()=>{$('tlask').classList.remove('on');if(DS.tl.get()===null)try{localStorage.setItem('dase_tl','false')}catch(_){}};
-$('tly').onclick=async()=>{$('tlask').classList.remove('on');DS.tl.set(true);if(!DS.status().linked)await DS.signIn();DS.sync({interactive:true})};
+$('tly').onclick=async()=>{try{localStorage.setItem('dase_tl_v','2')}catch(_){}$('tlask').classList.remove('on');DS.tl.set(true);if(!DS.status().linked)await DS.signIn();DS.sync({interactive:true})};
 $('tlshow').onclick=()=>openLog();
 // the journal, in plain words
 const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({android:'אנדרואיד',ios:'אייפון',desktop:'מחשב'}[e.plat]||'')+' · גרסה '+e.v,
@@ -1668,6 +1671,12 @@ function openLog(){const a=DS.logAll(),c=DS.tl.get(),own=DS.isOwner();
 $('jlx').onclick=()=>$('jl').classList.remove('on');
 $('jlraw').onclick=()=>{raw=!raw;$('jlraw').textContent=raw?'במילים':'כמו שהוא נשלח';openLog()};
 window.DASE_LOGVIEW=openLog;
+// one way to every screen: the side menu, and links from the games (#open=mirror)
+const ALL=['worlds','mirror','nbz','gate','panel','dock','acct','fb','jl','tlask','creator'];
+window.daseOpen=async k=>{ALL.forEach(i=>{const e=$(i);e&&e.classList.remove('on')});
+ if(k==='mirror')window.openMirror();else if(k==='nbz')$('tagn').click();else if(k==='jl')openLog();else if(k==='acct')$('acctb').click();else if(k==='fb')$('fbb').click();
+ else if(k==='creator'){if(!DS.isOwner())return;if(!window.Creator)await new Promise(y=>{const c=document.createElement('script');c.src='creator.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Creator)Creator.open();else{$('acctb').click();$('amsg')&&($('amsg').textContent='חדר היוצר לא נטען. בדוק את החיבור.')}}};
+{const h=(location.hash.match(/^#open=(mirror|nbz|jl|acct|fb|creator)$/)||[])[1];if(h){history.replaceState(null,'',location.pathname);if(!$('invite').classList.contains('on'))setTimeout(()=>window.daseOpen(h),500)}}
 })();
 </script>
 <script src="map.js"></script>
