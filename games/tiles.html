@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../config.js"></script>
-<script src="shim.js"></script><script src="../glow.js"></script>
+<script src="../lead.js"></script><script src="shim.js"></script><script src="../glow.js"></script>
 
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>אריחים</title>
@@ -198,14 +198,15 @@ function localPool(){return LEX.map(function(x){return{l:LANG==='en'?(x.en||x.he
 /* the board logic: 12 tiles = 4 near the pick, 4 from the opposite pole, 4 from the side. A word picked in this game
    never comes back. Each tile keeps its relation (rel) as data. */
 function nearest(c,pt,n){return shuffle(c).sort(function(x,y){return dist(x,pt)-dist(y,pt)}).slice(0,n)}
-function nextBoard(p,picked,pool){
+function nextBoard(p,picked,pool,mx){
+ mx=mx||[4,4];var sd=Math.max(0,12-mx[0]-mx[1]),sd1=Math.ceil(sd/2);
  var c=pool.filter(function(w){return picked.indexOf(w.l)<0});
- var near=nearest(c,p,4);var used=near.map(function(w){return w.l});
+ var near=nearest(c,p,mx[0]);var used=near.map(function(w){return w.l});
  var rest=c.filter(function(w){return used.indexOf(w.l)<0});
- var opp=nearest(rest,{v:-p.v,a:-p.a},4);used=used.concat(opp.map(function(w){return w.l}));
+ var opp=nearest(rest,{v:-p.v,a:-p.a},mx[1]);used=used.concat(opp.map(function(w){return w.l}));
  rest=rest.filter(function(w){return used.indexOf(w.l)<0});
- var s1=nearest(rest,{v:-p.a,a:p.v},2);var u1=s1.map(function(w){return w.l});
- var s2=nearest(rest.filter(function(w){return u1.indexOf(w.l)<0}),{v:p.a,a:-p.v},2);
+ var s1=nearest(rest,{v:-p.a,a:p.v},sd1);var u1=s1.map(function(w){return w.l});
+ var s2=nearest(rest.filter(function(w){return u1.indexOf(w.l)<0}),{v:p.a,a:-p.v},sd-sd1);
  var tag=function(rel){return function(w){return{l:w.l,v:w.v,a:w.a,parent:w.parent||null,src:w.src,rel:rel}}};
  return shuffle(near.map(tag('near')).concat(opp.map(tag('opposite')),s1.map(tag('side')),s2.map(tag('side'))));
 }
@@ -224,7 +225,7 @@ function aiJson(prompt){return new Promise(function(res){if(!INAPP){res(null);re
 function aiPrompt(path){
  var lng=LANG==='en'?'English':'Hebrew';
  return '[surface:tiles] You supply words for a calm self-check game on a phone ("Tiles"). The player sees 12 feeling words as tiles and picks the one that fits now; the board then shows words near the pick, from the opposite pole and from the side.\n'+
- 'Path so far (picked words, in order; may be empty): '+JSON.stringify(path)+'\n'+
+ 'Path so far (picked words, in order; may be empty): '+JSON.stringify(path)+'\n'+(S&&S.seed&&S.seed.word?'This game started from the word "'+S.seed.word+'"'+(S.seed.goal?' and this direction: "'+S.seed.goal+'"':'')+'. About half of the words should live around it.\n':'')+
  'Give 36 distinct feeling words or very short phrases in natural '+lng+' (1-3 words, no "I"), spread over the whole map: pleasant and unpleasant, calm and aroused, with at least 25% calm, grounded, neutral words. Never diagnose, never advise.\n'+
  'For each: "v" = valence 0.0-1.0 (unpleasant to pleasant), "a" = arousal 0.0-1.0 (calm to aroused), "parent" = the exact word from the path it is closest to, or null.\n'+
  'Return ONLY JSON: {"words":[{"label":"...","v":0.0,"a":0.0,"parent":null}]}';
@@ -242,6 +243,12 @@ function askWords(path){
  aiJson(aiPrompt(path)).then(function(o){if(!S||S.sid!==sid)return;var w=cleanAi(o,S.picked);if(w){AI_POOL=w;S.ai_used=true;S.word_source='ai';note(tx('aiOn'))}else if(!AI_POOL){S.word_source=S.word_source||'rules'}});
 }
 function pool(){return AI_POOL||POOL}
+/* 0.2.6: what the player said they want, and how free DaSE is, set how many words are near / opposite / from the side */
+function mixNow(){try{return window.__dase025&&__dase025.mix?__dase025.mix():null}catch(e){return null}}
+/* 0.2.6: a direction from DaSE: its words open the first board, together with words from the list */
+function seedBoard(b,sd){var ws=(sd.words||[]).slice(0,6);if(sd.word)ws=[{t:sd.word}].concat(ws.filter(function(w){return w.t!==sd.word}));
+ ws=ws.slice(0,7).map(function(w){var k=LEX.filter(function(x){return x.he===w.t||x.en===w.t})[0];return{l:w.t,v:k?k.v:w.v==null?0:w.v*2-1,a:k?k.a:w.a==null?0:w.a*2-1,parent:sd.word&&w.t!==sd.word?sd.word:null,src:'dase',rel:'start'}});
+ var has=ws.map(function(w){return w.l});return shuffle(ws.concat(b.filter(function(w){return has.indexOf(w.l)<0}).slice(0,12-ws.length)))}
 
 /* ---------------------------------------------------------------- events (the shared contract) */
 function ev(o){
@@ -257,9 +264,9 @@ function newGame(){
  POOL=localPool();AI_POOL=null;
  S={sid:uid(),started:Date.now(),seq:0,board:0,boardT:NOW(),events:[],items:[],picked:[],path:[],commits:0,modes:{},switches:[],ai_used:false,word_source:null,
     cur:[],shownAt:{},self:null,ended:null,status:'in_progress',lastPick:null,lastIdx:0,saved:false};
- S.modes[mode]=1;
+ S.modes[mode]=1;var sd=window.DASE_SEED||null;window.DASE_SEED=null;S.seed=sd?{word:sd.word,goal:sd.goal}:null;
  $('end').style.display='none';$('legend').style.display='';
- setBoard(firstBoard(pool()),null);
+ setBoard(sd?seedBoard(firstBoard(pool()),sd):firstBoard(pool()),null);
  askWords([]);
  doorQuestion();
  prog();
@@ -347,7 +354,7 @@ function gridUp(e){
  p.b.classList.add('flare');note(p.it.label+' · '+tx('lv_'+lvl)+' · '+(hold/1000).toFixed(1)+' '+tx('sec'));
  var o=centerOf(p.b);S.lastIdx=p.i;
  if(commit(p.it,lvl,hold,p.rt))return;
- setBoard(nextBoard(p.it,S.picked,pool()),o);
+ setBoard(nextBoard(p.it,S.picked,pool(),mixNow()),o);
 }
 function gridCancel(){if(!press||press.pad)return;var p=press;press=null;p.b.classList.remove('pressing');
  ev({surface:'tiles',event:'abort',item_id:p.it.item_id,label:p.it.label,rt_first_touch_ms:p.rt,hold_ms:Math.round(NOW()-p.t),level:'aborted'})}
@@ -401,7 +408,7 @@ function padUp(e,cancel){
  if(lvl==='pass'){note(w.label+' · '+tx('lv_pass'));return}
  note(w.label+' · '+tx('lv_'+lvl)+' · '+(hold/1000).toFixed(1)+' '+tx('sec'));
  if(commit(w,lvl,hold,p.rt))return;
- setBoard(nextBoard(w,S.picked,pool()),null);
+ setBoard(nextBoard(w,S.picked,pool(),mixNow()),null);
 }
 
 /* ---------------------------------------------------------------- mode switch (free; no questionnaire) */

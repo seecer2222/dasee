@@ -1638,6 +1638,22 @@
         pushRawLog(`theme -> ${lite ? 'light' : 'dark'}`);
       });
       const nextBtn = document.getElementById('nextBtn');
+      // back to the water, any time (meet.html?again=1): DaSE comes with the colour and temper of the figure you chose, and there is a way home
+      const AGAIN = /[?&]again=1/.test(location.search);
+      if (AGAIN) {
+        try {
+          const f = (JSON.parse(localStorage.getItem('dase_character') || 'null') || {}).final;
+          if (f) {
+            if (typeof f.HUE === 'number') dase.hue = ((f.HUE % 1) + 1) % 1;
+            if (typeof f.HS === 'number') dase.sat = Math.max(0.35, Math.min(0.85, f.HS));
+            dase.rgb = hsv2rgb(dase.hue, dase.sat, 0.95).slice();
+            dase.mode = (+f.SP || 0) + (+f.TU || 0) > 0.9 ? 'curious' : 'quiet';
+          }
+        } catch (_) {}
+        const h = document.createElement('a'); h.id = 'homeLink'; h.href = 'index.html'; h.textContent = '‹ דאסי'; h.setAttribute('aria-label', 'חזרה לבית');
+        h.style.cssText = 'position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;font:14px Heebo,system-ui,sans-serif;color:inherit;opacity:.75;text-decoration:none;border:1px solid rgba(128,128,128,.4);border-radius:18px;padding:7px 13px;background:rgba(127,127,127,.12)';
+        document.body.appendChild(h);
+      }
       let tunedAt = 0;
       function finishMeeting() {
         const m = computeSummaryMetrics();
@@ -1650,6 +1666,7 @@
         } catch (_) {}
         populateBaselineSelect();
         nextBtn.classList.remove('visible');
+        if (AGAIN) { location.href = 'index.html'; return; }
         if (!(window.__startCharacter && window.__startCharacter(record))) document.getElementById('endCard').classList.add('on');
       }
       nextBtn.addEventListener('click', finishMeeting);

@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   const LS = G.localStorage;
-  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1' };
+  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync' };
   const SYNCED = new Set(Object.values(KEYS));
   const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near', 'Q'];
   const look = r => { if (!r) return null; const o = Object.assign({}, r); LOCAL_RING.forEach(k => delete o[k]); return o; };
@@ -82,6 +82,12 @@
       aiStyle: Object.assign({}, B.aiStyle, A.aiStyle),
     };
   }
+  // glows: every device counts only its own, the balance is the sum. {devs:{<dev>:{s,g,t}}}
+  function mergeGlow(A, B) {
+    const d = Object.assign({}, (A && A.devs) || {});
+    Object.entries((B && B.devs) || {}).forEach(([k, x]) => { if (x && (!d[k] || (x.t || 0) > (d[k].t || 0))) d[k] = x; });
+    return Object.keys(d).length ? { devs: d } : null;
+  }
   // snapshot = {v, dev, at, meta, docs:{ring, journeys, profile, nbz}}
   function mergeSnap(L, R) {
     const lm = L.meta || {}, rm = R.meta || {}, out = { meta: Object.assign({}, lm), docs: {} };
@@ -91,10 +97,11 @@
     out.docs.journeys = mergeJourneys(ld.journeys, rdc.journeys);
     out.docs.profile = mergeProfile(ld.profile, rdc.profile);
     out.docs.nbz = mergeNbz(ld.nbz, rdc.nbz);
+    out.docs.glow = mergeGlow(ld.glow, rdc.glow);
     return out;
   }
   function localSnap() {
-    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null) } };
+    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null) } };
   }
   function applySnap(m) { // raw writes, keep stamps as they are
     const before = JSON.stringify(localSnap().docs);
@@ -102,6 +109,7 @@
     wr(KEYS.journeys, m.docs.journeys || []);
     if (m.docs.profile) wr(KEYS.profile, m.docs.profile);
     if (m.docs.nbz) wr(KEYS.nbz, m.docs.nbz);
+    if (m.docs.glow) { wr(KEYS.glow, m.docs.glow); try { G.Glow && G.Glow.refresh(); } catch (_) {} }
     wr('dase_meta', m.meta);
     return before !== JSON.stringify(localSnap().docs);
   }

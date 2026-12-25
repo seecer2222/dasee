@@ -39,17 +39,26 @@
   function used(ph, j, t0, st) { var u = (j && j.u) || {}, a = rd('dase_log_x', []);
     a.push({ t: Date.now(), ev: 'ai', ph: ph, g: page, ok: j && j.text ? 1 : 0, ms: Date.now() - t0, st: st == null ? null : st, k: u.kind || null, ln: u.line || null, tin: u.in == null ? null : u.in, tout: u.out == null ? null : u.out, usd: u.usd == null ? null : u.usd, cut: u.cut == null ? null : u.cut });
     wr('dase_log_x', a.slice(-300)); }
-  var AIQ = {}, HOLD = page === 'tiles', HELD = [], INTENT = null, GUESS = { n: 0, hit: 0, mode: null };
+  // a direction that DaSE (or the player, from a card) planted for this world: used once
+  var SEED = window.Lead ? window.Lead.take(page) : null; window.DASE_SEED = SEED;
+  // the private 18+ topic of bubbles: nothing from it goes to any AI, to Drive or to the talk window
+  function priv() { return window.__dasePrivate === true; } // set by bubbles.html startPack
+  function wantLine(p) { // tells the word engine what the player said they want. Only for word rounds.
+    if (!/"options"|^\[surface:tiles\]/.test(p)) return p;
+    var w = { precise: 'to find something precise', assoc: 'a journey of associations', brain: 'a brainstorm: many different directions, unexpected angles', want: 'to see what they feel like' }[INTENT], f = window.Lead ? window.Lead.free() : 1;
+    return p + (w ? '\nWhat the player said they want right now: ' + w + '.' : '') + (f === 0 ? '\nStay very close to the player\'s own choices.' : f === 2 ? '\nThe player asked to be surprised: go further from their choices than usual.' : '');
+  }
+  var AIQ = {}, HOLD = page === 'tiles' && !SEED, HELD = [], INTENT = null, GUESS = { n: 0, hit: 0, mode: null };
   var glow = function (k, n, why) { try { window.Glow && window.Glow.add(k, n, why, page); } catch (_) {} };
   window.DaseAndroid = {
     appBuild: function () { return 'web-' + (CFG.version || ''); },
     edition: function () { return owner() ? 'owner' : 'user'; },
     aiRequest: function (id, prompt) {
-      if (!CFG.ai) { setTimeout(function () { window.__daseAiReply && window.__daseAiReply(id, null); }, 0); return; }
+      if (!CFG.ai || priv()) { setTimeout(function () { window.__daseAiReply && window.__daseAiReply(id, null); }, 0); return; }
       if (HOLD) { HELD.push(id); return; }
       var c = new AbortController(); AIQ[id] = c; busy(1); var t0 = Date.now(), st = null; var t = setTimeout(function () { c.abort(); }, 44000);
       fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
-        body: JSON.stringify({ phase: 'game', game: page, prompt: String(prompt).slice(0, 12000) }) })
+        body: JSON.stringify({ phase: 'game', game: page, prompt: wantLine(String(prompt)).slice(0, 12000) }) })
         .then(function (r) { st = r.status; return r.ok ? r.json() : null; })
         .then(function (j) { used('game', j, t0, st); var txt = j && j.text ? j.text : null; if (txt) { var m = txt.match(/\{[\s\S]*\}/); txt = m ? m[0] : txt; } window.__daseAiReply && window.__daseAiReply(id, txt); })
         .catch(function () { used('game', null, t0, st); window.__daseAiReply && window.__daseAiReply(id, null); })
@@ -62,6 +71,7 @@
         keepRaw('bubbles_session', id, o);
         if (!o.private) summary({ id: id, ts: Date.now(), at: new Date().toString(), kind: 'game', game: 'bubbles', start: GAME + (d.pack ? ' · ' + d.pack : ''),
           steps: picks(d.final), meta: { rounds: (d.rounds || []).length, precision: d.precision == null ? null : d.precision, ai: !!d.ai, unclear: (d.unclear || []).length, intent: INTENT } });
+        ended(id, o.private ? [] : picks(d.final).map(function (x) { return x.pick; }), !!o.private);
         return 'ok';
       } catch (_) { return 'error:parse'; }
     },
@@ -72,11 +82,12 @@
         try { if (window.TILES) settle(window.TILES.state()); } catch (_) {}
         var r = JSON.parse(local), s = r.session || {}, id = 'g_' + (s.session_id || uid());
         keepRaw('surface', id, r);
-        var chosen = (r.items || []).filter(function (i) { return /chos|pick|commit|select|kept/i.test(String(i.outcome || '')); });
+        var chosen = (r.items || []).filter(function (i) { return /chos|stay|pick|commit|select|kept/i.test(String(i.outcome || '')); });
         summary({ id: id, ts: Date.now(), at: new Date().toString(), kind: 'game', game: 'tiles', start: GAME, steps: picks(chosen),
           meta: { status: s.status || null, commits: s.commits == null ? null : s.commits, modes: s.modes_used || [], ai: !!s.ai_used, intent: INTENT, guess: GUESS.n ? { n: GUESS.n, hit: GUESS.hit, mode: GUESS.mode } : null } });
         if (s.status === 'completed') { glow('s', 1, 'עולם האריחים'); if (GUESS.n >= 3) glow('g', 1, 'נתת לדאסי לנחש'); }
         var n = (+rd('dase_tiles_done', 0) || 0) + (s.status === 'completed' ? 1 : 0); wr('dase_tiles_done', n);
+        if (s.status === 'completed') ended(id, chosen.map(lab).filter(Boolean));
         return 'ok';
       } catch (_) { return 'error:parse'; }
     },
@@ -90,7 +101,7 @@
           .map(function (i) { return (i.attrs && (i.attrs.he || i.attrs.en)) || i.label || null; }).filter(Boolean);
         summary({ id: gid, ts: Date.now(), at: new Date().toString(), kind: 'game', game: page, start: GAME, steps: picks(sacred),
           meta: { items: (x.items || []).length, intent: INTENT } });
-        glow('s', 1, 'עולם ' + GAME);
+        if (x.session && x.session.status === 'completed' && !DONE[gid]) { glow('s', 1, 'עולם ' + GAME); ended(gid, sacred, false, true); }
         return 'ok';
       } catch (_) { return 'error:parse'; }
     },
@@ -103,6 +114,17 @@
     questionShown: function () {},
     answerQuestion: function (rid, a) { keepRaw('door_answer', uid(), { reply_id: rid, answer: String(a).slice(0, 2000) }); return 'ok'; }
   };
+
+  // ---------- the end of a world is not a wall: "what next?" ----------
+  var DONE = {};
+  function ended(id, words, isPriv, noAi) {
+    if (DONE[id] || isPriv || !window.Lead) return; DONE[id] = 1;
+    setTimeout(function () {
+      var c = document.getElementById('copy'), old = document.getElementById('leadBlock'); if (!c) return; if (old) old.remove();
+      var at = c.parentNode.id === 'finIn' ? c : c.parentNode;
+      at.parentNode.insertBefore(window.Lead.block({ at: 'end', world: page, picks: words, intent: INTENT || '', noAi: !!noAi }), at);
+    }, 60);
+  }
 
   // ---------- continuity: words that come back ----------
   var PENDING_PASTE = null, ASKING = 0;
@@ -124,6 +146,7 @@
 
   // ---------- "שאל את דאסי": the door, automatic ----------
   function askDase(btn) {
+    if (priv()) return;
     var copy = document.getElementById('copy'), paste = document.getElementById('paste'); if (!copy || !paste || !CFG.ai) return;
     var text = null, orig = navigator.clipboard && navigator.clipboard.writeText;
     try { if (navigator.clipboard) navigator.clipboard.writeText = function (t) { text = String(t); return Promise.resolve(); }; } catch (_) {}
@@ -135,16 +158,18 @@
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 60000);
     fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal, body: JSON.stringify({ phase: 'door', game: page, prompt: text.slice(0, 12000) }) })
       .then(function (r) { st = r.status; return r.ok ? r.json() : null; })
-      .then(function (j) { used('door', j, t0, st); if (j && j.text) { PENDING_PASTE = j.text; keepRaw('door_ask', uid(), { game: page, chars: text.length }); glow('g', 1, 'שאלת את דאסי'); paste.click(); } else alert('דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב, או להעתיק לבינה אחרת.'); })
+      .then(function (j) { used('door', j, t0, st); if (j && j.text) { PENDING_PASTE = j.text; keepRaw('door_ask', uid(), { game: page, chars: text.length }); glow('g', 1, 'שאלת את דאסי'); paste.click(); fromDase(); } else alert('דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב, או להעתיק לבינה אחרת.'); })
       .catch(function () { used('door', null, t0, st); alert('אין חיבור כרגע. אפשר לנסות שוב בעוד רגע.'); })
       .then(function () { clearTimeout(t); busy(-1); btn.disabled = false; });
   }
+  // the answer came from DaSE herself: no need to ask "which AI?"
+  function fromDase() { var a = document.getElementById('pAi'), w = document.getElementById('pAiW'); if (!a || !w || w.style.display === 'none') return; var o = a.querySelector('[data-n="other"]'); if (o && / x\b/.test(o.className)) o.click(); w.style.display = 'none'; }
   function addAsk() {
     var paste = document.getElementById('paste'); if (!paste || document.getElementById('daseAsk') || !CFG.ai) return;
     var b = document.createElement('button'); b.id = 'daseAsk'; b.type = 'button'; b.className = paste.className; b.textContent = '✦ שאל את דאסי';
     b.style.cssText = (paste.getAttribute('style') || '') + ';border-color:rgba(190,160,255,.6)';
     b.onclick = function () { askDase(b); }; paste.parentNode.insertBefore(b, paste);
-    var sync = function () { b.style.display = paste.style.display === 'none' ? 'none' : ''; }; sync();
+    var sync = function () { b.style.display = paste.style.display === 'none' || priv() ? 'none' : ''; }; sync();
     new MutationObserver(sync).observe(paste, { attributes: true, attributeFilter: ['style'] });
   }
   new MutationObserver(function () { addAsk(); }).observe(document.documentElement, { childList: true, subtree: true });
@@ -216,6 +241,14 @@
     HOLD = false; LASTB = 0; CUR = null; var h = HELD.splice(0); h.forEach(function (id) { try { window.__daseAiReply && window.__daseAiReply(id, null); } catch (_) {} });
     if (restart && page === 'tiles' && window.TILES && window.TILES.newGame) { try { var S = window.TILES.state(); if (S && !S.commits && !S.ended) window.TILES.newGame(); } catch (_) {} }
   }
+  function setIntent(k) { INTENT = k; if (page === 'bubbles' && (k === 'precise' || k === 'brain' || k === 'assoc')) { var d = document.getElementById(k === 'precise' ? 'dDeep' : 'dWide'); if (d) d.click(); } guessChip(); }
+  function openSeed() { // the world opens with the direction already planted
+    INTENT = SEED.intent || 'want'; setIntent(INTENT); if (SEED.goal) setTimeout(function () { toast('✦ ' + SEED.goal, 3200); }, 700);
+    if (page !== 'bubbles' || !SEED.goal) return;
+    var q = document.getElementById('mkQ'), o = document.getElementById('mkO'), ok = document.getElementById('mkOk'); if (!q || !o || !ok) return;
+    var ws = (SEED.words || []).map(function (w) { return w.t; }).filter(Boolean); if (SEED.word && ws.indexOf(SEED.word) < 0) ws.unshift(SEED.word);
+    window.__leadTopic = 1; q.value = SEED.goal; o.value = ws.map(function (w) { return String(w).replace(/[,،]/g, ' '); }).join(', '); ok.click(); q.value = ''; o.value = '';
+  }
   function askIntent() {
     if (document.getElementById('d5intent')) return; css025();
     if (page === 'tiles') HOLD = true;
@@ -223,11 +256,13 @@
     w.innerHTML = '<div class="d5box" dir="' + (EN ? 'ltr' : 'rtl') + '"><h3>' + (EN ? 'What do you want right now?' : 'מה בא לך עכשיו?') + '</h3><p>' + (EN ? 'One tap. It helps DaSE understand where you are heading.' : 'נגיעה אחת. זה עוזר לדאסי להבין לאן אתה הולך.') + '</p>' +
       '<div class="d5chips">' + INTENTS.map(function (x) { return '<button type="button" data-in="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="d5row"><button type="button" class="d5btn d5talk" data-talk="1">💬 ' + (EN ? 'Talk to DaSE' : 'דבר עם דאסי') + '</button><button type="button" class="d5skip" data-skip="1">' + (EN ? 'Skip' : 'דלג') + '</button></div></div>';
+    if (window.Lead) w.querySelector('.d5box').insertBefore(window.Lead.slider(), w.querySelector('.d5box > .d5row'));
     w.onclick = function (e) {
+      if (e.target.closest('.ldf')) return;
       var b = e.target.closest('[data-in],[data-skip],[data-talk]'); if (!b && e.target !== w) return;
       var k = b && b.getAttribute('data-in'), lbl = b ? b.textContent : '';
       if (b && b.hasAttribute('data-talk')) { INTENT = INTENT || 'talk'; close(); talk(''); return; }
-      INTENT = k || 'skip'; keepRaw('intent', uid(), { game: page, intent: INTENT, label: k ? lbl : null });
+      setIntent(k || 'skip'); keepRaw('intent', uid(), { game: page, intent: INTENT, label: k ? lbl : null });
       if (k) glow('g', 1, EN ? 'said what you want' : 'אמרת מה בא לך');
       close();
       if (k === 'suggest' || k === 'dunno') talk('', lbl);
@@ -244,15 +279,18 @@
     w.innerHTML = '<div class="d5box" dir="' + (EN ? 'ltr' : 'rtl') + '"><div class="d5row" style="margin:0"><h3>💬 ' + (EN ? 'DaSE' : 'דאסי') + '</h3><button type="button" class="d5skip" data-x="1">' + (EN ? 'Close' : 'סגור') + '</button></div>' +
       '<p>' + (EN ? 'What you write here is sent to DaSE (an AI) and not kept there.' : 'מה שתכתוב כאן נשלח לדאסי (בינה) ולא נשמר שם.') + '</p><div class="d5msgs"></div>' +
       '<div class="d5in"><input type="text" maxlength="600" placeholder="' + (EN ? 'Ask, or say what you are looking for…' : 'לשאול, או לספר מה אתה מחפש…') + '"><button type="button" class="d5btn" data-send="1">' + (EN ? 'Send' : 'שלח') + '</button></div></div>';
+    if (priv()) { w.innerHTML = ''; return; }
     var box = w.querySelector('.d5msgs'), inp = w.querySelector('input');
-    var paint = function () { box.innerHTML = TALK.map(function (m) { return '<div class="d5m ' + m.who + '">' + esc(m.t) + '</div>'; }).join(''); box.scrollTop = 1e6; };
+    var paint = function () { box.innerHTML = TALK.map(function (m) { return '<div class="d5m ' + m.who + '">' + esc(m.t) + '</div>'; }).join('');
+      var last = TALK[TALK.length - 1]; if (window.Lead && last && last.cards && last.cards.length) { var c = document.createElement('div'); box.appendChild(c); window.Lead.cards(c, last.cards, 'talk'); }
+      box.scrollTop = 1e6; };
     var send = function (text) {
       if (!CFG.ai) { TALK.push({ who: 'ds', t: EN ? 'No connection to DaSE right now.' : 'אין חיבור לדאסי כרגע.' }); paint(); return; }
       if (text) TALK.push({ who: 'me', t: text }); paint(); busy(1); var t0 = Date.now(), st = null;
-      var ctx = ''; try { var S = window.TILES && window.TILES.state && window.TILES.state(); if (S && S.picked && S.picked.length) ctx = (EN ? 'picked so far: ' : 'בחר עד עכשיו: ') + S.picked.slice(-6).join(', '); } catch (_) {}
-      fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phase: 'talk', game: page, intent: intentLabel || INTENT || '', text: text || '', context: ctx }) })
+      var ctx = '', say = TALK.slice(-7, text ? -1 : undefined).map(function (m) { return (m.who === 'me' ? 'הוא: ' : 'דאסי: ') + m.t.slice(0, 180); }).join(' | '); try { var S = window.TILES && window.TILES.state && window.TILES.state(); if (S && S.picked && S.picked.length) ctx = (EN ? 'picked so far: ' : 'בחר עד עכשיו: ') + S.picked.slice(-6).join(', '); } catch (_) {}
+      fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phase: 'talk', game: page, intent: intentLabel || INTENT || '', text: text || '', context: (ctx + (say ? ' | השיחה עד עכשיו: ' + say : '')).slice(0, 1500) }) })
         .then(function (r) { st = r.status; return r.ok ? r.json() : null; })
-        .then(function (j) { used('talk', j, t0, st); TALK.push({ who: 'ds', t: j && j.text ? j.text : (EN ? 'DaSE could not answer now. Try again in a moment.' : 'דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב בעוד רגע.') }); keepRaw('talk', uid(), { game: page, intent: INTENT, chars: (text || '').length }); })
+        .then(function (j) { used('talk', j, t0, st); TALK.push({ who: 'ds', t: j && j.text ? j.text : (EN ? 'DaSE could not answer now. Try again in a moment.' : 'דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב בעוד רגע.'), cards: j && window.Lead ? window.Lead.clean(j.cards) : [] }); keepRaw('talk', uid(), { game: page, intent: INTENT, chars: (text || '').length }); })
         .catch(function () { used('talk', null, t0, st); TALK.push({ who: 'ds', t: EN ? 'No connection right now.' : 'אין חיבור כרגע.' }); })
         .then(function () { busy(-1); paint(); });
     };
@@ -266,7 +304,7 @@
   function fab() {
     if (document.getElementById('d5fab')) return; css025();
     var b = document.createElement('button'); b.id = 'd5fab'; b.type = 'button'; b.textContent = '💬 ' + (EN ? 'DaSE' : 'דאסי');
-    b.onclick = function () { talk(TALK.length ? null : ''); }; document.body.appendChild(b);
+    b.onclick = function () { if (priv()) { toast(EN ? 'This area is only yours. DaSE is not here.' : 'האזור הזה רק שלך. דאסי לא נמצאת כאן.', 2400); return; } talk(TALK.length ? null : ''); }; document.body.appendChild(b);
   }
 
   // ---- 3. tiles: DaSE guesses before you pick (sealed by default) ----
@@ -274,7 +312,7 @@
   function userColor() { try { var m = JSON.stringify(rd('dase_ring_v2', {})).match(/#[0-9a-fA-F]{6}/); return m ? m[0] : '#c9a7ff'; } catch (_) { return '#c9a7ff'; } }
   function history() {
     var cnt = {}, va = [];
-    rd('dase_games_raw', []).forEach(function (x) { if (x.kind !== 'surface' || !x.data) return; (x.data.items || []).forEach(function (i) { if (i.outcome && /chos|pick|commit|select|kept|\d/i.test(String(i.outcome))) { cnt[i.label] = (cnt[i.label] || 0) + 1; if (typeof i.v === 'number' && typeof i.a === 'number') va.push([i.v, i.a]); } }); });
+    rd('dase_games_raw', []).forEach(function (x) { if (x.kind !== 'surface' || !x.data) return; (x.data.items || []).forEach(function (i) { if (i.outcome && /chos|stay|pick|commit|select|kept|\d/i.test(String(i.outcome))) { cnt[i.label] = (cnt[i.label] || 0) + 1; if (typeof i.v === 'number' && typeof i.a === 'number') va.push([i.v, i.a]); } }); });
     var m = va.length ? [va.reduce(function (a, c) { return a + c[0]; }, 0) / va.length, va.reduce(function (a, c) { return a + c[1]; }, 0) / va.length] : null;
     return { cnt: cnt, mean: m };
   }
@@ -294,9 +332,15 @@
   function onBoard() {
     if (!window.TILES) return; var S; try { S = window.TILES.state(); } catch (_) { return; }
     if (!S || S.board === LASTB || !S.cur || !S.cur.length) return;
-    settle(S); LASTB = S.board; if (window.TILES.mode && window.TILES.mode() !== 'tiles') return;
+    settle(S); LASTB = S.board; if (!guessing()) return; if (window.TILES.mode && window.TILES.mode() !== 'tiles') return;
     var gi = guessOf(S); if (gi == null) return; CUR = { board: S.board, label: S.cur[gi].label };
     setTimeout(function () { trail(gi); }, 60);
+  }
+  // DaSE guesses when you look for something precise or just play; not in a brainstorm or a journey of associations, and not when she stays close
+  function guessing() { return INTENT !== 'brain' && INTENT !== 'assoc'; }
+  function mix() { // how many of the 12 words are near / opposite (the rest come from the side)
+    var m = { precise: [7, 2], brain: [2, 4], assoc: [4, 2] }[INTENT] || [4, 4], f = window.Lead ? window.Lead.free() : 1;
+    return f === 0 ? [Math.min(8, m[0] + 1), Math.max(1, m[1] - 1)] : f === 2 ? [Math.max(1, m[0] - 1), Math.min(5, m[1] + 1)] : m;
   }
   function trail(gi) {
     var grid = document.getElementById('grid'), stage = document.getElementById('stage') || (grid && grid.parentNode); if (!grid || !stage) return;
@@ -306,18 +350,20 @@
     if (GMODE === 'open' && tiles[gi]) { tiles[gi].style.boxShadow = '0 0 0 2px ' + col + ', 0 0 22px ' + col; return; }
     // sealed: a path that wanders through several tiles, then fades. It does not show which one.
     var order = tiles.map(function (_, i) { return i; }).sort(function () { return Math.random() - .5; }).slice(0, Math.min(5, tiles.length));
-    var pts = order.map(function (i) { var r = tiles[i].getBoundingClientRect(); return [(r.left - sr.left + r.width / 2).toFixed(1), (r.top - sr.top + r.height / 2).toFixed(1)]; });
+    // soft light that drifts between the tiles and fades: no line
     if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
     var old = document.getElementById('d5trail'); if (old) old.remove();
-    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.id = 'd5trail'; svg.setAttribute('width', sr.width); svg.setAttribute('height', sr.height);
-    var p = document.createElementNS(NS, 'polyline'); p.setAttribute('points', pts.map(function (q) { return q.join(','); }).join(' '));
-    p.setAttribute('fill', 'none'); p.setAttribute('stroke', col); p.setAttribute('stroke-width', '3'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
-    p.style.filter = 'drop-shadow(0 0 6px ' + col + ')'; svg.appendChild(p); stage.appendChild(svg);
-    try { var L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L; p.animate([{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: .55 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 1600, easing: 'ease-in-out', fill: 'forwards' }); } catch (_) {}
-    setTimeout(function () { svg.remove(); }, 1800);
+    var box = document.createElement('div'); box.id = 'd5trail'; stage.appendChild(box);
+    order.forEach(function (i, k) {
+      var r = tiles[i].getBoundingClientRect(), z = Math.max(r.width, r.height) * 1.5, o = document.createElement('div');
+      o.style.cssText = 'position:absolute;border-radius:50%;opacity:0;filter:blur(14px);width:' + z + 'px;height:' + z + 'px;left:' + (r.left - sr.left + r.width / 2 - z / 2) + 'px;top:' + (r.top - sr.top + r.height / 2 - z / 2) + 'px;background:radial-gradient(circle,' + col + ' 0%,transparent 65%)';
+      box.appendChild(o);
+      try { o.animate([{ opacity: 0, transform: 'scale(.7)' }, { opacity: .42, transform: 'scale(1)', offset: .45 }, { opacity: 0, transform: 'scale(1.15)' }], { duration: 1500, delay: k * 330, easing: 'ease-in-out', fill: 'both' }); } catch (_) {}
+    });
+    setTimeout(function () { box.remove(); }, 1600 + order.length * 330);
   }
   function guessChip() {
-    if (document.getElementById('d5gm')) return; css025();
+    var g0 = document.getElementById('d5gm'); if (page !== 'tiles') return; if (g0) { g0.style.display = guessing() ? '' : 'none'; return; } css025();
     var b = document.createElement('button'); b.id = 'd5gm'; b.type = 'button';
     var lab = function () { b.textContent = (EN ? 'DaSE\'s guess: ' : 'הניחוש של דאסי: ') + (GMODE === 'open' ? (EN ? 'shown' : 'גלוי') : (EN ? 'sealed' : 'חתום')); };
     b.onclick = function () { GMODE = GMODE === 'open' ? 'sealed' : 'open'; wr('dase_guess_mode', GMODE); lab(); toast(GMODE === 'open' ? (EN ? 'Shown: DaSE\'s guess lights up before you pick.' : 'גלוי: הניחוש של דאסי מואר לפני שאתה בוחר.') : (EN ? 'Sealed: you see the guess only after you pick.' : 'חתום: את הניחוש רואים רק אחרי שבוחרים.'), 2600); };
@@ -334,8 +380,15 @@
   function start025() {
     css025(); fab();
     if (page === 'tiles') { guessChip(); watchTiles(); }
-    askIntent();
+    if (page === 'bubbles' || page === 'tiles') { var pb = document.createElement('style'); pb.textContent = '.sheet{padding-bottom:calc(118px + env(safe-area-inset-bottom))!important}'; document.head.appendChild(pb); } // buttons stay clear of the chips
+    if (SEED) openSeed(); else if (location.hash !== '#fantasy') askIntent();
+    door026();
+  }
+  // the door's opening line says which game this was
+  function door026() {
+    if (!window.DOOR || page !== 'tiles') return; var h = DOOR.header;
+    DOOR.header = function () { return h.apply(null, arguments).replace('(משחק בועות לגילוי עצמי)', '(משחק אריחים: שש בחירות מהירות בין מילים של תחושה)').replace('(a self-discovery bubble game)', '(a tiles game: six fast picks between feeling words)'); };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start025); else start025();
-  window.__dase025 = { talk: talk, intent: function () { return INTENT; }, guess: function () { return GUESS; } };
+  window.__dase025 = { talk: talk, intent: function () { return INTENT; }, guess: function () { return GUESS; }, mix: mix };
 })();

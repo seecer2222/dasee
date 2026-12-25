@@ -276,6 +276,7 @@ body.inj .stage{display:none}
 <script>window.DASE_CFG=window.DASE_CFG||{}</script>
 <script src="config.js"></script>
 <script src="glow.js"></script>
+<script src="lead.js"></script>
 <style>#glowBar{z-index:4!important;bottom:calc(46px + env(safe-area-inset-bottom))!important}</style>
 <script src="ds.js"></script>
 <script>
@@ -865,7 +866,7 @@ function localOpen(ch){const s=meetSummary(ch),w=s.water,sc={},why={};
  const out=Object.keys(sc).sort((a,b)=>sc[b]-sc[a]).slice(0,6);const hr=s.hour_now;
  (hr<11?['מתעורר','בוקר','קל']:hr<17?['עבודה','מפוזר','זורם']:hr<22?['עייף','רך','מחשבות']:['שקט','לילה','לבד']).forEach(x=>{if(out.length<6&&!out.includes(x)){out.push(x);why[x]='השעה עכשיו'}});
  return out.map(t=>({t,why:why[t]||'',k:typeOf(t)}))}
-function openHistory(){try{return JSON.parse(localStorage.getItem('dase_journeys')||'[]').slice(-6).map(j=>({start:j.start,offered:j.open?j.open.options.map(o=>o.t):null,offered_by:j.open?j.open.src:null,picks:(j.steps||[]).map(s=>s.pick),left:j.left||''}))}catch(_){return[]}}
+function openHistory(){try{return JSON.parse(localStorage.getItem('dase_journeys')||'[]').filter(j=>j.game!=='values').slice(-6).map(j=>({start:j.start,offered:j.open?j.open.options.map(o=>o.t):null,offered_by:j.open?j.open.src:null,picks:(j.steps||[]).map(s=>s.pick),left:j.left||''}))}catch(_){return[]}}
 function drawOpen(){$('sugs').innerHTML=OPEN.opts.map((o,i)=>`<button data-w="${esc(o.t)}" title="${esc(o.why||'')}" style="animation-delay:${i*.12}s">${esc(o.t)}</button>`).join('')}
 async function openWords(how){const ch=meetChar();if(!ch)return false;hideNeed();
  OPEN={src:'local',how,listen:'',opts:localOpen(ch),at:performance.now(),meet:meetId(ch)};drawOpen();const mine=OPEN;
@@ -892,7 +893,7 @@ function surprise(){try{
  const sp=pick[Math.random()*pick.length|0];localStorage.setItem('dase_surprise_day',day);localStorage.setItem('dase_surprise_kind',sp.k);
  $('sugs').innerHTML='<button data-sp="1" style="border-color:rgba(190,160,255,.55);animation-delay:.1s">✦ '+esc(sp.t)+'</button>';
  $('sugs').querySelector('[data-sp]').onclick=()=>{DS.log('surprise_go',{k:sp.k});$('sugs').innerHTML='';sp.act()};DS.log('surprise',{k:sp.k});return true}catch(_){return false}}
-window.__dase={openWords:(h)=>openWords(h),inJourney:()=>!!J,meetChar,meetId,surprise};
+window.__dase={start:t=>{$('worlds')&&$('worlds').classList.remove('on');if(J)endJourney();commit(String(t).slice(0,80))},openWords:(h)=>openWords(h),inJourney:()=>!!J,meetChar,meetId,surprise};
 const JW=$('journey'),JC=$('jcenter'),JO=$('jopts');
 let J=null;
 function ringC(){const m=m0();return{x:innerWidth/2,y:innerHeight/2-.06*m,m}}
@@ -955,11 +956,13 @@ function finish(){
   $('jnote').style.opacity=.6;
   askAI({phase:'end',word:J.start,steps:st.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),facts},12000).then(r=>{$('jnote').style.opacity='';if(J!==mine||!r||!r.observe)return;J.notice=r.observe+(r.q?'\n'+r.q:'');J.aiNotice=1;J.aiEnd={observe:r.observe,q:r.q||''};saveJ();$('jnote').textContent=J.notice})}
 }
-$('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();DS.log('j_acc',{a:b.dataset.acc});window.Glow&&Glow.add('s',2,'מסע שהסתיים','journey');$('jacc').hidden=true;$('jinv').hidden=false}
+$('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();DS.log('j_acc',{a:b.dataset.acc});window.Glow&&Glow.add('s',2,'מסע שהסתיים','journey');$('jacc').hidden=true;$('jinv').hidden=false;leadEnd()}
  if(e.target.closest('#jno'))endJourney();
  if(e.target.closest('#jyes')){endJourney();openMirror()}});
+function leadClear(){const o=$('leadBlock');if(o&&$('jsum').contains(o))o.remove()}
+function leadEnd(){leadClear();if(J){JC.textContent='';$('jnote').textContent=J.steps.map(s=>s.pick).join(' · ')+'\n'+J.notice}if(window.Lead&&J)$('jsum').insertBefore(Lead.block({at:'end',world:'home',picks:J.steps.map(s=>s.pick),intent:''}),$('jinv'))}
 function saveJ(){try{const a=JSON.parse(localStorage.getItem('dase_journeys')||'[]');const ix=a.findIndex(x=>x.id&&x.id===J.id);if(ix>=0)a[ix]=J;else a.push(J);DS.set('dase_journeys',JSON.stringify(a.slice(-200)))}catch(_){}}
-function endJourney(){if(J)DS.log('j_end',{steps:J.steps.length,breaks:J.breaks,left:J.steps.length?'':'before_first'});if(J&&J.accurate==null){J.left=J.steps.length?(J.steps.length>=4?'done':'mid'):'before_first';saveJ()}J=null;document.body.classList.remove('inj');JO.innerHTML='';JC.textContent='';
+function endJourney(){leadClear();if(J)DS.log('j_end',{steps:J.steps.length,breaks:J.breaks,left:J.steps.length?'':'before_first'});if(J&&J.accurate==null){J.left=J.steps.length?(J.steps.length>=4?'done':'mid'):'before_first';saveJ()}J=null;document.body.classList.remove('inj');JO.innerHTML='';JC.textContent='';
  $('jsum').hidden=true;$('jacc').hidden=false;$('jinv').hidden=true;$('jend').hidden=false;$('jbreak').hidden=false}
 
 // ---------- the mirror: import from the user's own AI, review, merge ----------
@@ -1546,7 +1549,7 @@ if(Array.isArray(CFG.invites)&&CFG.invites.length){let ok=false;try{ok=localStor
   const go=async()=>{const h=await sha(norm($('icode').value));if(CFG.invites.includes(h)){try{localStorage.setItem('dase_invite_ok','1');localStorage.setItem('dase_invite_n',String(CFG.invites.indexOf(h)+1))}catch(_){}DS.log('invite_ok',{code:CFG.invites.indexOf(h)+1});$('invite').classList.remove('on');afterGate()}else $('imsg').textContent='הקוד לא מוכר. בדוק אותו מול ההודעה שקיבלת.'};
   $('igo').onclick=go;$('icode').addEventListener('keydown',e=>{if(e.key==='Enter')go()})}else afterGate()}else afterGate();
 // first time here: the meeting with the water first. after it: log it once and open with words that came from it
-function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,meetId=D.meetId;if(!meetChar)return;const ch=meetChar();
+function afterGate(){try{const D=window.__dase||{};const seed=window.Lead&&localStorage.getItem('dase_character')?Lead.take('journey'):null;if(seed){setTimeout(()=>D.start(seed.word||'מה בא לי'),900);return}const meetChar=D.meetChar,meetId=D.meetId;if(!meetChar)return;const ch=meetChar();
  if(!ch){if(!localStorage.getItem('dase_meet_seen')){localStorage.setItem('dase_meet_seen','1');location.href='meet.html'}return}
  const id=meetId(ch);
  if(localStorage.getItem('dase_meet_logged')!==id){localStorage.setItem('dase_meet_logged',id);DS.log('meet',{lang:ch.lang||'',sig:ch.signature||'',miss:ch.miss,kept:(ch.kept||[]).join(' · ')});try{window.__daseRing&&window.__daseRing.applyChar(ch)}catch(_){}}
@@ -1556,14 +1559,15 @@ function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,mee
 // worlds: the games from DaSE|e, running here through the bridge stand-in (games/shim.js)
 (function(){const W=[['bubbles','בועות','כדור של מילים שמסתובב. ✓ מה כן, ✕ מה לא, והבינה בונה את הסיבוב הבא לפי המסלול שלך.'],
  ['tiles','אריחים','12 תחושות על לוח. כל בחירה מחליפה את הלוח: קרוב, ההפך, והצד. גם בנוזל ובלחיצה טעונה.'],
+ ['water','המים','המשחק הראשון, בלי מילים. נוגעים במים, ודאסי מגיעה בצבע של הדמות שלך.'],
  ['values','מה לא למכירה','15 דברים שאנשים מחזיקים בהם. ממיינים, מקבלים הצעות, ובוחרים בין שני דברים יקרים. בסוף כמה השערות, וחלקן פיתיונות.']];
  const css=document.createElement('style');css.textContent=`#worlds{position:fixed;inset-inline:0;bottom:0;max-height:80vh;overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 18px 26px;z-index:8;transform:translateY(105%);transition:transform .4s}
 #worlds.on{transform:none}#worlds h2{font:500 20px Rubik,sans-serif;margin:0}#worlds .w{display:block;width:100%;text-align:right;border:1px solid var(--line);background:transparent;border-radius:16px;padding:12px 14px;margin:8px 0;color:var(--ink);cursor:pointer}
 #worlds .w b{font-weight:500;font-size:17px}#worlds .w small{display:block;color:var(--mut);font-size:13.5px;margin-top:3px;line-height:1.45}`;document.head.appendChild(css);
- document.body.insertAdjacentHTML('beforeend','<section id="worlds" aria-label="עולמות"><div class="ph" style="display:flex;justify-content:space-between;align-items:center"><h2>עולמות</h2><button class="ib" id="wclose" aria-label="סגור">×</button></div><div id="wlist"></div><small style="color:var(--mut);display:block;margin-top:6px">המשחקים נשמרים בדפדפן הזה, וסיכום קצר של כל משחק נכנס לדרייב שלך. בדרך: המסע של 6 צעדים, ומעבדת החיבור.</small></section>');
+ document.body.insertAdjacentHTML('beforeend','<section id="worlds" aria-label="עולמות"><div class="ph" style="display:flex;justify-content:space-between;align-items:center"><h2>עולמות</h2><button class="ib" id="wclose" aria-label="סגור">×</button></div><div id="wlead"></div><div id="wlist"></div><small style="color:var(--mut);display:block;margin-top:6px">המשחקים נשמרים בדפדפן הזה, וסיכום קצר של כל משחק נכנס לדרייב שלך. בדרך: המסע של 6 צעדים, ומעבדת החיבור.</small></section>');
  $('wlist').innerHTML=W.map(w=>`<button class="w" data-w="${w[0]}"><b>${w[1]}</b><small>${w[2]}</small></button>`).join('');
- $('tagw').onclick=()=>{$('worlds').classList.add('on');DS.log('worlds')};$('wclose').onclick=()=>$('worlds').classList.remove('on');
- $('wlist').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;DS.log('world',{g:b.dataset.w});location.href='games/'+b.dataset.w+'.html'});
+ $('tagw').onclick=()=>{$('worlds').classList.add('on');if(window.Lead){$('wlead').innerHTML='';$('wlead').appendChild(Lead.block({at:'start',world:'home'}))}DS.log('worlds')};$('wclose').onclick=()=>$('worlds').classList.remove('on');
+ $('wlist').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;DS.log('world',{g:b.dataset.w});location.href=b.dataset.w==='water'?'meet.html?again=1':'games/'+b.dataset.w+'.html'});
 })();
 // updates: a small "יש עדכון" chip, a progress bar, then "עודכן" with what changed
 (function(){const css=document.createElement('style');css.textContent=`#upd{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(8px);border-radius:20px;padding:7px 14px;min-height:38px;font-size:14px;display:none;color:var(--ink)}
@@ -1576,7 +1580,7 @@ function afterGate(){try{const D=window.__dase||{};const meetChar=D.meetChar,mee
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','lead.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1641,8 +1645,8 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  meet:e=>'מפגש ראשון: דמות '+(e.lang||'')+(e.kept?' ('+e.kept+')':''),open_show:e=>'הוצעו מילים מהמפגש ('+(e.src==='ai'?'מהבינה':'מקומי')+')',open_pick:e=>'בחרת מילה מהמפגש ('+(e.src==='ai'?'של הבינה':'מקומית')+'), מקום '+(e.at+1),
  lang:e=>'החלפת שפת דמות: '+(['נימים','נוזלית','קווית','ריאלית'][e.l]||e.l),ver_save:()=>'שמרת גרסה של הדמות',ver_load:()=>'טענת גרסה של הדמות',upd_start:e=>'התחיל עדכון ל-'+e.to,upd_done:e=>'עודכן מ-'+e.from+' ל-'+e.v,
  surprise:e=>'הופיעה הפתעה ('+({old:'מילה ישנה',contra:'סתירה',world:'עולם שלא ביקרת'}[e.k]||e.k)+')',surprise_go:()=>'נכנסת להפתעה',
- worlds:()=>'נפתחו העולמות',world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה'}[e.g]||e.g),
- ai:e=>'פנייה לדאסי ('+({next:'מסע',end:'סיום מסע',open:'מילים ראשונות',door:'שאל את דאסי',talk:'שיחה',round:'סיבוב בועות',tiles:'אריחים',insight:'סיכום בועות',topic:'נושא חדש',game:'עולם'}[e.k||e.ph]||e.ph)+'): '+(e.ms/1000).toFixed(1)+' שנ׳'+(e.usd!=null?', '+(e.usd*100).toFixed(1)+' סנט':'')+(e.ok?'':' · לא הגיעה תשובה')+(e.cut?' · נקטעה':''),
+ worlds:()=>'נפתחו העולמות',world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',water:'המים'}[e.g]||e.g),lead_go:e=>'הלכת עם כיוון של דאסי: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',journey:'מסע',water:'המים'}[e.w]||e.w),
+ ai:e=>'פנייה לדאסי ('+({next:'מסע',end:'סיום מסע',open:'מילים ראשונות',door:'שאל את דאסי',talk:'שיחה',round:'סיבוב בועות',tiles:'אריחים',insight:'סיכום בועות',topic:'נושא חדש',game:'עולם',lead:'כיוונים'}[e.k||e.ph]||e.ph)+'): '+(e.ms/1000).toFixed(1)+' שנ׳'+(e.usd!=null?', '+(e.usd*100).toFixed(1)+' סנט':'')+(e.ok?'':' · לא הגיעה תשובה')+(e.cut?' · נקטעה':''),
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
  ring:e=>'נגיעות בטבעת: '+Object.entries(e).filter(([k])=>k!=='t'&&k!=='ev').map(([k,v])=>({tap:'הקשה',double:'הקשה כפולה',drag:'גרירה',hold:'החזקה',wheel:'צבעים',pinch:'צביטה'}[k]||k)+' '+v).join(', '),

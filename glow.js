@@ -44,14 +44,24 @@
   function bal() { var o = st(); return { s: spark(), g: o.g, w: o.w }; }
   function note(k, n, why, src) { var o = st(); o.log.unshift({ t: Date.now(), k: k, n: n, why: String(why || '').slice(0, 60), src: src || '' }); o.log = o.log.slice(0, 80); wr(K, o); }
 
+  // ---------- one balance on every device ----------
+  // each device writes only what grew on it; the balance is 3 + the sum of all devices. ds.js carries it through the user's own Drive.
+  var KS = 'dase_glow_sync';
+  function devId() { var d = rd('dase_dev', null); if (!d) { d = Math.random().toString(36).slice(2, 12); wr('dase_dev', d); } return d; }
+  function shared() { var o = rd(KS, null), d = devId(); if (!o || !o.devs) o = { devs: {} }; if (!o.devs[d]) { o.devs[d] = { s: spark() - 3, g: st().g, t: 1 }; wr(KS, o); } return o; }
+  function mine(k, n) { var o = shared(), e = o.devs[devId()]; e[k] = (+e[k] || 0) + n; e.t = Date.now(); if (window.DS && DS.set) DS.set(KS, o); else wr(KS, o); }
+  function refresh() { // after a sync: show the shared balance here too
+    var o = shared(), s = 3, g = 0; Object.keys(o.devs).forEach(function (d) { s += +o.devs[d].s || 0; g += +o.devs[d].g || 0; });
+    SELF = 1; try { wr('bub_spark', Math.max(0, s)); } catch (_) {} SELF = 0; var x = st(); x.g = Math.max(0, g); wr(K, x); draw();
+  }
   // bubbles keeps its own ✦ count: learn about its changes without changing the game
   var SELF = 0;
   try {
     var _set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
       if (this === window.localStorage && k === 'bub_spark' && !SELF) {
-        var before = spark(); _set.call(this, k, v); var d = spark() - before;
-        if (d) { note('s', d, EN ? 'bubbles' : 'בועות', 'bubbles'); draw(); pulse('s'); }
+        shared(); var before = spark(); _set.call(this, k, v); var d = spark() - before;
+        if (d) { mine('s', d); note('s', d, EN ? 'bubbles' : 'בועות', 'bubbles'); draw(); pulse('s'); }
         return;
       }
       return _set.call(this, k, v);
@@ -60,6 +70,7 @@
 
   function add(k, n, why, src) {
     n = +n || 0; if (!n || !C[k] || k === 'w') return;
+    shared(); mine(k, n);
     if (k === 's') {
       SELF = 1;
       try { if (typeof window.setSpark === 'function' && document.getElementById('wallet')) window.setSpark(n, why); else wr('bub_spark', Math.max(0, spark() + n)); } catch (_) {}
@@ -121,5 +132,5 @@
     window.addEventListener('storage', function (e) { if (e.key === K || e.key === 'bub_spark') draw(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
-  window.Glow = { add: add, balance: bal, open: open, log: function () { return st().log.slice(); } };
+  window.Glow = { refresh: refresh, add: add, balance: bal, open: open, log: function () { return st().log.slice(); } };
 })();
