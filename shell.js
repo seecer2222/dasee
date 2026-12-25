@@ -41,6 +41,9 @@
     '#d5side h3{font:500 13px Heebo,Assistant,system-ui,sans-serif;color:var(--d5);margin:16px 10px 4px}#d5side button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-radius:12px;cursor:pointer;color:var(--d2)}#d5side button:hover{background:var(--d4)}#d5side button[aria-current]{background:var(--d4);font-weight:500}#d5side .hd{display:flex;align-items:center;justify-content:space-between;font-weight:500;font-size:18px;padding-inline-start:10px}#d5side .hd button{width:44px;justify-content:center;font-size:22px;padding:0}' +
     '#d5side .sd{width:8px;height:8px;border-radius:50%;margin-inline-start:auto}#d5side .vl{display:flex;align-items:center;gap:12px;padding:6px 10px;min-height:44px}#d5side .vl input{flex:1;min-width:0;width:auto!important}' +
     '#d5side .th{display:flex;flex:none;margin:8px 6px 0;border:1px solid var(--d3);border-radius:22px;padding:3px}#d5side .th button{flex:1;justify-content:center;min-height:40px;border-radius:19px;font-size:14px;padding:0 6px}#d5side .th button[aria-pressed=true]{background:var(--d2);color:var(--d1)}' +
+    '#d5side .hd{position:sticky;top:0;z-index:2;background:var(--d1);flex:none}#d5out{position:fixed;inset:0;display:none;background:transparent;-webkit-tap-highlight-color:transparent}' +
+    '.d5box>.d5row:first-child{position:sticky;top:-18px;z-index:2;background:var(--d1);padding:6px 0}#glowSheet .x{position:sticky;top:0;z-index:2;background:var(--d1);min-height:40px}' +
+    ({ index: '.sheet>.ph,.sheet2>.ph,#mirror>.ph,#panel>.ph,#acct>.ph,#worlds>.ph,#creator>.ph{position:sticky;top:-16px;z-index:5;margin-top:-16px;margin-bottom:8px;padding:12px 0 6px;background:var(--bg)}.sheet>.ph,.sheet2>.ph,#mirror>.ph,#panel>.ph,#acct>.ph,#worlds>.ph{margin-inline:-18px;padding-inline:18px;border-radius:18px 18px 0 0}#creator>.ph{top:-16px}', bubbles: '.sheet>.row:first-child,#pMain>.row:first-child{position:sticky;top:-18px;z-index:5;background:var(--c1);margin:-18px -16px 8px;padding:12px 16px 6px;border-radius:24px 24px 0 0}' }[P] || '') +
     '@media (prefers-reduced-motion:reduce){#d5side,#d5veil{transition:none!important}}@media print{#d5bar,#d5side,#d5veil{display:none}}';
   document.head.appendChild(st);
 
@@ -91,8 +94,20 @@
     var t = btn('', '', function () { set(light() ? 'dark' : 'light'); }); t.id = 'd5th'; bar.appendChild(t);
     veil = document.createElement('div'); veil.id = 'd5veil'; veil.onclick = close; side = document.createElement('aside'); side.id = 'd5side'; side.setAttribute('role', 'dialog'); side.setAttribute('aria-modal', 'true'); side.setAttribute('aria-label', T('תפריט', 'Menu')); side.dir = bar.dir;
     document.body.appendChild(bar); document.body.appendChild(veil); document.body.appendChild(side); icons(); (h.end || []).map($).concat(WAIT).forEach(function (e) { if (e) end(e); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    outside(); document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
     var ac = $('acctb'); if (ac) new MutationObserver(function () { var c = ac.dataset.s ? ac.style.getPropertyValue('--sd') : ''; if (c && !/4fd18b/.test(c)) { menuB.dataset.dot = 1; menuB.style.setProperty('--sd', c); } else delete menuB.dataset.dot; }).observe(ac, { attributes: true }); // only when something waits
+  }
+  // ---------- a panel closes by a touch anywhere outside it, always through its own close button ----------
+  // Not here on purpose: a screen that asks for an answer, and the one that offers help in a hard moment.
+  var OUT = { index: [['on'], { mirror: 'mclose', nbz: 'nclose', gate: 'gclose', panel: 'close', dock: 'dclose', acct: 'aclose', worlds: 'wclose', fb: 'fbx', jl: 'jlx', tlask: 'tlx' }], meet: [['open'], { telemetryDrawer: 'drawerCloseBtn' }],
+    bubbles: [['open'], { rec: 'recX', ownS: 'ownX', mkS: 'mkX', pick: 'pickX', groundS: 'groundX', tune: 'tuneX', paint: '#pMain #pX', ctxS: 'ctxX', myCol: 'myX', menuS: 'menuX', helpS: 'helpX', toneS: 'toneX', presS: 'presX', balS: 'balX' }] }[P];
+  function outside() {
+    if (!OUT) return; var cls = OUT[0][0], map = OUT[1], v = document.createElement('div'), at = 0, top = null; v.id = 'd5out'; document.body.appendChild(v);
+    var look = function () { var was = top, z = -1; top = null; Object.keys(map).forEach(function (id) { var e = $(id); if (!e || !e.classList.contains(cls)) return; var k = +getComputedStyle(e).zIndex || 0; if (k >= z) { z = k; top = e; } });
+      if (top !== was) at = Date.now(); v.style.display = top ? 'block' : 'none'; if (top) { v.style.zIndex = z; if (v.nextSibling !== top) top.parentNode.insertBefore(v, top); } };
+    var shut = function () { if (!top || Date.now() - at < 350) return; var q = map[top.id], b = q[0] === '#' ? document.querySelector(q) : $(q); if (b) b.click(); };
+    v.onclick = shut; document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !(side && side.classList.contains('on'))) shut(); });
+    var mo = new MutationObserver(look); Object.keys(map).forEach(function (id) { var e = $(id); if (e) mo.observe(e, { attributes: true, attributeFilter: ['class'] }); }); look();
   }
   window.Shell = { light: light, mode: mode, set: set, mark: mark, open: open, close: close, build: build, end: end };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(build, 0); }); else build();

@@ -288,7 +288,7 @@
       if (HARD.test(t)) { w.querySelector('.d5care').textContent = EN ? 'This does not sound like something for a game, and you should not be alone with it. In Israel ERAN answers at 1201 at any hour. In immediate danger call 101.' : 'זה לא נשמע כמו משהו למשחק, ולא כדאי להישאר עם זה לבד. בער"ן עונים בכל שעה, בטלפון 1201. בסכנה מיידית: 101.'; return; }
       w.remove(); HOLD = false; LASTB = 0; CUR = null; HELD.splice(0).forEach(function (id) { try { window.__daseAiReply && window.__daseAiReply(id, null); } catch (_) {} });
       window.DASE_SEED = { word: t, precise: true }; document.getElementById('app').style.background = 'var(--tb)'; window.TILES.newGame(); }
-    w.onclick = function (e) { var b = e.target.closest('[data-go],[data-word],[data-skip]'); if (!b) return; if (b.hasAttribute('data-word')) go(b.getAttribute('data-word')); else if (b.hasAttribute('data-go')) go(inp.value); else { w.remove(); HOLD = false; var S = window.TILES.state(); if (S.ended || S.commits) window.TILES.newGame(); else release(true); } };
+    w.onclick = function (e) { var b = e.target.closest('[data-go],[data-word],[data-skip]') || (e.target === w ? w.querySelector('[data-skip]') : null); if (!b) return; if (b.hasAttribute('data-word')) go(b.getAttribute('data-word')); else if (b.hasAttribute('data-go')) go(inp.value); else { w.remove(); HOLD = false; var S = window.TILES.state(); if (S.ended || S.commits) window.TILES.newGame(); else release(true); } };
     inp.onkeydown = function (e) { if (e.key === 'Enter') go(inp.value); };
     document.body.appendChild(w); setTimeout(function () { try { inp.focus(); } catch (_) {} }, 60);
   }

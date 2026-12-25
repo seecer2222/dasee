@@ -241,19 +241,20 @@
   function gap(done) {
     return map().then(function (m) {
       var best = null; done = done || {};
-      AREAS.forEach(function (a, i) { var k = m[a].known.length, g = m[a].guess.length, s = !k && !g ? 3 : k && k < 3 && !g ? 2 : k >= 3 && !g ? 1 : 0; if (done[a] && now() - done[a] < 7 * DAY) s = 0;
+      AREAS.forEach(function (a, i) { var k = m[a].known.length, g = m[a].guess.length, s = !k && !g ? 3 : k && k < 3 && !g ? 2 : k >= 3 && !g ? 1 : 0; if (done[a] && now() - done[a] < 7 * DAY && (k || g)) s = 0;
         if (s && (!best || s > best.s)) best = { area: a, s: s, level: k ? 2 : 1, known: m[a].known.map(function (c) { return c.name; }).slice(0, 5) }; });
       if (best) { var top = AREAS.filter(function (a) { return a !== best.area && m[a].known.length; }).sort(function (x, y) { return m[y].known.length - m[x].known.length; })[0]; best.strong = top || ''; }
       return best; });
   }
-  function learn(j, ai) { // an AI's answer about one place in the index
+  function keepRaw(raw, ai, req) { raw = String(raw || ''); var id = 'r' + hash(ai + raw); return serial(function () { return tx('readwrite', ['snaps'], function (s) { s.snaps.put({ id: id, ai: str(ai, 40) || 'AI', at: now(), req: str(req, 30), n: 0, bytes: raw.length, raw: raw.slice(0, 200000) }); }).then(function () { return id; }); }); } // the whole answer, as it arrived. This device only
+  function learn(j, ai, snap) { // an AI's answer about one place in the index
     return serial(function () {
-      var area = AREAS.indexOf(j && j.area) >= 0 ? j.area : null, t = now(), res = { added: 0, same: 0 }; if (!area) return Promise.reject(new Error('area'));
+      var area = AREAS.indexOf(j && j.area) >= 0 ? j.area : null, t = now(), res = { added: 0, same: 0, past: 0 }; if (!area) return Promise.reject(new Error('area'));
       return all('events').then(function (old) {
         var g = graves(old), cs = build(old).filter(function (c) { return areaOf(c) === area; }), evs = [];
-        (Array.isArray(j.items) ? j.items : []).slice(0, 5).forEach(function (x) { var w = str(x && x.text, 160); if (w.length < 3 || x.when === 'past') return;
+        (Array.isArray(j.items) ? j.items : []).slice(0, 5).forEach(function (x) { var w = str(x && x.text, 160), past = !!x && x.when === 'past'; if (w.length < 3) return; if (past) res.past++;
           var id = ixId(area, w), hit = cs.filter(function (c) { return c.id === id || sim(c.name, w) >= .75; })[0]; if (g.shut(id)) return; if (hit) { id = hit.id; res.same++; } else { res.added++; cs.push({ id: id, name: w, kind: 'index', area: area }); }
-          evs.push({ id: 'x.' + hash(ai + '|' + area + '|' + w), t: t, type: 'claim', card: id, data: { kind: 'index', area: area, name: w, ai: str(ai, 40) || 'AI', origin: str(x.said, 12), conf: Math.max(1, Math.min(3, Math.round(+x.confidence || 1))), quote: str(x.quote, 200), said_at: str(x.said_at, 20), falsifier: str(x.falsifier), sensitive: !!x.sensitive, about: 'me' } }); });
+          evs.push({ id: 'x.' + hash(ai + '|' + area + '|' + w), t: t, type: 'claim', card: id, snap: snap || undefined, data: { kind: 'index', area: area, name: w, ai: str(ai, 40) || 'AI', origin: str(x.said, 12), conf: Math.max(1, Math.min(3, Math.round(+x.confidence || 1))), quote: str(x.quote, 200), said_at: str(x.said_at, 20), falsifier: str(x.falsifier), when: past ? 'past' : '', sensitive: !!x.sensitive, about: 'me' } }); });
         return add(told(evs)).then(function () { return res; }); }); });
   }
   function gameEvents(js) {
@@ -296,5 +297,5 @@
   }
   function keep() { var s = G.navigator && G.navigator.storage; return s && s.persist ? s.persist() : Promise.resolve(false); }
 
-  G.Know = { ingest: ingest, claims: claims, say: say, hint: hint, own: own, forget: forget, wipe: wipe, cards: cards, where: where, toAsk: toAsk, context: context, compare: compare, snaps: snaps, out: out, join: join, refresh: refresh, sources: sources, askWord: askWord, forLead: forLead, map: map, gap: gap, learn: learn, AREAS: AREAS, room: room, keep: keep, _build: build, _recheck: recheck };
+  G.Know = { ingest: ingest, claims: claims, say: say, hint: hint, own: own, forget: forget, wipe: wipe, cards: cards, where: where, toAsk: toAsk, context: context, compare: compare, snaps: snaps, out: out, join: join, refresh: refresh, sources: sources, askWord: askWord, forLead: forLead, map: map, gap: gap, learn: learn, keepRaw: keepRaw, AREAS: AREAS, room: room, keep: keep, _build: build, _recheck: recheck };
 })(typeof window !== 'undefined' ? window : globalThis);

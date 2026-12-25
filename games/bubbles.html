@@ -856,7 +856,7 @@ function openPaint(words,auto){
 }
 $('pGo').onclick=()=>{store('bub_paint_intro',1);$('pIntro').style.display='none';$('pMain').style.display='block';showPaint()};
 $('pLater').onclick=()=>{store('bub_paint_intro',1);if(P)store('bub_painted_'+P.key,1);closeSheets();hint('אפשר לצבוע בכל רגע: ⚙ ← הצבעים והמרקמים שלי',4000)};
-$('pX').onclick=()=>{endPaint()};
+document.querySelector('#pMain #pX').onclick=()=>{endPaint()};
 function curPC(){return hsl(pc0.h,pc0.s,pc0.l)}
 function endPaint(){store('bub_colors',colorsMap);store('bub_tex',texMap);store('bub_unclear',[...unclear]);if(P)store('bub_painted_'+P.key,1);closeSheets();
  items.forEach(i=>{const uc=userCol(i.label);if(uc)i.col=uc;if(texMap[i.label]!==undefined)i.tex=texMap[i.label]==='none'?null:texMap[i.label];if(T&&T.nodes.has(i.id)){const n=T.nodes.get(i.id);T.world.remove(n.g);T.nodes.delete(i.id)}});
@@ -884,7 +884,7 @@ pf.onpointerdown=e=>{pDown=true;pf.setPointerCapture(e.pointerId);pMove(e)};pf.o
 $('pSat').oninput=e=>{pc0.s=+e.target.value/100;drawField();paintAll()};
 $('pGrays').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;pc0.s=0;pc0.l=+b.dataset.l;$('pSat').value=0;drawField();paintAll()};
 $('pTex').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;pTexK=b.dataset.t;const sl=$('pTex').scrollLeft;paintAll();$('pTex').scrollLeft=sl};
-$('pOk').onclick=()=>{const w=pWords[pI];colorsMap[w]={h:Math.round(pc0.h),s:+pc0.s.toFixed(2),l:+pc0.l.toFixed(2)};texMap[w]=pTexK;unclear.delete(w);log('צבע: '+w+' → '+Math.round(pc0.h)+'° / '+Math.round(pc0.l*100)+'% · מרקם: '+texName(pTexK));pI++;showPaint()};
+document.querySelector('#pMain #pOk').onclick=()=>{const w=pWords[pI];colorsMap[w]={h:Math.round(pc0.h),s:+pc0.s.toFixed(2),l:+pc0.l.toFixed(2)};texMap[w]=pTexK;unclear.delete(w);log('צבע: '+w+' → '+Math.round(pc0.h)+'° / '+Math.round(pc0.l*100)+'% · מרקם: '+texName(pTexK));pI++;showPaint()};
 $('pSkip').onclick=()=>{pI++;showPaint()};
 $('pUn').onclick=()=>{const w=pWords[pI];unclear.add(w);log('לא ברור: '+w);pI++;showPaint()};
 $('paintBtn').onclick=()=>{if(P)openPaint()};
