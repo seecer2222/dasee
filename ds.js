@@ -351,6 +351,9 @@
     },
     clear(k) { if (k === KEYS.profile) { const p = { items: [], blind: [], dna: [], questions: [], seq: rd(k, {}).seq || 0, gone: [], cleared: now() }; wr(k, p); const m = meta(); m[k] = now(); wr('dase_meta', m); schedule(); } else { try { LS.removeItem(k); } catch (_) {} } },
     log, logAll: () => logBuf.slice(), isOwner, ledger,
+    async authed(url, body) { // the owner's own calls to our server: Google says who is asking
+      if (!token || now() > tokenExp) { if (!(await signIn(true))) throw new Error('auth'); }
+      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body || {}) }); },
     tl: { get: consent, set(v) { wr('dase_tl', !!v); logDirty = true; log('consent', { on: !!v }); schedule(); }, shared: () => rd('dase_log_shared', false) },
     sync, signIn: () => signIn(false), signOut, status: () => Object.assign({ dirty, fresh: !!token && now() < tokenExp, enc: enc().on, linked: rd('dase_linked', false), configured: !!CFG().clientId }, st),
     enc: {

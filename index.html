@@ -1183,7 +1183,7 @@ const PERM=[['journey','המילים שבחרתי במשחק','עוזר לבינ
 const FIND=[[/[\w.+-]+@[\w-]+\.[\w.]+/g,'מייל'],[/(?:\+?972[-\s]?|0)(?:[2-9]\d?)[-\s]?\d{3}[-\s]?\d{4}/g,'טלפון'],[/\b\d{9}\b/g,'מספר מזהה'],[/\b(?:\d[ -]?){13,19}\b/g,'מספר כרטיס'],[/https?:\/\/\S+/g,'קישור']];
 function scan(t){const out=[];FIND.forEach(([re,l])=>{(t.match(re)||[]).forEach(m=>out.push([l,m]))});return out}
 let G=null;
-function gate(purpose,parts,done,rid){const n=loadN();G={purpose,parts:parts.filter(p=>p.text),done,rid};gateWays();G.parts.forEach(p=>p.on=p.cat==='base'?true:!!n.perm[p.cat]);$('gpurpose').textContent='מטרה: '+purpose+'. אתה מחליט מה יוצא. מה שלא מסומן נשאר אצלך.';renderGate();$('gate').classList.add('on')}
+function gate(purpose,parts,done,rid){const n=loadN();G={purpose,parts:parts.filter(p=>p.text),done,rid};gateWays();G.parts.forEach(p=>{if(p.on===undefined)p.on=p.cat==='base'?true:!!n.perm[p.cat]});$('gpurpose').textContent='מטרה: '+purpose+'. אתה מחליט מה יוצא. מה שלא מסומן נשאר אצלך.';renderGate();$('gate').classList.add('on')}
 function gateText(){let t=G.parts.filter(p=>p.on).map(p=>p.text).join('\n\n');let masked=0;FIND.forEach(([re])=>{t=t.replace(re,()=>{masked++;return '[הוסתר]'})});return{t,masked}}
 function renderGate(){const labs={base:'הבקשה עצמה',journey:'המילים שבחרת במשחק',names:'שמות הפריטים במראה',sensitive:'עובדות רגישות'};
  $('gparts').innerHTML=G.parts.map((p,i)=>`<div class="part ${p.on?'':'off'}"><div class="hd" style="display:flex;justify-content:space-between;align-items:center"><b>${labs[p.cat]||p.cat}</b>${p.cat==='base'?'<span class="tagx">חובה</span>':`<button class="chip" data-gp="${i}">${p.on?'יוצא':'לא יוצא'}</button>`}</div><pre>${esc(p.text.slice(0,600))}${p.text.length>600?'…':''}</pre></div>`).join('');
@@ -1197,6 +1197,7 @@ function gateWays(){let f=false;try{f=!!(navigator.canShare&&navigator.canShare(
  $('gshare').hidden=!f;$('gdrive').hidden=!(DS.status().linked&&DS.status().configured)}
 function gateOut(how){const {t,masked}=gateText();const n=loadN();DS.log('nbz_copy',{how,inc:G.parts.filter(p=>p.on).map(p=>p.cat).join(','),off:G.parts.filter(p=>!p.on).map(p=>p.cat).join(','),masked,chars:t.length,rid:G.rid||''});
  n.log.unshift({at:new Date().toLocaleString('he-IL'),ts:Date.now(),purpose:G.purpose,how,chars:t.length,inc:G.parts.filter(p=>p.on).map(p=>p.cat),exc:G.parts.filter(p=>!p.on).map(p=>p.cat),masked});n.log=n.log.slice(0,300);saveN(n);return t}
+window.nbzOut=(purpose,parts,rid)=>{G={purpose,parts,rid,done:null};return gateOut('copy')};
 $('gshare').onclick=async()=>{const t=gateOut('file');const f=new File([t],'DaSE-'+(G.rid||'request')+'.txt',{type:'text/plain'});
  try{await navigator.share({files:[f],title:'DaSE '+(G.rid||'')});$('gmsg').textContent='נשלח. כתוב לבינה: "בצע את הבקשה בקובץ".';G.done&&G.done()}catch(e){$('gmsg').textContent=e&&e.name==='AbortError'?'':'השיתוף לא הצליח. אפשר להעתיק במקום.'}};
 $('gdrive').onclick=async()=>{const t=gateOut('drive');$('gmsg').textContent='שומר בדרייב…';
@@ -1455,7 +1456,7 @@ body.inj #fbb{opacity:.35}
 <section class="sheet2" id="tlask" aria-label="עזרה ליובל">
  <div class="ph"><h2>לעזור לשפר את DaSE?</h2><button class="ib" id="tlx" aria-label="סגור">×</button></div>
  <p style="margin:6px 0">אם תסכים, יובל יראה <b>מה עשית</b> באפליקציה: אילו מסכים פתחת, כמה זמן לקח כל שלב, ואיפה משהו נתקע. <b>לא מה שכתבת ולא מה שבחרת.</b></p>
- <small>זה נשמר בקובץ אחד בתיקיית DaSE בדרייב שלך, שמשותף רק עם יובל, לקריאה בלבד. אפשר לבטל בכל רגע במסך ☁.</small>
+ <small>זה נשמר בקובץ אחד בתיקיית DaSE בדרייב שלך, שמשותף רק עם יובל, לקריאה בלבד. סיכום במספרים (מתי היית, לאילו עולמות נכנסת ואילו סיימת, תקלות) נשמר גם בשרת של דאסי, בלי שם ובלי מייל. אפשר לבטל בכל רגע במסך ☁, ואז הסיכום נמחק מהשרת.</small>
  <div class="row" style="margin:10px 0"><button class="mbtn" id="tly">כן, אני עוזר</button><button class="chip" id="tlshow">הצג בדיוק מה נשלח</button><button class="chip" id="tln">לא עכשיו</button></div>
 </section>
 <section class="sheet2" id="jl" aria-label="היומן שלי">
@@ -1585,7 +1586,7 @@ function afterGate(){try{const D=window.__dase||{};const seed=window.Lead&&local
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','lead.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1650,7 +1651,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  meet:e=>'מפגש ראשון: דמות '+(e.lang||'')+(e.kept?' ('+e.kept+')':''),open_show:e=>'הוצעו מילים מהמפגש ('+(e.src==='ai'?'מהבינה':'מקומי')+')',open_pick:e=>'בחרת מילה מהמפגש ('+(e.src==='ai'?'של הבינה':'מקומית')+'), מקום '+(e.at+1),
  lang:e=>'החלפת שפת דמות: '+(['נימים','נוזלית','קווית','ריאלית'][e.l]||e.l),ver_save:()=>'שמרת גרסה של הדמות',ver_load:()=>'טענת גרסה של הדמות',upd_start:e=>'התחיל עדכון ל-'+e.to,upd_done:e=>'עודכן מ-'+e.from+' ל-'+e.v,
  surprise:e=>'הופיעה הפתעה ('+({old:'מילה ישנה',contra:'סתירה',world:'עולם שלא ביקרת'}[e.k]||e.k)+')',surprise_go:()=>'נכנסת להפתעה',
- worlds:()=>'נפתחו העולמות',act:e=>'חלון "'+e.id+'": '+({show:'הופיע',yes:'בוא ננסה',later:'לא עכשיו',never:'לא להציע'}[e.a]||''),ix_copy:e=>'העתקת שאלה לבינה, לאינדקס',ix_apply:e=>e.ok?'הבאת תשובה לאינדקס: '+(e.n||0)+' חדשים':'תשובה לאינדקס שלא נקראה',ix_say:e=>'ענית על משפט באינדקס',know_ask:e=>'דאסי שאלה על מילה שחזרה '+(e.n||'')+' פעמים',know_say:e=>'ענית לדאסי: '+({yes:'כן',no:'לא',later:'לא עכשיו'}[e.a]||''),world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',water:'המים'}[e.g]||e.g),lead_go:e=>'הלכת עם כיוון של דאסי: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',journey:'מסע',water:'המים'}[e.w]||e.w),
+ worlds:()=>'נפתחו העולמות',g_done:e=>'סיימת עולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה'}[e.g]||e.g),act:e=>'חלון "'+e.id+'": '+({show:'הופיע',yes:'בוא ננסה',later:'לא עכשיו',never:'לא להציע'}[e.a]||''),ix_copy:e=>'העתקת שאלה לבינה, לאינדקס',ix_apply:e=>e.ok?'הבאת תשובה לאינדקס: '+(e.n||0)+' חדשים':'תשובה לאינדקס שלא נקראה',ix_say:e=>'ענית על משפט באינדקס',know_ask:e=>'דאסי שאלה על מילה שחזרה '+(e.n||'')+' פעמים',know_say:e=>'ענית לדאסי: '+({yes:'כן',no:'לא',later:'לא עכשיו'}[e.a]||''),world:e=>'נכנסת לעולם: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',water:'המים'}[e.g]||e.g),lead_go:e=>'הלכת עם כיוון של דאסי: '+({bubbles:'בועות',tiles:'אריחים',values:'מה לא למכירה',journey:'מסע',water:'המים'}[e.w]||e.w),
  ai:e=>'פנייה לדאסי ('+({next:'מסע',end:'סיום מסע',open:'מילים ראשונות',door:'שאל את דאסי',talk:'שיחה',round:'סיבוב בועות',tiles:'אריחים',insight:'סיכום בועות',topic:'נושא חדש',game:'עולם',lead:'כיוונים'}[e.k||e.ph]||e.ph)+'): '+(e.ms/1000).toFixed(1)+' שנ׳'+(e.usd!=null?', '+(e.usd*100).toFixed(1)+' סנט':'')+(e.ok?'':' · לא הגיעה תשובה')+(e.cut?' · נקטעה':''),
  ledger:e=>'נשמרה בקשה '+e.rid+' במסמך ההתייעצויות בדרייב',
  nbz_copy:e=>'NBZ: יצא '+({file:'כקובץ ',drive:'לדרייב ',copy:''}[e.how]||'')+e.chars+' תווים'+(e.masked?', הוסתרו '+e.masked+' פרטים':'')+(e.off?' · נשאר אצלך: '+e.off:''),
@@ -1670,6 +1671,7 @@ window.DASE_LOGVIEW=openLog;
 })();
 </script>
 <script src="map.js"></script>
+<script src="pulse.js"></script>
 
 </body>
 </html>

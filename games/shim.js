@@ -83,7 +83,7 @@
         var r = JSON.parse(local), s = r.session || {}, id = 'g_' + (s.session_id || uid());
         keepRaw('surface', id, r);
         var chosen = (r.items || []).filter(function (i) { return /chos|stay|pick|commit|select|kept/i.test(String(i.outcome || '')); });
-        summary({ id: id, ts: Date.now(), at: new Date().toString(), kind: 'game', game: 'tiles', start: GAME, steps: picks(chosen),
+        summary({ id: id, ts: Date.now(), at: new Date().toString(), kind: 'game', game: 'tiles', start: GAME, steps: picks(chosen), from: (window.TILES && window.TILES.state() || {}).anchor || undefined,
           meta: { status: s.status || null, commits: s.commits == null ? null : s.commits, modes: s.modes_used || [], ai: !!s.ai_used, intent: INTENT, guess: GUESS.n ? { n: GUESS.n, hit: GUESS.hit, mode: GUESS.mode } : null } });
         if (s.status === 'completed') { glow('s', 1, 'עולם האריחים'); if (GUESS.n >= 3) glow('g', 1, 'נתת לדאסי לנחש'); }
         var n = (+rd('dase_tiles_done', 0) || 0) + (s.status === 'completed' ? 1 : 0); wr('dase_tiles_done', n);
@@ -118,7 +118,8 @@
   // ---------- the end of a world is not a wall: "what next?" ----------
   var DONE = {};
   function ended(id, words, isPriv, noAi) {
-    if (DONE[id] || isPriv || !window.Lead) return; DONE[id] = 1;
+    if (DONE[id] || isPriv) return; DONE[id] = 1; var lx = rd('dase_log_x', []); lx.push({ t: Date.now(), ev: 'g_done', g: page }); wr('dase_log_x', lx.slice(-300));
+    if (!window.Lead) return;
     setTimeout(function () {
       var c = document.getElementById('copy'), old = document.getElementById('leadBlock'); if (!c) return; if (old) old.remove();
       var at = c.parentNode.id === 'finIn' ? c : c.parentNode;
@@ -264,11 +265,32 @@
       if (b && b.hasAttribute('data-talk')) { INTENT = INTENT || 'talk'; close(); talk(''); return; }
       setIntent(k || 'skip'); keepRaw('intent', uid(), { game: page, intent: INTENT, label: k ? lbl : null });
       if (k) glow('g', 1, EN ? 'said what you want' : 'אמרת מה בא לך');
+      if (page === 'tiles' && k === 'precise') { w.remove(); startWord(); return; }
       close();
       if (k === 'suggest' || k === 'dunno') talk('', lbl);
     };
     function close() { w.remove(); release(true); }
     document.body.appendChild(w);
+  }
+
+  // "looking for precision" in tiles needs something to be precise about: the player's own word (0.2.9)
+  var HARD = /להתאבד|התאבדות|(^|\s)למות(\s|$)|לא לחיות|לא רוצה לחיות|לסיים את החיים|לפגוע בעצמי|להרוג את עצמי|suicid|kill myself|want to die|hurt myself/i;
+  function startWord() {
+    var old = document.getElementById('d5word'); if (old) old.remove(); css025(); if (window.TILES && !(window.TILES.state() || {}).commits) HOLD = true;
+    var seen = {}, sug = []; rd('dase_journeys', []).slice(-12).reverse().forEach(function (j) { if (!j || j.game === 'values') return; var p = (j.steps || []).map(function (s) { return s.pick; }).filter(Boolean).pop(); if (p && !seen[p] && sug.length < 3) { seen[p] = 1; sug.push(p); } });
+    var w = document.createElement('div'); w.className = 'd5sheet'; w.id = 'd5word';
+    w.innerHTML = '<div class="d5box" dir="' + (EN ? 'ltr' : 'rtl') + '"><h3>' + (EN ? 'What would you like to get precise?' : 'מה בא לך לדייק?') + '</h3><p>' + (EN ? 'A word or a short sentence. DaSE brings words around it, and you get closer each time. The word is sent to DaSE.' : 'מילה או משפט קצר. דאסי מביאה מילים סביב זה, ובכל בחירה מתקרבים. המילה נשלחת לדאסי.') + '</p>' +
+      '<div class="d5in"><input type="text" maxlength="60" aria-label="' + (EN ? 'Your word' : 'המילה שלך') + '" placeholder="' + (EN ? 'For example: restless' : 'למשל: חוסר מנוחה') + '"><button type="button" class="d5btn" data-go="1">' + (EN ? 'Start' : 'מתחילים') + '</button></div>' +
+      (sug.length ? '<p style="margin:14px 0 6px">' + (EN ? 'Or continue from where you stopped' : 'או להמשיך ממקום שעצרת בו') + '</p><div class="d5chips">' + sug.map(function (x) { return '<button type="button" data-word="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
+      '<p class="d5care" role="status" style="margin:12px 0 0;color:#eceff5"></p><div class="d5row"><span></span><button type="button" class="d5skip" data-skip="1">' + (EN ? 'Without a word' : 'בלי מילה') + '</button></div></div>';
+    var inp = w.querySelector('input');
+    function go(t) { t = String(t || '').trim(); if (!t) { inp.focus(); return; }
+      if (HARD.test(t)) { w.querySelector('.d5care').textContent = EN ? 'This does not sound like something for a game, and you should not be alone with it. In Israel ERAN answers at 1201 at any hour. In immediate danger call 101.' : 'זה לא נשמע כמו משהו למשחק, ולא כדאי להישאר עם זה לבד. בער"ן עונים בכל שעה, בטלפון 1201. בסכנה מיידית: 101.'; return; }
+      w.remove(); HOLD = false; LASTB = 0; CUR = null; HELD.splice(0).forEach(function (id) { try { window.__daseAiReply && window.__daseAiReply(id, null); } catch (_) {} });
+      window.DASE_SEED = { word: t, precise: true }; document.getElementById('app').style.background = '#121417'; window.TILES.newGame(); }
+    w.onclick = function (e) { var b = e.target.closest('[data-go],[data-word],[data-skip]'); if (!b) return; if (b.hasAttribute('data-word')) go(b.getAttribute('data-word')); else if (b.hasAttribute('data-go')) go(inp.value); else { w.remove(); HOLD = false; var S = window.TILES.state(); if (S.ended || S.commits) window.TILES.newGame(); else release(true); } };
+    inp.onkeydown = function (e) { if (e.key === 'Enter') go(inp.value); };
+    document.body.appendChild(w); setTimeout(function () { try { inp.focus(); } catch (_) {} }, 60);
   }
 
   // ---- 2. talk to DaSE ----
@@ -390,5 +412,5 @@
     DOOR.header = function () { return h.apply(null, arguments).replace('(משחק בועות לגילוי עצמי)', '(משחק אריחים: שש בחירות מהירות בין מילים של תחושה)').replace('(a self-discovery bubble game)', '(a tiles game: six fast picks between feeling words)'); };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start025); else start025();
-  window.__dase025 = { talk: talk, intent: function () { return INTENT; }, guess: function () { return GUESS; }, mix: mix };
+  window.__dase025 = { talk: talk, intent: function () { return INTENT; }, guess: function () { return GUESS; }, mix: mix, again: function () { if (page !== 'tiles' || INTENT !== 'precise') return false; startWord(); return true; } };
 })();

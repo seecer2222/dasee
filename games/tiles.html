@@ -30,6 +30,8 @@ button{font-family:inherit;color:inherit}
 .tile .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,rgba(232,201,160,0.40),rgba(232,201,160,0.12));pointer-events:none;transition:height 350ms ease}
 .tile.pressing .fill{height:100%;transition:height 900ms linear 300ms}
 .tile .lb{position:relative;pointer-events:none}
+#grid.nine{grid-template-rows:repeat(3,minmax(0,1fr))}#grid.wait{opacity:.18;transition:opacity .4s;pointer-events:none}
+#anc{flex:0 0 auto;margin-top:8px;font-size:15px;line-height:1.5;color:#C9C3BA}#anc[hidden]{display:none}#anc .p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}#anc b{font-weight:500;font-size:19px;color:#F3EEE6}#anc .btn{min-height:44px;margin:0}#anc .t{color:#9C968E;font-size:14px;min-height:21px}.big{font-size:24px;line-height:1.35}
 .tile.passed{border:1px dashed rgba(243,238,230,0.55)}
 .tile.aborted{border:1px solid #C98A8A}
 .tile.shake{animation:shake 300ms ease both}
@@ -84,6 +86,7 @@ input[type=range]{width:100%}
    <button class="ib" id="lng"></button>
   </div>
  </div>
+ <div id="anc" hidden></div>
  <div id="stage">
   <div id="grid"></div>
   <div id="pad"><div id="padHint"><div style="font-size:16px;color:#C9C3BA" data-t="padH1"></div><div style="font-size:13px;color:#9C968E;margin-top:6px" data-t="padH2"></div></div><div id="padWord"></div><div id="trail"></div></div>
@@ -163,7 +166,7 @@ var T={
   qNoteUser:'התשובה נשארת בדפדפן הזה.',qNoteOwner:'נשמר בדפדפן הזה.',saved:'נשמר',notSaved:'לא נשמר',copied:'הועתק — הדבק בצ׳אט',
   copyFail:'ההעתקה לא הצליחה',clipEmpty:'הלוח ריק',hyp:'השערות',insuff:'אין מספיק מידע (לפי הבינה)',wordsNext:'מילים למשחק הבא (גע כדי להוריד)',other:'אחר',
   sec:'שנ׳',round:'סיבוב',wordsSaved:'מילים למשחק הבא',ans:'התשובה נשמרה',aiOn:'✦ המילים נבנות בעזרת הבינה',aiOff:'המילים מהמילון המקומי (כללים)',
-  logHead:'משחק אריחים',start:'התחלתי ב',went:'עברתי ל'},
+  logHead:'משחק אריחים',start:'התחלתי ב',went:'עברתי ל',a_on:'מדייקים:',a_ask:'איזו מילה הכי קרובה?',a_next:'קרוב יותר. ועכשיו?',a_wait:'דאסי מחפשת מילים קרובות…',a_ok:'זה מדויק',a_fail:'דאסי לא הצליחה להביא מילים.',a_again:'לנסות שוב',a_off:'לשחק בלי דאסי',a_from:'התחלת ב',a_way:'הדרך',a_to:'הגעת ל'},
  en:{title:'Tiles',tiles:'Tiles',fluid:'Fluid',padH1:'Press, hold, and drag slowly',padH2:'Right is more pleasant, up is more aroused. Let go when the word is right',
   lv_pass:'passed by',lv_chose:'chose',lv_stayed:'stayed',lv_aborted:'started and left',q:'Did anything in this path surprise you?',save:'Save',copy:'Copy data',
   paste:'📋 Paste AI reply',again:'New game',settings:'Settings',waveSpeed:'Wave speed',waveRings:'Number of rings',close:'Close',aiReply:'The AI reply',
@@ -172,7 +175,7 @@ var T={
   qNoteUser:'Your answer stays on the phone. The PC only gets the fact that there is an answer.',qNoteOwner:'Saved in this browser.',saved:'Saved',notSaved:'Not saved',copied:'Copied — paste it in the chat',
   copyFail:'Copy failed',clipEmpty:'The clipboard is empty',hyp:'Hypotheses',insuff:'Not enough data (according to the AI)',wordsNext:'Words for the next game (tap to remove)',other:'other',
   sec:'s',round:'Round',wordsSaved:'words for the next game',ans:'Your answer was saved',aiOn:'✦ Words are built with AI via the PC',aiOff:'Words from the local list (rules)',
-  logHead:'Tiles game',start:'started in',went:'went to'}};
+  logHead:'Tiles game',start:'started in',went:'went to',a_on:'Getting precise:',a_ask:'Which word is closest?',a_next:'Closer. And now?',a_wait:'DaSE is looking for close words…',a_ok:'That is it',a_fail:'DaSE could not bring words.',a_again:'Try again',a_off:'Play without DaSE',a_from:'You started from',a_way:'The way',a_to:'You arrived at'}};
 function tx(k){var d=T[LANG];return d[k]!=null?d[k]:(T.he[k]!=null?T.he[k]:k)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 
@@ -231,12 +234,12 @@ function aiPrompt(path){
  'For each: "v" = valence 0.0-1.0 (unpleasant to pleasant), "a" = arousal 0.0-1.0 (calm to aroused), "parent" = the exact word from the path it is closest to, or null.\n'+
  'Return ONLY JSON: {"words":[{"label":"...","v":0.0,"a":0.0,"parent":null}]}';
 }
-function cleanAi(o,picked){
+function cleanAi(o,picked,min){
  var ws=(o&&Array.isArray(o.words))?o.words:[],out=[],seen={};
  ws.forEach(function(w){if(!w||typeof w.label!=='string')return;var l=w.label.trim().slice(0,40);if(!l||seen[l]||picked.indexOf(l)>=0)return;
   var v=+w.v,a=+w.a;if(!isFinite(v)||!isFinite(a))return;v=Math.max(0,Math.min(1,v));a=Math.max(0,Math.min(1,a));seen[l]=1;
   out.push({l:l,v:Math.round((v*2-1)*1000)/1000,a:Math.round((a*2-1)*1000)/1000,parent:typeof w.parent==='string'?w.parent.slice(0,40):null,src:'ai'})});
- return out.length>=24?out:null;
+ return out.length>=(min||24)?out:null;
 }
 function askWords(path){
  if(!INAPP)return;
@@ -250,6 +253,24 @@ function mixNow(){try{return window.__dase025&&__dase025.mix?__dase025.mix():nul
 function seedBoard(b,sd){var ws=(sd.words||[]).slice(0,6);if(sd.word)ws=[{t:sd.word}].concat(ws.filter(function(w){return w.t!==sd.word}));
  ws=ws.slice(0,7).map(function(w){var k=LEX.filter(function(x){return x.he===w.t||x.en===w.t})[0];return{l:w.t,v:k?k.v:w.v==null?0:w.v*2-1,a:k?k.a:w.a==null?0:w.a*2-1,parent:sd.word&&w.t!==sd.word?sd.word:null,src:'dase',rel:'start'}});
  var has=ws.map(function(w){return w.l});return shuffle(ws.concat(b.filter(function(w){return has.indexOf(w.l)<0}).slice(0,12-ws.length)))}
+
+/* 0.2.9: "looking for precision" starts from the player's own word. Every board is built around the last pick, so it always waits for DaSE. */
+function glen(){return S&&S.anchor?4:GAME_LEN}
+function ancPrompt(){var last=S.picked[S.picked.length-1]||S.anchor;
+ return '[surface:tiles] You supply words for a calm self-check game on a phone ("Tiles"), precise mode. The player wants to find the exact words for what "'+S.anchor.replace(/["\n]/g,' ')+'" is for them right now. They see 9 words, pick the closest one, and the next board continues from that pick.\n'+
+ 'Path so far (in order): '+JSON.stringify([S.anchor].concat(S.picked))+'\nThe word to sharpen now: '+JSON.stringify(last)+'\nAlready shown, do not repeat: '+JSON.stringify(S.items.map(function(i){return i.label}).slice(-40))+'\n'+
+ 'Give 12 distinct words or very short phrases in natural '+(LANG==='en'?'English':'Hebrew')+' (1-3 words, no "I"). Each one must be a possible more exact version of the word to sharpen, in the sense it has in this path: a shade of it, where it is felt, what is behind it, what it asks for. The connection must be obvious at first sight. No general feeling words that would fit anything. Make them clearly different from each other, pleasant and unpleasant when both are possible. Never diagnose, never advise.\n'+
+ 'For each: "v" = valence 0.0-1.0 (unpleasant to pleasant), "a" = arousal 0.0-1.0 (calm to aroused), "parent" = the word to sharpen.\nReturn ONLY JSON: {"words":[{"label":"...","v":0.0,"a":0.0,"parent":null}]}'}
+function ancBar(state,o){var x=$('anc');if(!S.anchor||S.ended){x.hidden=true;x.innerHTML='';return}x.hidden=false;
+ x.innerHTML='<div class="p"><span>'+esc(tx('a_on'))+'</span><b>'+[S.anchor].concat(S.picked).map(esc).join(' <span class="mute">'+(LANG==='en'?'→':'←')+'</span> ')+'</b></div><div class="p"><span class="t">'+esc(tx(state==='wait'?'a_wait':state==='fail'?'a_fail':S.commits?'a_next':'a_ask'))+'</span>'+
+  (state==='fail'?'<button class="btn pri" data-x="again">'+esc(tx('a_again'))+'</button>'+(S.commits?'':'<button class="btn" data-x="off">'+esc(tx('a_off'))+'</button>'):'')+(S.commits&&state!=='wait'?'<button class="btn" data-x="ok">'+esc(tx('a_ok'))+'</button>':'')+'</div>';
+ x.onclick=function(e){var b=e.target.closest('[data-x]');if(!b||press)return;var k=b.getAttribute('data-x');if(k==='ok')finish();else if(k==='again')ancGo(o);else{S.anchor=null;$('grid').className='';ancBar();setBoard(firstBoard(pool()),null);askWords([])}}}
+function ancGo(o){S.waiting=true;$('grid').className='nine wait';ancBar('wait');var sid=S.sid;
+ aiJson(ancPrompt()).then(function(r){if(!S||S.sid!==sid||S.ended||!S.anchor)return;var w=cleanAi(r,S.picked.concat([S.anchor],S.items.map(function(i){return i.label})),7);
+  if(!w){ancBar('fail',o);return}
+  S.waiting=false;S.ai_used=true;S.word_source='ai';$('grid').className='nine';ancBar();var pr=S.picked[S.picked.length-1]||S.anchor;
+  setBoard(w.slice(0,9).map(function(x){x.parent=pr;x.rel=S.commits?'near':'start';return x}),o)})}
+function advance(it,o){if(S.anchor)ancGo(o);else setBoard(nextBoard(it,S.picked,pool(),mixNow()),o)}
 
 /* ---------------------------------------------------------------- events (the shared contract) */
 function ev(o){
@@ -265,8 +286,9 @@ function newGame(){
  POOL=localPool();AI_POOL=null;
  S={sid:uid(),started:Date.now(),seq:0,board:0,boardT:NOW(),events:[],items:[],picked:[],path:[],commits:0,modes:{},switches:[],ai_used:false,word_source:null,
     cur:[],shownAt:{},self:null,ended:null,status:'in_progress',lastPick:null,lastIdx:0,saved:false};
- S.modes[mode]=1;var sd=window.DASE_SEED||null;window.DASE_SEED=null;S.seed=sd?{word:sd.word,goal:sd.goal}:null;
+ S.modes[mode]=1;var sd=window.DASE_SEED||null;window.DASE_SEED=null;S.seed=sd?{word:sd.word,goal:sd.goal}:null;S.anchor=INAPP&&sd&&sd.word&&(sd.precise||sd.intent==='precise')?String(sd.word).slice(0,60):null;S.waiting=false;$('grid').className='';
  $('end').style.display='none';$('legend').style.display='';
+ ancBar();if(S.anchor){$('grid').innerHTML='';prog();ancGo(null);return}
  setBoard(sd?seedBoard(firstBoard(pool()),sd):firstBoard(pool()),null);
  askWords([]);
  doorQuestion();
@@ -283,8 +305,8 @@ function commit(it,lvl,hold,rt,extra){
  ev({event:'round_end',board:it.board});
  if(CFG.sound)tone(it);
  tint(it);prog();
- if(S.commits===3)askWords(S.picked.slice());
- if(S.commits>=GAME_LEN){finish();return true}
+ if(S.commits===3&&!S.anchor)askWords(S.picked.slice());
+ if(S.commits>=glen()){finish();return true}
  return false;
 }
 function tint(w){var h=hue(w);$('app').style.background='radial-gradient(75% 45% at 50% 30%, hsla('+h+',55%,45%,0.30), rgba(0,0,0,0) 70%), #121417'}
@@ -333,7 +355,7 @@ function wave(o,g){
  setTimeout(function(){if(fx.firstChild&&S)fx.innerHTML=''},Math.round(g.D*1.4)+CFG.rings*Math.round(g.D*0.14));
 }
 function gridDown(e){
- var b=e.target&&e.target.closest?e.target.closest('.tile'):null;if(!b||press||!S||S.ended)return;
+ var b=e.target&&e.target.closest?e.target.closest('.tile'):null;if(!b||press||!S||S.ended||S.waiting)return;
  var i=+b.getAttribute('data-i'),it=S.cur[i],t=NOW();if(!it||t<it._appear)return;
  e.preventDefault();try{$('grid').setPointerCapture(e.pointerId)}catch(x){}
  b.classList.remove('passed','aborted','shake');void b.offsetWidth;b.classList.add('pressing');
@@ -355,7 +377,7 @@ function gridUp(e){
  p.b.classList.add('flare');note(p.it.label+' · '+tx('lv_'+lvl)+' · '+(hold/1000).toFixed(1)+' '+tx('sec'));
  var o=centerOf(p.b);S.lastIdx=p.i;
  if(commit(p.it,lvl,hold,p.rt))return;
- setBoard(nextBoard(p.it,S.picked,pool(),mixNow()),o);
+ advance(p.it,o);
 }
 function gridCancel(){if(!press||press.pad)return;var p=press;press=null;p.b.classList.remove('pressing');
  ev({surface:'tiles',event:'abort',item_id:p.it.item_id,label:p.it.label,rt_first_touch_ms:p.rt,hold_ms:Math.round(NOW()-p.t),level:'aborted'})}
@@ -376,7 +398,7 @@ function padPos(e){var r=$('pad').getBoundingClientRect();return{x:e.clientX-r.l
 function padPick(dx,dy,R){var v=Math.max(-1,Math.min(1,dx/R)),a=Math.max(-1,Math.min(1,-dy/R)),best=null,bd=9;
  S.cur.forEach(function(it){var d=dist(it,{v:v,a:a});if(d<bd){bd=d;best=it}});return{w:best,v:v,a:a,inten:Math.min(1,Math.hypot(dx,dy)/R)}}
 function padDown(e){
- if(press||!S||S.ended)return;e.preventDefault();try{$('pad').setPointerCapture(e.pointerId)}catch(x){}
+ if(press||!S||S.ended||S.waiting)return;e.preventDefault();try{$('pad').setPointerCapture(e.pointerId)}catch(x){}
  var p=padPos(e),t=NOW();press={pad:true,t:t,sx:p.x,sy:p.y,x:p.x,y:p.y,path:0,turns:0,lastDir:null,rt:Math.round(t-S.boardT),R:padR()};
  $('padHint').style.display='none';
  ev({surface:'fluid',event:'touch_down',item_id:'pad',label:null,rt_first_touch_ms:press.rt});
@@ -409,7 +431,7 @@ function padUp(e,cancel){
  if(lvl==='pass'){note(w.label+' · '+tx('lv_pass'));return}
  note(w.label+' · '+tx('lv_'+lvl)+' · '+(hold/1000).toFixed(1)+' '+tx('sec'));
  if(commit(w,lvl,hold,p.rt))return;
- setBoard(nextBoard(w,S.picked,pool(),mixNow()),null);
+ advance(w,null);
 }
 
 /* ---------------------------------------------------------------- mode switch (free; no questionnaire) */
@@ -422,7 +444,7 @@ function setMode(m){
 /* ---------------------------------------------------------------- progress lines (real local history; no streaks) */
 function gamesDone(){var n=0;try{if(INAPP&&DaseAndroid.surfaceGames)n=+DaseAndroid.surfaceGames()||0;else n=+store('tiles_done')||0}catch(e){n=+store('tiles_done')||0}return n}
 function prog(){
- var g=S?Math.min(S.commits,GAME_LEN)/GAME_LEN:0,done=gamesDone()-(S&&S.ended&&S.saved?1:0);if(done<0)done=0;
+ var g=S?Math.min(S.commits,glen())/glen():0,done=gamesDone()-(S&&S.ended&&S.saved?1:0);if(done<0)done=0;
  $('p1').style.width=(g*100)+'%';$('p2').style.width=(((done%PACK_OF)+g)/PACK_OF*100)+'%';$('p3').style.width=(Math.min(1,(done+g)/GOAL_GAMES)*100)+'%';
 }
 function ticks(){var w=$('p3w');[5,10,15,20,25].forEach(function(n){var t=document.createElement('div');t.className='tick';t.style.left=(n/GOAL_GAMES*100)+'%';w.appendChild(t)})}
@@ -436,7 +458,7 @@ function sndBtn(){var b=$('snd');b.innerHTML=CFG.sound?'🔉':'🔇';b.setAttrib
 
 /* ---------------------------------------------------------------- the end */
 function finish(){
- S.ended=Date.now();S.status='completed';press=null;
+ S.ended=Date.now();S.status='completed';press=null;S.waiting=false;ancBar();
  $('grid').style.display='none';$('pad').style.display='none';$('fx').innerHTML='';$('legend').style.display='none';
  var w=S.lastPick,h=w?hue(w):35;$('endGlow').style.background='radial-gradient(circle, hsla('+h+',60%,62%,0.60), hsla('+h+',60%,62%,0) 70%)';
  $('sum').innerHTML=summaryHtml();$('qIn').value='';$('qBox').style.display='';$('qNote').textContent=tx(EDITION==='user'?'qNoteUser':'qNoteOwner');
@@ -451,6 +473,7 @@ function facts(){
 }
 function summaryHtml(){
  var f=facts(),L=function(a){return a.length?a.map(esc).join(' · '):tx('none')};
+ if(S.anchor)return '<h3>'+esc(tx('a_from'))+'</h3><div class="row big">'+esc(S.anchor)+'</div>'+(S.picked.length>1?'<h3>'+esc(tx('a_way'))+'</h3><div class="row">'+S.picked.slice(0,-1).map(esc).join(' · ')+'</div>':'')+'<h3>'+esc(tx('a_to'))+'</h3><div class="row big">'+esc(S.picked[S.picked.length-1]||'')+'</div>';
  return '<h3>'+esc(tx('s_chosen'))+'</h3><div class="row">'+f.chosen.map(function(p){return esc(p.label)+' <span class="mute">('+esc(tx('lv_'+p.level))+', '+esc(tx(p.mode))+')</span>'}).join(' → ')+'</div>'+
   '<h3>'+esc(tx('s_stayed'))+'</h3><div class="row">'+L(f.stayed)+'</div>'+
   '<h3>'+esc(tx('s_aborted'))+'</h3><div class="row">'+L(f.aborted)+'</div>'+
@@ -463,7 +486,7 @@ function record(forPc){
  var build='';try{if(INAPP&&DaseAndroid.appBuild)build=DaseAndroid.appBuild()}catch(e){}
  return{grammar:'dase.surface.v1',session:{session_id:S.sid,source_kind:'tiles_v1',source_version:'v1',edition:EDITION,app_build:build||null,lang:LANG,
   started_utc_ms:S.started,ended_utc_ms:S.ended,status:S.status,privacy_scope:'pc',tz_offset_min:-new Date().getTimezoneOffset(),
-  modes_used:Object.keys(S.modes),mode_switches:S.switches,ai_used:S.ai_used,word_source:S.word_source||'rules',commits:S.commits,game_length:GAME_LEN,
+  modes_used:Object.keys(S.modes),mode_switches:S.switches,ai_used:S.ai_used,word_source:S.word_source||'rules',commits:S.commits,game_length:glen(),anchor:forPc?undefined:S.anchor||undefined,
   wave_ms:CFG.waveMs,wave_rings:CFG.rings,sound:CFG.sound},
   items:S.items.map(function(i){return{item_id:i.item_id,label:i.label,v:i.v,a:i.a,parent:i.parent,rel:i.rel,board:i.board,source:i.source,shown_t_ms:i.shown_t_ms,outcome:i.outcome}}),
   events:evs};
@@ -547,7 +570,7 @@ $('set').onclick=function(){settingsUi();openSheet('setS')};$('setX').onclick=cl
 $('ws').oninput=function(){CFG.waveMs=+this.value;store('tiles_wave_ms',String(CFG.waveMs));settingsUi()};
 $('wr').oninput=function(){CFG.rings=+this.value;store('tiles_wave_rings',String(CFG.rings));settingsUi()};
 $('lng').onclick=function(){LANG=LANG==='he'?'en':'he';store('tiles_lang',LANG);applyLang();if(S&&!S.ended&&!S.commits){newGame()}else if(S&&S.ended){$('sum').innerHTML=summaryHtml()}};
-$('qOk').onclick=selfReport;$('copy').onclick=copyData;$('paste').onclick=pasteReply;$('again').onclick=function(){$('app').style.background='#121417';newGame()};
+$('qOk').onclick=selfReport;$('copy').onclick=copyData;$('paste').onclick=pasteReply;$('again').onclick=function(){if(window.__dase025&&__dase025.again&&__dase025.again())return;$('app').style.background='#121417';newGame()};
 $('mTiles').className=mode==='tiles'?'on':'';$('mFluid').className=mode==='fluid'?'on':'';
 applyLang();ticks();note(tx(INAPP?'aiOn':'aiOff'));newGame();
 
