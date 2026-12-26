@@ -14,7 +14,7 @@
   // ---------- numbers ----------
   var DATA = null, ERR = '', TAB = 'now', WHO = 'all', NK = 'dase_creator_names';
   var WN = { bubbles: 'בועות', tiles: 'אריחים', values: 'מה לא למכירה', journey: 'מסע', water: 'המים' }, PN = { android: 'אנדרואיד', ios: 'אייפון', desktop: 'מחשב' };
-  var KN = { next: 'מסע', end: 'סיום מסע', open: 'מילים ראשונות', door: 'שאל את דאסי', talk: 'שיחה', round: 'סיבוב בועות', tiles: 'אריחים', insight: 'סיכום בועות', topic: 'נושא חדש', lead: 'כיוונים', other: 'אחר' };
+  var KN = { next: 'מסע', end: 'סיום מסע', open: 'מילים ראשונות', door: 'שאל את דאסי', talk: 'שיחה', round: 'סיבוב בועות', tiles: 'אריחים', insight: 'סיכום בועות', topic: 'נושא חדש', lead: 'כיוונים', here: 'המקום השקט', other: 'אחר' };
   var names = function () { try { return JSON.parse(localStorage.getItem(NK)) || {}; } catch (_) { return {}; } };
   function nm(p, i) { var n = names()[p.id]; return n || (p.own ? (p.plat === 'desktop' ? 'המחשב שלך' : 'הטלפון שלך') : 'אורח ' + (i + 1)) + (p.own ? '' : ' · ' + (PN[p.plat] || 'מכשיר')); }
   function ago(t) { var m = Math.round((DATA.now - t) / 6e4); return m < 12 ? 'עכשיו' : m < 60 ? 'לפני ' + m + ' דקות' : m < 1440 ? (m < 90 ? 'לפני שעה' : 'לפני ' + Math.round(m / 60) + ' שעות') : m < 2880 ? 'אתמול' : 'לפני ' + Math.round(m / 1440) + ' ימים'; }
