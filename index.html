@@ -1300,7 +1300,7 @@ uiL();
 // ---------- loop ----------
 let T=0,last=performance.now(),frame=0,lastPeak=0,prevBr=0,idle=0;
 function loop(now){
- requestAnimationFrame(loop);
+ requestAnimationFrame(loop);if(window.__rest&&__rest()){if(__covered)last=now;return}
  const dt=Math.min(.05,(now-last)/1000);last=now;
  idle=(document.activeElement===F||down||(now-lastKey)<30000)?0:idle+dt;
  TT+=dt;

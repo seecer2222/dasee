@@ -1658,7 +1658,7 @@
           const met = (session.echoes >= 1 ? 1 : 0) + (session.leads >= 1 ? 1 : 0) + (session.mimics >= 1 ? 1 : 0) + (session.daseHolds >= 1 ? 1 : 0);
           const enough = (tunedAt && session.stage >= 3 && now - tunedAt > 2500) || (el > 60000 && met >= 2) || el > 120000;
           if (enough && !AGAIN && !pointer.active && !tuningActive && idleN > 1500) nextBtn.classList.add('visible'); }
-        if (window.__waterPaused) { requestAnimationFrame(animate); return; }
+        if (window.__waterPaused || (window.__covered)) { requestAnimationFrame(animate); return; }
         runTunerDemo(now);
         updateDase(now, dt);
         stepWavePhysics();
@@ -2021,7 +2021,7 @@ void main(){
     function placeLabels(){if(!running)return;const sl=slots(),k=innerWidth/cv.width;if(round>=NRf()){$('s3labs').innerHTML='';return}const R=RND();
       $('s3labs').innerHTML=R.opts.map((o,i)=>`<span data-i="${i}" style="left:${(sl[i].x+sl[i].w/2)*k}px;top:${innerHeight-(sl[i].y)*k+4}px">${o[0]}</span>`).join('')}
     let t0=0,birth=0,touchT=-9,last=0,langFade=1;
-    function frame(n){if(!running)return;const t=(n-t0)/1000;const dt=Math.min(.05,(n-last)/1000);last=n;
+    function frame(n){if(!running)return;if(window.__rest&&__rest()){requestAnimationFrame(frame);return}const t=(n-t0)/1000;const dt=Math.min(.05,(n-last)/1000);last=n;
       if(cur.LANG!==tgt.LANG){cur=Object.assign({},tgt);langFade=0}cur.LQ=tgt.LQ;langFade=Math.min(1,langFade+dt*1.6);
       for(const k of KEYS){const a=cur[k],b=tgt[k];if(k==='HUE'){let d=((b-a+1.5)%1)-.5;cur[k]=((a+d*Math.min(1,dt*3))%1+1)%1}else cur[k]=a+(b-a)*Math.min(1,dt*3)}
       birth=Math.min(1,birth+dt*.45);

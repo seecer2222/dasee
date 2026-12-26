@@ -59,9 +59,14 @@
   var MU = 'dase_sound_off', LV = 'dase_sound_live', ctx = null, want = false, lq = null, sb = null, tipT = 0;
   var ss = function (v) { try { if (v == null) return sessionStorage.getItem(LV) === '1'; if (v) sessionStorage.setItem(LV, '1'); else sessionStorage.removeItem(LV); } catch (_) {} return false; };
   function lib(cb) { if (window.DSound) { if (cb) cb(window.DSound); return; } if (lq) { if (cb) lq.push(cb); return; } lq = cb ? [cb] : []; var s = document.createElement('script'); s.src = UP + 'sound.js'; s.onload = function () { var l = lq; lq = null; if (window.DSound) l.forEach(function (f) { f(window.DSound); }); }; s.onerror = function () { lq = null; want = false; s.remove(); sbtn(); }; document.head.appendChild(s); }
-  var Snd = window.Snd = {
+  // everything the engine makes is below 5 kHz, so half the usual rate sounds the same and costs half. A longer buffer keeps a busy phone from choking. Apple keeps its own rate
+  var CTX = /iP(hone|ad|od)|Mac OS.*Version\/.*Safari/.test(navigator.userAgent) ? { latencyHint: 'playback' } : { latencyHint: matchMedia('(pointer:coarse)').matches ? 'playback' : 'balanced', sampleRate: 24000 };
+  // a full screen over the page: what is underneath does not need to be drawn. And when the phone is short of breath, the page draws every second frame
+  Object.defineProperty(window, '__covered', { get: function () { var h; return !!(window.DSound && window.DSound.isOpen) || !!((h = document.getElementById('here')) && h.classList.contains('on')); } });
+  var fr = 0; window.__rest = function () { return window.__covered || (Snd.tight && want && (fr = 1 - fr) === 1); };
+  var Snd = window.Snd = { tight: false,
     get on() { return want; }, get off() { return rd(MU, 0) === 1; },
-    start: function () { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; want = true; wr(MU, 0); ss(true); if (!ctx) try { ctx = new AC(); } catch (_) { want = false; return; } wake(); sbtn(); lib(function (d) { if (want) d.run(true, ctx); }); },
+    start: function () { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; want = true; wr(MU, 0); ss(true); if (!ctx) try { ctx = new AC(CTX); } catch (_) { try { ctx = new AC(); } catch (e) { want = false; return; } } wake(); sbtn(); lib(function (d) { if (want) d.run(true, ctx); }); },
     stop: function () { want = false; wr(MU, 1); ss(false); sbtn(); if (window.DSound) window.DSound.run(false); setTimeout(function () { if (!want && ctx && ctx.state === 'running') ctx.suspend(); }, 1500); },
     auto: function () { if (!want && !Snd.off) Snd.start(); }, // a touch that used to start the sound by itself
     toggle: function () { if (want) Snd.stop(); else Snd.start(); },

@@ -1074,7 +1074,7 @@ function loop(){
  items=items.filter(i=>!(i.gone&&i.s<.02));
  const sig=mode+'|'+zoom+'|'+globeInside+'|'+innerWidth+'x'+innerHeight+'|'+(globeDirty?1:0)+'|'+(ctxOn?1:0);
  if(moving||sig!==loop._sig)loop._last=nowL;loop._sig=sig;
- const show=P&&$('home').style.display==='none'&&!document.hidden;
+ const show=P&&$('home').style.display==='none'&&!document.hidden&&!window.__covered;
  if(show&&nowL-(loop._last||0)<1200){loop._draws=(loop._draws||0)+1;if((mode==='full'||mode==='globe')&&has3)draw3();else if(mode==='light')draw2()}   // battery: draw only while something changes
  requestAnimationFrame(loop);
 }
