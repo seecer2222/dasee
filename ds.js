@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   const LS = G.localStorage;
-  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync' };
+  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync', codes: 'dase_codes_sync' };
   const SYNCED = new Set(Object.values(KEYS));
   const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near', 'Q'];
   const look = r => { if (!r) return null; const o = Object.assign({}, r); LOCAL_RING.forEach(k => delete o[k]); return o; };
@@ -95,6 +95,8 @@
     const l = ev.filter(e => e.type === 'forget' || !dead.has(e.card) || (e.t || 0) > dead.get(e.card)).slice(-1500);
     return l.length ? { events: l } : null;
   }
+  // the creator's own list of invite codes: the code and who it is for. Lives only on his devices and in his Drive
+  function mergeCodes(A, B) { const l = mergeById((A && A.list) || [], (B && B.list) || [], newer); return l.length ? { list: l } : null; }
   // snapshot = {v, dev, at, meta, docs:{ring, journeys, profile, nbz}}
   function mergeSnap(L, R) {
     const lm = L.meta || {}, rm = R.meta || {}, out = { meta: Object.assign({}, lm), docs: {} };
@@ -106,10 +108,11 @@
     out.docs.nbz = mergeNbz(ld.nbz, rdc.nbz);
     out.docs.glow = mergeGlow(ld.glow, rdc.glow);
     out.docs.know = mergeKnow(ld.know, rdc.know);
+    out.docs.codes = mergeCodes(ld.codes, rdc.codes);
     return out;
   }
   function localSnap() {
-    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null) } };
+    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null), codes: rd(KEYS.codes, null) } };
   }
   function applySnap(m) { // raw writes, keep stamps as they are
     const before = JSON.stringify(localSnap().docs);
@@ -119,6 +122,7 @@
     if (m.docs.nbz) wr(KEYS.nbz, m.docs.nbz);
     if (m.docs.glow) { wr(KEYS.glow, m.docs.glow); try { G.Glow && G.Glow.refresh(); } catch (_) {} }
     if (m.docs.know) wr(KEYS.know, m.docs.know);
+    if (m.docs.codes) wr(KEYS.codes, m.docs.codes);
     wr('dase_meta', m.meta);
     try { G.Know && G.Know.refresh(); } catch (_) {}
     return before !== JSON.stringify(localSnap().docs);

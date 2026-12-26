@@ -120,7 +120,7 @@ mark{background:#e0a03a44;color:inherit;border-radius:4px}
  <div id="nbody"></div>
 </section>
 
-<div class="proto" id="proto">אב טיפוס · כל מה שנאסף נשמר רק בטלפון הזה</div>
+<div class="proto" id="proto">אב טיפוס · מה שנאסף נשמר במכשיר הזה. מילים מהמסע נשלחות לבינה כדי להמשיך אותו.</div>
 <style>
 #journey{position:fixed;inset:0;z-index:2;pointer-events:none;display:none}
 body.inj #journey{display:block}
@@ -1490,7 +1490,8 @@ body.inj #fbb{opacity:.35}
  <p style="color:var(--mut);margin:0">אנחנו בודקים עם מעט אנשים. אם קיבלת קוד, הכנס אותו כאן.</p>
  <input id="icode" type="text" autocomplete="off" placeholder="DASE-XXXX-XXXX" aria-label="קוד הזמנה">
  <button class="mbtn" id="igo">כניסה</button>
- <div id="imsg" style="color:var(--mut);min-height:22px"></div>
+ <div id="imsg" role="status" style="color:var(--mut);min-height:22px"></div>
+ <small style="color:var(--mut)">יובל רואה שהקוד הזה נכנס, מתי, ומתי נכנס לאחרונה. לא מה עשית כאן.</small>
 </div></div>
 <script>
 (function(){
@@ -1516,7 +1517,7 @@ function render(){const st=DS.status(),e=DS.enc.state();
  $('ainst').innerHTML=standalone()?'<small>DaSE מותקנת במכשיר הזה ✓</small>':inst?`<small>אפשר להוסיף את DaSE למסך הבית, ואז היא נפתחת כמו אפליקציה.</small><div class="row" style="margin-top:8px">${btn('ainstall','הוסף למסך הבית',1)}</div>`:iOS?'<small>באייפון: לחץ על כפתור השיתוף בספארי, ואז "הוסף למסך הבית".</small>':'<small>בכרום: תפריט שלוש הנקודות, ואז "הוסף למסך הבית" או "התקן אפליקציה".</small>';
  {const c=DS.tl.get(),own=DS.isOwner();$('atl').innerHTML=(own?'<small>אתה יובל: היומן שלך נשמר אצלך, והניתוח שלו זמין.</small>':c===true?'<small>היומן משותף עם יובל, בלי מה שכתבת או בחרת.</small>':'<small>היומן נשמר רק אצלך.</small>')+'<div class="row" style="margin-top:8px">'+btn('alog','היומן שלי')+(own?btn('acrea','חדר היוצר',1):btn('atlt',c===true?'הפסק לשתף':'שתף עם יובל'))+'</div>'}
  $('adev').textContent='מזהה מכשיר: '+DS.dev+(CFG.version?' · גרסה '+CFG.version:'');
- const pr=$('proto');if(pr)pr.textContent='אב טיפוס · '+(st.linked?'נשמר בטלפון ובדרייב שלך':'כל מה שנאסף נשמר רק בטלפון הזה');
+ const pr=$('proto');if(pr)pr.textContent='אב טיפוס · מה שנאסף נשמר במכשיר הזה'+(st.linked?' ובדרייב שלך':'')+'. מילים מהמסע נשלחות לבינה כדי להמשיך אותו.';
 }
 const msg=t=>{$('amsg').textContent=t||''};
 $('acctb').onclick=()=>{render();$('acct').classList.add('on')};
@@ -1554,8 +1555,15 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e});
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const norm=t=>String(t).toUpperCase().replace(/[^A-Z0-9]/g,'');
 if(Array.isArray(CFG.invites)&&CFG.invites.length){let ok=false;try{ok=localStorage.getItem('dase_invite_ok')==='1'}catch(_){}
- if(!ok){$('invite').classList.add('on');
-  const go=async()=>{const h=await sha(norm($('icode').value));if(CFG.invites.includes(h)){try{localStorage.setItem('dase_invite_ok','1');localStorage.setItem('dase_invite_n',String(CFG.invites.indexOf(h)+1))}catch(_){}DS.log('invite_ok',{code:CFG.invites.indexOf(h)+1});$('invite').classList.remove('on');afterGate()}else $('imsg').textContent='הקוד לא מוכר. בדוק אותו מול ההודעה שקיבלת.'};
+ const atDoor=async(h,key)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(CFG.ai+'/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({h,key}),signal:c.signal});if(r.status===429)return{why:'slow'};if(!r.ok)return null;return await r.json()}catch(_){return null}finally{clearTimeout(t)}};
+ const day=()=>new Date().toDateString(),mine=()=>{try{return JSON.parse(localStorage.getItem('dase_code'))}catch(_){return null}};
+ const cl=(location.hash.match(/^#c=([\w-]{6,24})$/)||[])[1];if(cl)history.replaceState(null,'',location.pathname);
+ if(ok){const c=mine();if(c&&c.h&&c.day!==day())atDoor(c.h,c.key).then(r=>{if(r&&r.ok)try{localStorage.setItem('dase_code',JSON.stringify({h:c.h,key:c.key,day:day()}))}catch(_){}})}
+ if(!ok){$('invite').classList.add('on');if(cl)$('icode').value=cl.toUpperCase();let busy=false;
+  const go=async()=>{const v=norm($('icode').value);if(busy)return;if(!v){$('imsg').textContent='צריך להכניס כאן את הקוד מההודעה.';return}busy=true;$('igo').disabled=true;$('imsg').textContent='רגע…';
+   const h=await sha(v),n=CFG.invites.indexOf(h)+1,key=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join(''),r=await atDoor(h,key);busy=false;$('igo').disabled=false;
+   if(r?r.ok:n){try{localStorage.setItem('dase_invite_ok','1');if(n)localStorage.setItem('dase_invite_n',String(n));localStorage.setItem('dase_code',JSON.stringify({h,key,day:r?day():''}))}catch(_){}DS.log('invite_ok',n?{code:n}:{});$('invite').classList.remove('on');afterGate()}
+   else $('imsg').textContent=!r?'אין חיבור כרגע. בדוק את האינטרנט ונסה שוב.':r.why==='slow'?'היו יותר מדי ניסיונות. נסה שוב בעוד דקה.':r.why==='off'?'הקוד הזה כבר לא פתוח. אפשר לבקש מיובל קוד חדש.':'הקוד לא מוכר. בדוק אותו מול ההודעה שקיבלת.'};
   $('igo').onclick=go;$('icode').addEventListener('keydown',e=>{if(e.key==='Enter')go()})}else afterGate()}else afterGate();
 // first time here: the meeting with the water first. after it: log it once and open with words that came from it
 function afterGate(){try{const D=window.__dase||{};const seed=window.Lead&&localStorage.getItem('dase_character')?Lead.take('journey'):null;if(seed){setTimeout(()=>D.start(seed.word||'מה בא לי'),900);return}const meetChar=D.meetChar,meetId=D.meetId;if(!meetChar)return;const ch=meetChar();

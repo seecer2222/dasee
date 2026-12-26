@@ -255,6 +255,7 @@
 
   <!-- Full-viewport 2D Liquid Wave Interference Canvas -->
   <canvas id="liquidCanvas" aria-label="משטח נוזלי אינטראקטיבי"></canvas>
+  <div id="firstLine" role="status" style="position:fixed;inset-inline:0;bottom:calc(18vh + env(safe-area-inset-bottom));z-index:5;text-align:center;pointer-events:none;opacity:0;transition:opacity 1.6s;color:#cfe0ee;font:400 17px/1.5 Heebo,Rubik,sans-serif;padding:0 24px"></div>
 
   <!-- Subtle Unobtrusive Top-Left Controls -->
   <div hidden style="display:none" dir="ltr">
@@ -1034,6 +1035,11 @@
           ny: Math.max(0, Math.min(1, clientY / window.innerHeight))
         };
       }
+
+      // only for someone who has not touched the water yet: one quiet line. The first touch takes it away
+      const firstLine = document.getElementById('firstLine');
+      const firstTimer = setTimeout(() => { firstLine.textContent = 'אלה מים. אפשר לגעת, ולראות מה הם עושים.'; firstLine.style.opacity = '.85'; }, 5000);
+      canvas.addEventListener('pointerdown', () => { clearTimeout(firstTimer); firstLine.style.opacity = '0'; });
 
       canvas.addEventListener('pointerdown', (e) => {
         if (pointer.active) return;
