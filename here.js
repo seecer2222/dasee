@@ -91,5 +91,5 @@
   }
   function clear() { RUN++; BUSY = false; TALK = []; LAST = null; told.done = 0; $('#hrGo').disabled = false; $('#hrL').hidden = true; show('', '', ''); }
   function close() { S.classList.remove('on'); }
-  window.Here = { open: function () { if (!S) build(); clear(); S.classList.add('on'); mode(mem().mode); list(); grow(); amp = 0; stir(.6); $('#hrIn').focus({ preventScroll: true }); }, close: function () { if (S) close(); }, _dots: dots };
+  window.Here = { open: function () { if (!S) build(); clear(); S.classList.add('on'); mode(mem().mode); list(); grow(); amp = 0; stir(.6); $('#hrIn').focus({ preventScroll: true }); }, close: function () { if (S) close(); }, put: function (t) { if (!S || !S.classList.contains('on')) return; var b = $('#hrIn'); b.value = String(t || '').trim().slice(0, 400); grow(); b.focus({ preventScroll: true }); }, _dots: dots };
 })();

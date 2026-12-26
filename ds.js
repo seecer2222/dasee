@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   const LS = G.localStorage;
-  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync', codes: 'dase_codes_sync' };
+  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync', codes: 'dase_codes_sync', journal: 'dase_journal' };
   const SYNCED = new Set(Object.values(KEYS));
   const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near', 'Q'];
   const look = r => { if (!r) return null; const o = Object.assign({}, r); LOCAL_RING.forEach(k => delete o[k]); return o; };
@@ -33,6 +33,7 @@
       stampList(old.items, val.items, t, val.gone);
       stampList(old.questions, val.questions, t, null);
     }
+    if (key === KEYS.journal && val) stampList((rd(key, null) || {}).items, val.items, t, null);
     if (key === KEYS.journeys && Array.isArray(val)) val.forEach(j => { if (!j.id) j.id = 'j' + hash(JSON.stringify([j.start, (j.steps || []).map(s => s.pick), j.ts])); if (!j.ts) j.ts = t; });
     if (key === KEYS.nbz && val) { (val.log || []).forEach(l => { if (!l.ts) l.ts = t; }); (val.imports || []).forEach(l => { if (!l.ts) l.ts = t; }); }
     if (key === KEYS.ring && JSON.stringify(look(rd(key, null))) === JSON.stringify(look(val))) return false; // only volume or presence moved
@@ -97,6 +98,12 @@
   }
   // the creator's own list of invite codes: the code and who it is for. Lives only on his devices and in his Drive
   function mergeCodes(A, B) { const l = mergeById((A && A.list) || [], (B && B.list) || [], newer); return l.length ? { list: l } : null; }
+  // the journal: entries by id, lines added later are joined from both sides, a deleted entry stays deleted everywhere
+  function mergeJournal(A, B) {
+    if (!A) return B || null; if (!B) return A;
+    const gone = uniq((A.gone || []).concat(B.gone || []).sort((x, y) => (y.t || 0) - (x.t || 0)), g => g.id), dead = new Set(gone.map(g => g.id));
+    return { items: mergeById(A.items, B.items, (a, b) => Object.assign({}, newer(a, b), { n: uniq((a.n || []).concat(b.n || []), x => x.at + '|' + x.w).sort((x, y) => (x.at || 0) - (y.at || 0)) })).filter(e => !dead.has(e.id)).sort((x, y) => (x.at || 0) - (y.at || 0)), gone };
+  }
   // snapshot = {v, dev, at, meta, docs:{ring, journeys, profile, nbz}}
   function mergeSnap(L, R) {
     const lm = L.meta || {}, rm = R.meta || {}, out = { meta: Object.assign({}, lm), docs: {} };
@@ -109,10 +116,11 @@
     out.docs.glow = mergeGlow(ld.glow, rdc.glow);
     out.docs.know = mergeKnow(ld.know, rdc.know);
     out.docs.codes = mergeCodes(ld.codes, rdc.codes);
+    out.docs.journal = mergeJournal(ld.journal, rdc.journal);
     return out;
   }
   function localSnap() {
-    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null), codes: rd(KEYS.codes, null) } };
+    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null), codes: rd(KEYS.codes, null), journal: rd(KEYS.journal, null) } };
   }
   function applySnap(m) { // raw writes, keep stamps as they are
     const before = JSON.stringify(localSnap().docs);
@@ -123,6 +131,7 @@
     if (m.docs.glow) { wr(KEYS.glow, m.docs.glow); try { G.Glow && G.Glow.refresh(); } catch (_) {} }
     if (m.docs.know) wr(KEYS.know, m.docs.know);
     if (m.docs.codes) wr(KEYS.codes, m.docs.codes);
+    if (m.docs.journal) wr(KEYS.journal, m.docs.journal);
     wr('dase_meta', m.meta);
     try { G.Know && G.Know.refresh(); } catch (_) {}
     return before !== JSON.stringify(localSnap().docs);
@@ -271,6 +280,7 @@
       if (lockedOut && !e.code) { st.needCode = true; say('נמצא בדרייב מידע מוצפן. הכנס את קוד השחזור כדי לחבר את המכשיר הזה.'); busy = false; return; }
       if (lockedOut) { st.needCode = true; say('קוד השחזור לא פותח את המידע בדרייב. בדוק את הקוד.'); busy = false; return; }
       st.needCode = false;
+      if (pulled) merged = mergeSnap(merged, { meta: meta(), docs: localSnap().docs }); // something may have been written here while we were reading Drive
       const changed = applySnap(merged);
       if (dirty || changed || !pushed || !mine || opts.interactive) {
         const snap = localSnap();

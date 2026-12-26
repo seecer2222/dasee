@@ -1537,7 +1537,7 @@ function afterGate(){try{const D=window.__dase||{};const seed=window.Lead&&local
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js','shell.js','sound.js','here.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js','shell.js','sound.js','here.js','journal.js','ball.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1620,12 +1620,14 @@ $('jlx').onclick=()=>$('jl').classList.remove('on');
 $('jlraw').onclick=()=>{raw=!raw;$('jlraw').textContent=raw?'במילים':'כמו שהוא נשלח';openLog()};
 window.DASE_LOGVIEW=openLog;
 // one way to every screen: the side menu, and links from the games (#open=mirror)
-const ALL=['worlds','mirror','nbz','gate','panel','dock','acct','fb','jl','tlask','creator','here'];
+const ALL=['worlds','mirror','nbz','gate','panel','dock','acct','fb','jl','tlask','creator','here','jour','rball'];
 window.daseOpen=async k=>{ALL.forEach(i=>{const e=$(i);e&&e.classList.remove('on')});
  if(k==='mirror')window.openMirror();else if(k==='nbz')$('tagn').click();else if(k==='jl')openLog();else if(k==='acct')$('acctb').click();else if(k==='fb')$('fbb').click();
  else if(k==='here'){if(!DS.isOwner())return;if(!window.Here)await new Promise(y=>{const c=document.createElement('script');c.src='here.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Here)Here.open()}
+ else if(k==='ball'){if(!DS.isOwner())return;if(!window.Ball)await new Promise(y=>{const c=document.createElement('script');c.src='ball.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Ball)Ball.open()}
+ else if(k==='jour'){if(!DS.isOwner())return;if(!window.Journal)await new Promise(y=>{const c=document.createElement('script');c.src='journal.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Journal)Journal.open()}
  else if(k==='creator'){if(!DS.isOwner())return;if(!window.Creator)await new Promise(y=>{const c=document.createElement('script');c.src='creator.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Creator)Creator.open();else{$('acctb').click();$('amsg')&&($('amsg').textContent='חדר היוצר לא נטען. בדוק את החיבור.')}}};
-{const h=(location.hash.match(/^#open=(mirror|nbz|jl|acct|fb|creator|here)$/)||[])[1];if(h){history.replaceState(null,'',location.pathname);if(!$('invite').classList.contains('on'))setTimeout(()=>window.daseOpen(h),500)}}
+{const h=(location.hash.match(/^#open=(mirror|nbz|jl|acct|fb|creator|here|jour|ball)$/)||[])[1];if(h){history.replaceState(null,'',location.pathname);if(!$('invite').classList.contains('on'))setTimeout(()=>window.daseOpen(h),500)}}
 })();
 </script>
 <script src="map.js"></script>
