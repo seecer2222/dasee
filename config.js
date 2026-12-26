@@ -1,7 +1,7 @@
 /* DaSE settings for this address. The coding agent fills clientId after the Google key is made. */
 window.DASE_CFG = {
-  version: '0.2.12',
-  notes: ["הקישור להזמנה כבר מביא איתו את הקוד", "במפגש הראשון עם המים מופיעה שורה אחת למי שעוד לא נגע"],
+  version: '0.2.13',
+  notes: ["צליל אחד לכל המסכים, עם פאנל שמכוונים באצבע: צבע, קצב, אוזניים ונדידה", "הכפתור למעלה: נגיעה מפעילה ומכבה, לחיצה ארוכה פותחת את הפאנל"],
   hosted: true,             // true on the real address: turns on offline + home-screen support
   owner: 'seecer.2222@gmail.com',  // whose Drive receives testers' shared journals
   ai: 'https://api.dasee.me',   // the small middleman that asks Claude (Cloudflare Worker)

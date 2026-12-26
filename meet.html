@@ -267,18 +267,6 @@
     <button id="themeBtn" class="corner-btn" title="בהיר / כהה" aria-label="החלף בין בהיר לכהה">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
     </button>
-    <button id="audioToggleBtn" class="corner-btn" title="תהודה קולית" aria-label="הפעל או השתק צליל">
-      <svg id="audioIconOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-        <line x1="23" y1="9" x2="17" y2="15"></line>
-        <line x1="17" y1="9" x2="23" y2="15"></line>
-      </svg>
-      <svg id="audioIconOn" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-      </svg>
-    </button>
   </div>
 
   <!-- Stage 3: Completely Unlabeled Floating Tactile Medium Tuner -->
@@ -791,60 +779,10 @@
       // =========================================================================
       // 3. PROCEDURAL WEB AUDIO RESONANCE (MUTED BY DEFAULT)
       // =========================================================================
-      const audioEngine = {
-        // soft, rounded tones: pure sines with a quiet octave, slow fade, a little space (echo) around them
-        enabled: false, ctx: null, master: null, filter: null, wet: null, lastToneTime: 0,
-        init() {
-          if (this.ctx) return;
-          const AudioCtx = window.AudioContext || window.webkitAudioContext; if (!AudioCtx) return;
-          const c = this.ctx = new AudioCtx();
-          ['touchend', 'click'].forEach(k => document.addEventListener(k, () => { if (this.enabled && c.state !== 'running') c.resume().catch(() => {}); }, { passive: true }));
-          this.master = c.createGain(); this.master.gain.value = 0.32;
-          this.filter = c.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.frequency.value = 2200; this.filter.Q.value = 0.4;
-          const delay = c.createDelay(1.0); delay.delayTime.value = 0.27;
-          const fb = c.createGain(); fb.gain.value = 0.32;
-          const damp = c.createBiquadFilter(); damp.type = 'lowpass'; damp.frequency.value = 1600;
-          this.wet = c.createGain(); this.wet.gain.value = 0.28;
-          this.filter.connect(this.master);
-          this.filter.connect(delay); delay.connect(damp); damp.connect(fb); fb.connect(delay); damp.connect(this.wet); this.wet.connect(this.master);
-          this.master.connect(c.destination);
-        },
-        toggle() {
-          this.enabled = !this.enabled;
-          if (this.enabled) {
-            this.init();
-            try { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); g.gain.value = 0.0001; o.connect(g); g.connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime + 0.05); } catch (_) {}
-            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
-          }
-          document.getElementById('audioIconOff').classList.toggle('hidden', this.enabled);
-          document.getElementById('audioIconOn').classList.toggle('hidden', !this.enabled);
-          document.getElementById('audioToggleBtn').classList.toggle('active', this.enabled);
-        },
-        voice(freq, dur, peak, partials) {
-          if (!this.enabled || !this.ctx) return;
-          const c = this.ctx, now = c.currentTime;
-          const g = c.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(peak, now + 0.035); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-          g.connect(this.filter);
-          partials.forEach(([ratio, amp, detune]) => {
-            const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.value = freq * ratio; o.detune.value = detune || 0;
-            og.gain.value = amp; o.connect(og); og.connect(g); o.start(now); o.stop(now + dur + 0.05);
-          });
-        },
-        playTone(freq, duration, gainPeak) {
-          if (!this.enabled || !this.ctx) return;
-          const now = this.ctx.currentTime; if (now - this.lastToneTime < 0.09) return; this.lastToneTime = now;
-          this.voice(freq, duration, gainPeak, [[1, 1, -4], [1, 0.6, 5], [2, 0.18, 0]]);
-        },
-        triggerUserTouch(normX, normY, intensity) {
-          const scale = [523.3, 587.3, 659.3, 784.0, 880.0, 1046.5];   // C major pentatonic, upper-middle: clear on small speakers, never harsh
-          const idx = Math.min(scale.length - 1, Math.floor(normX * scale.length));
-          const freq = scale[idx] * (normY < 0.35 ? 1 : normY > 0.7 ? 0.5 : 1);
-          this.playTone(freq, 0.9 + intensity * 0.5, 0.11 * Math.min(1, 0.4 + intensity));
-        },
-        triggerDasePulse() {
-          if (!this.enabled || !this.ctx) return;
-          this.voice(392.0, 2.2, 0.13, [[1, 1, 0], [2.0, 0.25, 3], [3.01, 0.08, 0]]);   // a soft bell
-        }
+      const audioEngine = { // the shared sound, through the frame
+        last: 0,
+        triggerUserTouch(normX, normY, intensity) { const n = performance.now(); if (n - this.last < 90) return; this.last = n; Snd.hit('touch', normX, .1 + .2 * Math.min(1, intensity)); },
+        triggerDasePulse() { Snd.hit('bell', null, .35); }
       };
 
       // =========================================================================
@@ -1450,7 +1388,6 @@
 
       drawerToggleBtn.addEventListener('click', () => toggleDrawer());
       drawerCloseBtn.addEventListener('click', () => toggleDrawer(false));
-      document.getElementById('audioToggleBtn').addEventListener('click', () => audioEngine.toggle());
 
       // Manual stage controls
       document.querySelectorAll('.stage-btn').forEach(btn => {
@@ -1773,23 +1710,11 @@
     #s3end.on { display:block; }
     #s3end p { margin:0 0 10px; font-size:14px; opacity:.75; padding:0 20px; }
     #s3end button { min-height:44px; padding:8px 20px; border-radius:22px; border:1px solid rgba(148,184,218,.35); background:transparent; color:inherit; cursor:pointer; margin:4px; font:inherit; }
-    #s3snd { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; width:38px; height:38px; border-radius:50%; border:1px solid rgba(148,184,218,.25); background:transparent; color:inherit; cursor:pointer; opacity:.7; font-size:16px; }
-    #s3pan { position:absolute; top:calc(58px + env(safe-area-inset-top)); right:12px; width:230px; padding:12px; border-radius:16px; background:rgba(12,16,24,.82); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border:1px solid rgba(148,184,218,.18); display:none; direction:rtl; font-size:13px; z-index:2; }
-    #s3.lite #s3pan { background:rgba(255,255,255,.85); border-color:rgba(24,32,44,.12); }
-    #s3pan.on { display:block; }
-    #s3pan .tp { display:flex; gap:5px; margin-bottom:10px; }
-    #s3pan .tp button { flex:1; min-height:34px; border-radius:17px; border:1px solid rgba(148,184,218,.3); background:transparent; color:inherit; font:inherit; cursor:pointer; padding:0; }
-    #s3pan .tp button.on { background:rgba(148,184,218,.25); }
-    #s3pan label { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0; opacity:.9; }
-    #s3pan input { width:140px; accent-color:#9fb8d8; }
-    #s3back { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:12px; width:38px; height:38px; border-radius:50%; border:1px solid rgba(148,184,218,.25); background:transparent; color:inherit; cursor:pointer; opacity:.6; }
+    #s3back { position:absolute; top:calc(104px + env(safe-area-inset-top)); left:12px; width:38px; height:38px; border-radius:50%; border:1px solid rgba(148,184,218,.25); background:transparent; color:inherit; cursor:pointer; opacity:.6; }
   </style>
   <div id="s3">
     <canvas id="s3cv"></canvas>
     <button id="s3back" aria-label="חזרה למים" title="אחורה">‹</button>
-    <button id="s3snd" aria-label="צליל" title="צליל">♪</button>
-    <div id="s3pan"><div class="tp"><button data-t="רך">רך</button><button data-t="מים">מים</button><button data-t="פעמונים">פעמונים</button><button data-t="כבוי">כבוי</button></div>
-      <label>עוצמה<input type="range" id="s3v" min="0" max="100"></label><label>רקע<input type="range" id="s3b" min="0" max="100"></label><label>תגובות<input type="range" id="s3f" min="0" max="100"></label></div>
     <div id="s3top"><span id="s3t">דאסי - DaSE|e</span><small id="s3s">גע בהצעה כדי לנסות · גע בדמות כדי לבחור</small></div>
     <div id="s3dots"></div>
     <div id="s3labs"></div>
@@ -2017,40 +1942,10 @@ void main(){
     const VS='attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}';
 
     // ---- sound for screen 3: a calm bed under everything, soft answers to touches, a small panel ----
-    // iPhone: wake the sound on the end of a touch (after a call or a locked screen it stops)
-    ['touchend','click'].forEach(k=>document.addEventListener(k,()=>{if(SND.on&&SND.ctx&&SND.ctx.state!=='running')SND.ctx.resume().catch(()=>{})},{passive:true}));
-    const SND={ctx:null,on:false,pad:[],tpl:'מים',vol:.6,bg:.5,fx:.4,changes:[],bellT:2,t0:0,
-      load(){try{const v=JSON.parse(localStorage.getItem('dase_sound_v1')||'null');if(v){this.tpl=v.tpl??this.tpl;this.vol=v.vol??this.vol;this.bg=v.bg??this.bg;this.fx=v.fx??this.fx}}catch(_){}},
-      save(){try{localStorage.setItem('dase_sound_v1',JSON.stringify({tpl:this.tpl,vol:this.vol,bg:this.bg,fx:this.fx}))}catch(_){}},
-      state(){return{template:this.tpl,volume:this.vol,background:this.bg,reactions:this.fx,changes:this.changes}},
-      init(){if(this.ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=this.ctx=new AC();
-        this.master=c.createGain();this.master.gain.value=0;this.master.connect(c.destination);
-        const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;lp.Q.value=.3;lp.connect(this.master);
-        this.bgG=c.createGain();this.bgG.connect(lp);this.fxG=c.createGain();this.fxG.connect(lp);
-        const dl=c.createDelay(1.5);dl.delayTime.value=.33;const fb=c.createGain();fb.gain.value=.38;const dm=c.createBiquadFilter();dm.type='lowpass';dm.frequency.value=1200;
-        this.fxG.connect(dl);dl.connect(dm);dm.connect(fb);fb.connect(dl);const wet=c.createGain();wet.gain.value=.35;dm.connect(wet);wet.connect(lp);
-        const N=c.sampleRate*3,b=c.createBuffer(1,N,c.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<N;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}this.noise=b;
-        try{const o=c.createOscillator(),g=c.createGain();g.gain.value=.0001;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.05)}catch(_){}},
-      levels(){if(!this.ctx)return;const t=this.ctx.currentTime;this.master.gain.setTargetAtTime(this.on?this.vol*.55:0,t,.35);this.bgG.gain.setTargetAtTime(this.bg,t,.35);this.fxG.gain.setTargetAtTime(this.fx,t,.2)},
-      start(){this.init();if(!this.ctx)return;if(this.ctx.state==='suspended')this.ctx.resume();this.on=true;this.buildPad();this.levels()},
-      stop(){if(!this.ctx)return;this.on=false;this.levels();const t=this.ctx.currentTime;this.pad.forEach(n=>{try{n.nodes.forEach(o=>o.stop(t+1.5))}catch(_){}});this.pad=[]},
-      buildPad(){if(!this.ctx)return;const c=this.ctx,t=c.currentTime;this.pad.forEach(n=>{try{n.g.gain.setTargetAtTime(0,t,.5);n.nodes.forEach(o=>o.stop(t+3))}catch(_){}});this.pad=[];
-        if(this.tpl==='כבוי')return;
-        const g=c.createGain();g.gain.value=0;g.gain.setTargetAtTime(1,t,1.2);g.connect(this.bgG);const nodes=[];
-        const lfo=(f,depth,target)=>{const o=c.createOscillator(),og=c.createGain();o.frequency.value=f;og.gain.value=depth;o.connect(og);og.connect(target);o.start();nodes.push(o)};
-        const padG=c.createGain();padG.gain.value=this.tpl==='מים'?.05:.085;const pf=c.createBiquadFilter();pf.type='lowpass';pf.frequency.value=520;padG.connect(pf);pf.connect(g);lfo(.05,160,pf.frequency);lfo(.07,.025,padG.gain);
-        [[110,-5,.5],[110,6,.5],[164.8,0,.28],[220,3,.25],[277.2,-3,.18]].forEach(([f,dt,a])=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f;o.detune.value=dt;const og=c.createGain();og.gain.value=a;o.connect(og);og.connect(padG);o.start();nodes.push(o)});
-        if(this.tpl==='מים'){const s=c.createBufferSource();s.buffer=this.noise;s.loop=true;const bp=c.createBiquadFilter();bp.type='lowpass';bp.frequency.value=650;const ng=c.createGain();ng.gain.value=.11;s.connect(bp);bp.connect(ng);ng.connect(g);lfo(.09,.08,ng.gain);lfo(.06,300,bp.frequency);s.start();nodes.push(s)}
-        this.pad.push({g,nodes})},
-      tick(dt){if(this.on&&this.tpl==='פעמונים'){this.bellT-=dt;if(this.bellT<=0){this.bellT=3+Math.random()*5;const sc=[392,440,523.3,587.3,659.3,784];this.note(sc[Math.random()*sc.length|0],3,.03,true)}}},
-      note(f,dur,peak,bed){if(!this.ctx||!this.on)return;const c=this.ctx,t=c.currentTime;const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(peak,t+.09);g.gain.exponentialRampToValueAtTime(.0001,t+dur);g.connect(bed?this.bgG:this.fxG);
-        [[1,1,-3],[1,.5,4],[2,.1,0]].forEach(([r,a,d])=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f*r;o.detune.value=d;const og=c.createGain();og.gain.value=a;o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+.1)})},
-      react(k,i){const sc=[392,440,523.3,587.3];if(k==='try')this.note(sc[i]||440,1.6,.08);else if(k==='undo')this.note(329.6,1.3,.05);else if(k==='keep'){this.note(392,2.6,.07);setTimeout(()=>this.note(587.3,2.6,.05),140)}else if(k==='birth')this.note(196,4,.07,true)},
-      set(k,v){this[k]=v;this.changes.push({k,v,ms:Math.round(performance.now()-this.t0)});this.save();if(k==='tpl')this.buildPad();this.levels()}};
-    SND.load();
-    function syncPan(){[...document.querySelectorAll('#s3pan [data-t]')].forEach(b=>b.classList.toggle('on',b.dataset.t===SND.tpl));$('s3v').value=SND.vol*100;$('s3b').value=SND.bg*100;$('s3f').value=SND.fx*100}
-    document.querySelectorAll('#s3pan [data-t]').forEach(b=>b.onclick=()=>{SND.set('tpl',b.dataset.t);syncPan()});
-    [['s3v','vol'],['s3b','bg'],['s3f','fx']].forEach(([id,k])=>{const el=$(id);el.oninput=()=>{SND[k]=el.value/100;SND.levels()};el.onchange=()=>SND.set(k,el.value/100)});
+    const SND={
+      state(){return{template:Snd.on?Snd.words():'כבוי',volume:Snd.vol,changes:[]}},
+      start(){Snd.auto()},
+      react(k,i){if(k==='try')Snd.hit('touch',[.05,.3,.55,.8][i]||.3,.26);else if(k==='undo')Snd.hit('touch',0,.18);else if(k==='keep'){Snd.hit('touch',.1,.26);setTimeout(()=>Snd.hit('touch',.6,.2),140)}else if(k==='birth')setTimeout(()=>Snd.hit('bell',null,.4),500)}};
     let U={},PRG=null,running=false;
     const hsv=(h,s,v)=>{h=((h%1)+1)%1;const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return[f(5),f(3),f(1)]};
     // ---- the look: the same knobs as the DaSEe ring ----
@@ -2127,7 +2022,7 @@ void main(){
       $('s3labs').innerHTML=R.opts.map((o,i)=>`<span data-i="${i}" style="left:${(sl[i].x+sl[i].w/2)*k}px;top:${innerHeight-(sl[i].y)*k+4}px">${o[0]}</span>`).join('')}
     let t0=0,birth=0,touchT=-9,last=0,langFade=1;
     function frame(n){if(!running)return;const t=(n-t0)/1000;const dt=Math.min(.05,(n-last)/1000);last=n;
-      if(cur.LANG!==tgt.LANG){cur=Object.assign({},tgt);langFade=0}cur.LQ=tgt.LQ;langFade=Math.min(1,langFade+dt*1.6);SND.tick(dt);
+      if(cur.LANG!==tgt.LANG){cur=Object.assign({},tgt);langFade=0}cur.LQ=tgt.LQ;langFade=Math.min(1,langFade+dt*1.6);
       for(const k of KEYS){const a=cur[k],b=tgt[k];if(k==='HUE'){let d=((b-a+1.5)%1)-.5;cur[k]=((a+d*Math.min(1,dt*3))%1+1)%1}else cur[k]=a+(b-a)*Math.min(1,dt*3)}
       birth=Math.min(1,birth+dt*.45);
       gl.enable(gl.SCISSOR_TEST);gl.viewport(0,0,cv.width,cv.height);gl.scissor(0,0,cv.width,cv.height);
@@ -2166,14 +2061,13 @@ void main(){
     $('s3next').onclick=()=>{try{localStorage.setItem('dase_meet_seen','1')}catch(_){}location.href='index.html'};
     $('s3again').onclick=()=>{stop();document.getElementById('newSessionBtn').click()};
     $('s3back').onclick=()=>{if(tried!=null){tgt=Object.assign({},prev);prev=null;tried=null;placeLabels();return}if(round>0)goBack(1);else stop()};
-    $('s3snd').onclick=()=>$('s3pan').classList.toggle('on');
-    function stop(){SND.stop();$('s3pan').classList.remove('on');running=false;root.classList.remove('on');document.getElementById('liquidCanvas').style.opacity=1;window.__waterPaused=false}
+    function stop(){running=false;root.classList.remove('on');document.getElementById('liquidCanvas').style.opacity=1;window.__waterPaused=false}
     addEventListener('dase-theme',()=>{lite=Shell.light();root.classList.toggle('lite',lite)});
     window.__startCharacter=function(record){rec=record;lite=record.theme==='light';root.classList.toggle('lite',lite);
       try{if(!initGL())throw new Error('no webgl')}catch(e){alert0(e);return false}
       start=startLook(record.metrics||{});cur=Object.assign({},start,{});tgt=Object.assign({},start);prev=null;tried=null;round=0;log=[];birth=0;hist=[];
       $('s3end').classList.remove('on');$('s3t').textContent='דאסי - DaSE|e';$('s3s').textContent='גע בהצעה כדי לנסות · גע בדמות כדי לבחור';
-      dots();SND.changes=[];SND.t0=performance.now();SND.start();SND.react('birth');syncPan();
+      dots();SND.start();SND.react('birth');
       root.classList.add('on');running=true;size();t0=performance.now();last=t0;touchT=0;roundT0=t0;placeLabels();step();
       document.getElementById('liquidCanvas').style.transition='opacity 1.2s';document.getElementById('liquidCanvas').style.opacity=0;window.__waterPaused=true;
       requestAnimationFrame(frame);return true};

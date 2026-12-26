@@ -56,7 +56,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffc145;outline-offse
 </style>
 <canvas id="gl" aria-label="טבעת אור חיה"></canvas>
 <div class="top">
- <div class="vol"><button class="ib" id="snd" aria-label="סאונד: לחיצה מפעילה, גרירה לצדדים עוצמה, למעלה ולמטה גוון" title="לחיצה: הפעלה · גרירה לצדדים: עוצמה · למעלה/למטה: גוון">♪</button><input type="range" id="vmini" min="0" max="1" step=".01" aria-label="עוצמה"><span id="vread"></span></div>
+ <div class="vol"><input type="range" id="vmini" min="0" max="1" step=".01" aria-label="עוצמה"><span id="vread"></span></div>
  <span style="display:flex;gap:4px;align-items:center"><button class="tag" id="tagw" style="background:none;border:1px solid var(--line);border-radius:18px;padding:0 10px;min-height:40px;cursor:pointer" title="עולמות: המשחקים">עולמות</button><button class="tag" id="tagm" style="background:none;border:1px solid var(--line);border-radius:18px;padding:0 10px;min-height:40px;cursor:pointer" title="המראה שלי">המראה</button><button class="tag" id="tagn" style="background:none;border:1px solid var(--line);border-radius:18px;padding:0 10px;min-height:40px;cursor:pointer" title="NBZ">NBZ</button></span>
  <button class="ib" id="acctb" aria-label="החשבון והסנכרון" title="החשבון והסנכרון">☁</button>
  <button class="ib" id="tune" aria-label="כוונון" title="כוונון">☰</button>
@@ -120,7 +120,7 @@ mark{background:#e0a03a44;color:inherit;border-radius:4px}
  <div id="nbody"></div>
 </section>
 
-<div class="proto" id="proto">אב טיפוס · מה שנאסף נשמר במכשיר הזה. מילים מהמסע נשלחות לבינה כדי להמשיך אותו.</div>
+<div class="proto" id="proto">אב טיפוס · נשמר במכשיר. מילים מהמסע נשלחות לבינה.</div>
 <style>
 #journey{position:fixed;inset:0;z-index:2;pointer-events:none;display:none}
 body.inj #journey{display:block}
@@ -251,7 +251,7 @@ body.inj .stage{display:none}
   <div class="row" id="cust"></div>
   <small style="color:var(--mut);display:block;margin-top:8px">החזקה במרכז הטבעת פותחת את גלגל הצבעים · הקשה כפולה מחליפה צבעים</small>
  </div>
- <div class="pt" data-p="snd" hidden><div id="sl3"></div></div>
+ <div class="pt" data-p="snd" hidden><div id="sl3"><button class="mbtn" type="button" onclick="Snd.open()">לפתוח את פאנל הצליל</button><p style="color:var(--mut)">אותו צליל בכל המסכים. מה שתכוון כאן ילך איתך גם למים ולמשחקים.</p></div></div>
  <div class="pt" data-p="mod" hidden><div class="row" id="modes"></div><div class="grp">כללי</div><div id="sl1"></div><div id="sl2"></div></div>
 </section>
 
@@ -311,9 +311,6 @@ const SL=[
  ['BD','sl2','עומק נשימה',0,1,.01,.6,''],
  ['TU','sl2','מערבולת',0,1,.01,.12,'רגוע ← סוער · בעתיד: קצב הקלדה'],
  ['TCH','sl2','עוצמת מגע',0,1,.01,.6,'כמה הטבעת מתרגשת כשנוגעים בה'],
- ['VOL','sl3','עוצמה',0,1,.01,.2,'תקרה קשיחה, בלי צלילים חדים'],
- ['TONE','sl3','גוון',0,1,.01,.35,'נמוך ועמום ← גבוה ובהיר'],
- ['AIR','sl3','אוויר',0,1,.01,.4,'שכבת הרחש שנושמת עם הטבעת'],
 ];
 let S={STY:0,VIV:1.45,P:.6,TH:.15,FC:6,CO:.55,MI:.45,SP:.35,BR:.1,BD:.6,TU:.12,TCH:.6,VOL:.2,TONE:.35,AIR:.4,pal:0,light:false,live:true,hap:true,custom:['#ff4b4b','#ffd84a','#7ee36b','#38d6c4','#4a9dff','#ff5fc8','#ffffff','#8d939c']};
 try{const r=localStorage.getItem('dase_ring_v2');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
@@ -598,66 +595,9 @@ function autoQ(dt){if(S.Q!=='auto'||document.hidden)return;qAcc+=dt;qN++;if(qN<4
  else if(avg<17.5){if(++qFast>=6){qFast=0;if(RS<1){RS=Math.min(1,+(RS+.12).toFixed(2));size()}else if(QA!=='high'){QA=QA==='low'?'mid':'high';RS=.76;mkProg();size()}}}
  else qFast=0}
 
-// ---------- sound ----------
-const A={ctx:null,on:false,oscs:[]};
-const base=()=>46+S.TONE*34;
-function brown(ctx){const len=ctx.sampleRate*3,b=ctx.createBuffer(1,len,ctx.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<len;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}return b}
-const VK=.6;
-function startAudio(){
- if(A.ctx){A.ctx.resume();return}
- const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
- const c=new AC();A.ctx=c;
- const master=c.createGain();master.gain.value=0;
- const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=35;
- const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3600;
- const comp=c.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=20;
- master.connect(hp);hp.connect(lp);lp.connect(comp);comp.connect(c.destination);
- const tf=c.createBiquadFilter();tf.type='lowpass';tf.frequency.value=900+2400*S.TONE;tf.connect(master);
- A.master=master;A.tf=tf;
- const voice=(ratio,beat,g,period)=>{const vg=c.createGain();vg.gain.value=g;
-  [0,beat].forEach(bt=>{const o=c.createOscillator();o.type='sine';o.frequency.value=base()*ratio+bt;o.connect(vg);o.start();A.oscs.push([o,ratio,bt])});
-  const lfo=c.createOscillator();lfo.frequency.value=1/period;const ld=c.createGain();ld.gain.value=g*.6;lfo.connect(ld);ld.connect(vg.gain);lfo.start();
-  vg.connect(tf)};
- voice(1,0,.05,19);voice(2,2.3,.035,7);voice(3,3.1,.022,11);voice(4,1.7,.012,13);
- const ns=c.createBufferSource();ns.buffer=brown(c);ns.loop=true;
- const nf=c.createBiquadFilter();nf.type='lowpass';nf.frequency.value=500;const ng=c.createGain();ng.gain.value=.05*S.AIR;
- ns.connect(nf);nf.connect(ng);ng.connect(master);ns.start();A.nf=nf;A.ng=ng;
- const air=c.createGain();air.gain.value=0;[6,9,12].forEach((r,i)=>{const o=c.createOscillator();o.frequency.value=base()*r+i*.7;o.connect(air);o.start();A.oscs.push([o,r,i*.7])});air.connect(tf);A.air=air;
- master.gain.setTargetAtTime(S.VOL*VK,c.currentTime,.7);
- A.on=true;$('snd').style.opacity=1;
-}
-function setTone(){if(!A.ctx)return;const t=A.ctx.currentTime;A.oscs.forEach(([o,r,b])=>o.frequency.setTargetAtTime(base()*r+b,t,.4));A.tf.frequency.setTargetAtTime(900+2400*S.TONE,t,.3)}
-function setVol(){if(A.on)A.master.gain.setTargetAtTime(S.VOL*VK,A.ctx.currentTime,.15);$('vmini').value=S.VOL;const r=$('r_VOL');if(r){r.value=S.VOL;$('o_VOL').textContent=S.VOL.toFixed(2)}}
-const SC=[1,1.2,1.333,1.5,1.8,2];let lastN=-1;
-function note(f,g,dec,type){const c=A.ctx,t=c.currentTime;const o=c.createOscillator();o.type=type||'triangle';o.frequency.value=f;
- const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=1300;const gg=c.createGain();gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(g,t+.006);gg.gain.exponentialRampToValueAtTime(.0001,t+dec);
- o.connect(fl);fl.connect(gg);gg.connect(A.master);o.start(t);o.stop(t+dec+.1)}
-function pluck(soft){if(!A.on)return;let i;do{i=Math.floor(Math.random()*SC.length)}while(i===lastN);lastN=i;note(base()*4*SC[i],soft?.03:.06,1.4)}
-function bell(){if(!A.on)return;const b=base();note(b*2,.08,.9,'sine');note(b*6,.035,3,'sine');note(b*9,.02,2.4,'sine');setTimeout(()=>note(b*8,.02,2.6,'sine'),180)}
-function bloom(){if(!A.on)return;[0,1,2].forEach(k=>setTimeout(()=>pluck(true),k*140))}
-function audioFrame(br){
- if(!A.on)return;const t=A.ctx.currentTime;
- A.nf.frequency.setTargetAtTime(300+600*(.5+.5*br),t,.25);
- A.ng.gain.setTargetAtTime(.06*S.AIR*(.6+.4*cur.MI),t,.3);
- A.air.gain.setTargetAtTime(.018*PA,t,.6);
-}
-// sound icon: tap toggles, drag sideways = volume, drag up/down = tone
-const snd=$('snd'),vr=$('vread');let sd=null;
-function readout(){vr.textContent='עוצמה '+Math.round(S.VOL*100)+'% · גוון '+(S.TONE<.33?'נמוך':S.TONE<.66?'אמצעי':'בהיר');vr.classList.add('on');clearTimeout(vr._t);vr._t=setTimeout(()=>vr.classList.remove('on'),1400)}
-snd.addEventListener('pointerdown',e=>{sd={x:e.clientX,y:e.clientY,v:S.VOL,t:S.TONE,m:false};snd.setPointerCapture(e.pointerId)});
-snd.addEventListener('pointermove',e=>{if(!sd)return;const dx=e.clientX-sd.x,dy=e.clientY-sd.y;if(Math.abs(dx)+Math.abs(dy)>6)sd.m=true;if(!sd.m)return;
- if(!A.ctx)startAudio();
- S.VOL=Math.max(0,Math.min(1,sd.v-dx/220));S.TONE=Math.max(0,Math.min(1,sd.t-dy/220));setVol();setTone();readout();save()});
-snd.addEventListener('pointerup',()=>{if(sd&&!sd.m){
- if(!A.ctx){startAudio()}
- else if(A.on){A.master.gain.setTargetAtTime(0,A.ctx.currentTime,.3);A.on=false;snd.style.opacity=.45}
- else{A.ctx.resume();A.on=true;setVol();snd.style.opacity=1}}
- sd=null});
-snd.style.opacity=.45;$('vmini').value=S.VOL;
-$('vmini').addEventListener('input',e=>{S.VOL=+e.target.value;if(!A.ctx)startAudio();setVol();readout();save()});
-// iPhone allows sound only from the end of a touch, and stops it after a call or a locked screen: wake it on every touch end
-['touchend','click'].forEach(k=>document.addEventListener(k,()=>{if(A.ctx&&A.on&&A.ctx.state!=='running')A.ctx.resume().catch(()=>{})},{passive:true}));
-document.addEventListener('visibilitychange',()=>{if(!A.ctx)return;document.hidden?A.ctx.suspend():A.on&&A.ctx.resume()});
+// ---------- sound: the shared engine (sound.js), through the frame. The ring only touches it ----------
+const pluck=soft=>Snd.hit('touch',null,soft?.16:.3),bell=()=>Snd.hit('bell'),bloom=()=>[0,1,2].forEach(k=>setTimeout(()=>pluck(true),k*140));
+{const v=$('vmini'),put=()=>{const x=Snd.vol;v.value=typeof x==='number'?x:.4};put();v.addEventListener('input',()=>{Snd.vol=+v.value;if(!Snd.on)Snd.start()});document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#d5menu'))put()},true)}
 const vib=ms=>{if(S.hap&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}};
 
 // ---------- touching the ring: gestures ----------
@@ -685,7 +625,7 @@ function tick(k,v){const st=Math.round(v*10);if(lastStep[k]!==st){lastStep[k]=st
 cv.addEventListener('pointerdown',e=>{
  if(cwOn()&&!(g&&g.mode==='wheel')){closeWheel();return}
  try{cv.setPointerCapture(e.pointerId)}catch(_){}
- if(!A.ctx)startAudio();
+ Snd.auto();
  ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(ptr.size===2){const [p1,p2]=[...ptr.values()];g={mode:'pinch',d0:Math.hypot(p1.x-p2.x,p1.y-p2.y),fc0:S.FC,gp0:Math.round((S.GAP==null?.5:S.GAP)*7)};clearTimeout(holdT);DRt=0;return}
  const q=ringPos(e.clientX,e.clientY);IN.tp=[q.r*Math.cos(q.a),q.r*Math.sin(q.a)];IN.t0=performance.now();
@@ -726,7 +666,7 @@ try{if(!localStorage.getItem('dase_ring_hint')){setTimeout(()=>show('גע · ג�
 
 // ---------- field + suggestions ----------
 const F=$('field');let needShown=false;
-F.addEventListener('pointerdown',()=>{if(!A.ctx)startAudio()});
+F.addEventListener('pointerdown',()=>Snd.auto());
 F.addEventListener('keydown',e=>{
  const now=performance.now();keyGap=Math.min(2,(now-lastKey)/1000);lastKey=now;
  PAt=0;hideNeed();
@@ -1267,7 +1207,7 @@ const slH=(k,lab,mn,mx,st,hint)=>{const v=S[k]==null?0:+S[k];return `<div class=
 const slS=s=>slH(s[0],s[2],s[3],s[4],s[5],s[7]);
 function buildPanel(){const LG=S.LANG||0;
  $('sl1').innerHTML=SL.filter(s=>s[0]==='P'||s[0]==='TCH').map(slS).join('');$('sl2').innerHTML='';
- $('sl3').innerHTML=SL.filter(s=>s[1]==='sl3').map(slS).join('');
+
  $('colS').innerHTML='<div class="cols"><div>'+slH('CALM','מופרע ← שקט',0,1,.01,'בקצה השקט: רקע שמנת, דמות לבנה עם קו מתאר')+'</div><div>'+slS(SL.find(s=>s[0]==='VIV'))+'</div></div>';
  $('langs').innerHTML=LANGS.map((n,i)=>`<button data-lang="${i}" aria-pressed="${LG===i}">${n}</button>`).join('');
  $('vers').innerHTML=S.vers.map((v,i)=>`<button class="chip" data-ver="${i}">${esc2(v.name)}<span class="x" data-verx="${i}" aria-label="מחק">✕</span></button>`).join('')+(S.vers.length<5?'<button class="chip" data-vsave="1">+ שמור גרסה</button>':'')+(S.meetLook?'<button class="chip" data-vmeet="1">הדמות מהמפגש</button>':'');
@@ -1339,7 +1279,7 @@ $('panel').addEventListener('input',e=>{
  if(c!=null){const pc=palColors();S.custom=Array.from({length:8},(_,i)=>pc[i%pc.length]);S.custom[+c]=e.target.value;S.pal=PAL.length-1;recolor();save();
   $('pals').querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===S.pal));return}
  const k=e.target.dataset.k;if(!k)return;const v=+e.target.value;S[k]=v;$('o_'+k).textContent=k==='CO'&&(S.LANG||0)===1?(1+Math.floor(v*3.99)):fmt(v);if(k in tgt)tgt[k]=v;
- if(k==='CALM')uiL();if(k==='VOL')setVol();if(k==='TONE')setTone();if(k==='FC')buildPanel();save()});
+ if(k==='CALM')uiL();if(k==='FC')buildPanel();save()});
 $('panel').addEventListener('click',e=>{
  const tb=e.target.closest('[data-pt]');if(tb){$('ptabs').querySelectorAll('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b===tb));document.querySelectorAll('#panel .pt').forEach(x=>x.hidden=x.dataset.p!==tb.dataset.pt);return}
  const lg=e.target.closest('[data-lang]');if(lg){setLang(+lg.dataset.lang);return}
@@ -1383,7 +1323,7 @@ function loop(now){
  for(let i=0;i<24;i++)K[i]+=(Kt[i]-K[i])*Math.min(1,dt*1.5);
  const br=Math.sin(T*cur.BR*6.2832);
  if(prevBr<.985&&br>=.985&&now-lastPeak>2000){lastPeak=now;vib(10)}prevBr=br;
- audioFrame(br);
+
  if(!GLOK){draw2d(br);return}
  {const P=$('panel');const on=P.classList.contains('on');const ph=on?Math.min(innerHeight*.75,P.getBoundingClientRect().height):0;VISPH+=(ph-VISPH)*Math.min(1,dt*6);if(!on&&VISPH<1)VISPH=0;}
  const phd=Math.round(VISPH*cv.height/innerHeight);if(phd>0){gl.viewport(0,0,cv.width,cv.height);gl.clearColor(...(S.light?[.957,.945,.925,1]:[.027,.035,.06,1]));gl.clear(gl.COLOR_BUFFER_BIT)}gl.viewport(0,phd,cv.width,cv.height-phd);
@@ -1517,7 +1457,7 @@ function render(){const st=DS.status(),e=DS.enc.state();
  $('ainst').innerHTML=standalone()?'<small>DaSE מותקנת במכשיר הזה ✓</small>':inst?`<small>אפשר להוסיף את DaSE למסך הבית, ואז היא נפתחת כמו אפליקציה.</small><div class="row" style="margin-top:8px">${btn('ainstall','הוסף למסך הבית',1)}</div>`:iOS?'<small>באייפון: לחץ על כפתור השיתוף בספארי, ואז "הוסף למסך הבית".</small>':'<small>בכרום: תפריט שלוש הנקודות, ואז "הוסף למסך הבית" או "התקן אפליקציה".</small>';
  {const c=DS.tl.get(),own=DS.isOwner();$('atl').innerHTML=(own?'<small>אתה יובל: היומן שלך נשמר אצלך, והניתוח שלו זמין.</small>':c===true?'<small>היומן משותף עם יובל, בלי מה שכתבת או בחרת.</small>':'<small>היומן נשמר רק אצלך.</small>')+'<div class="row" style="margin-top:8px">'+btn('alog','היומן שלי')+(own?btn('acrea','חדר היוצר',1):btn('atlt',c===true?'הפסק לשתף':'שתף עם יובל'))+'</div>'}
  $('adev').textContent='מזהה מכשיר: '+DS.dev+(CFG.version?' · גרסה '+CFG.version:'');
- const pr=$('proto');if(pr)pr.textContent='אב טיפוס · מה שנאסף נשמר במכשיר הזה'+(st.linked?' ובדרייב שלך':'')+'. מילים מהמסע נשלחות לבינה כדי להמשיך אותו.';
+ const pr=$('proto');if(pr)pr.textContent='אב טיפוס · נשמר במכשיר'+(st.linked?' ובדרייב שלך':'')+'. מילים מהמסע נשלחות לבינה.';
 }
 const msg=t=>{$('amsg').textContent=t||''};
 $('acctb').onclick=()=>{render();$('acct').classList.add('on')};

@@ -85,7 +85,6 @@ input[type=range]{width:100%}
  <div class="bar">
   <div style="display:flex;align-items:center"><div class="dot" aria-hidden="true"></div><div class="seg" role="group" id="modeSeg"><button id="mTiles" class="on" data-t="tiles"></button><button id="mFluid" data-t="fluid"></button></div></div>
   <div style="display:flex;align-items:center">
-   <button class="ib" id="snd" aria-label=""></button>
    <button class="ib" id="set" aria-label="">⚙</button>
    <button class="ib" id="lng"></button>
   </div>
@@ -189,7 +188,7 @@ function levelOf(hold,slid){if(slid!=null&&slid>SLIDE_PX)return 'aborted';if(hol
 var NOW=function(){return (window.performance&&performance.now)?performance.now():Date.now()};
 
 /* ---------------------------------------------------------------- settings */
-var CFG={waveMs:Math.max(600,Math.min(3000,+store('tiles_wave_ms')||1400)),rings:Math.max(1,Math.min(6,Math.round(+store('tiles_wave_rings')||3))),sound:store('tiles_sound')==='1'};
+var CFG={waveMs:Math.max(600,Math.min(3000,+store('tiles_wave_ms')||1400)),rings:Math.max(1,Math.min(6,Math.round(+store('tiles_wave_rings')||3)))};
 
 /* ---------------------------------------------------------------- state */
 var S=null;               // the current game
@@ -307,7 +306,7 @@ function commit(it,lvl,hold,rt,extra){
  if(extra)for(var k in extra)e[k]=extra[k];
  ev(e);it.outcome=lvl;S.commits++;S.picked.push(it.label);S.path.push({label:it.label,level:lvl,mode:mode,hold_ms:hold,board:it.board});S.lastPick=it;
  ev({event:'round_end',board:it.board});
- if(CFG.sound)tone(it);
+ tone(it);
  tint(it);prog();
  if(S.commits===3&&!S.anchor)askWords(S.picked.slice());
  if(S.commits>=glen()){finish();return true}
@@ -454,11 +453,7 @@ function prog(){
 function ticks(){var w=$('p3w');[5,10,15,20,25].forEach(function(n){var t=document.createElement('div');t.className='tick';t.style.left=(n/GOAL_GAMES*100)+'%';w.appendChild(t)})}
 
 /* ---------------------------------------------------------------- sound (soft tone on each commit; off by default) */
-var AC=null;
-function tone(w){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'&&AC.resume)AC.resume();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
- o.type='sine';o.frequency.value=300+(w.a+1)*120+(w.v+1)*30;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.045,t+0.05);g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
- o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.75)}catch(e){}}
-function sndBtn(){var b=$('snd');b.innerHTML=CFG.sound?'🔉':'🔇';b.setAttribute('aria-label',tx(CFG.sound?'soundOn':'soundOff'));b.title=b.getAttribute('aria-label')}
+function tone(w){Snd.hit('touch',Math.max(0,Math.min(1,(w.a+1)/2)),.22)}
 
 /* ---------------------------------------------------------------- the end */
 function finish(){
@@ -491,7 +486,7 @@ function record(forPc){
  return{grammar:'dase.surface.v1',session:{session_id:S.sid,source_kind:'tiles_v1',source_version:'v1',edition:EDITION,app_build:build||null,lang:LANG,
   started_utc_ms:S.started,ended_utc_ms:S.ended,status:S.status,privacy_scope:'pc',tz_offset_min:-new Date().getTimezoneOffset(),
   modes_used:Object.keys(S.modes),mode_switches:S.switches,ai_used:S.ai_used,word_source:S.word_source||'rules',commits:S.commits,game_length:glen(),anchor:forPc?undefined:S.anchor||undefined,
-  wave_ms:CFG.waveMs,wave_rings:CFG.rings,sound:CFG.sound},
+  wave_ms:CFG.waveMs,wave_rings:CFG.rings,sound:Snd.on},
   items:S.items.map(function(i){return{item_id:i.item_id,label:i.label,v:i.v,a:i.a,parent:i.parent,rel:i.rel,board:i.board,source:i.source,shown_t_ms:i.shown_t_ms,outcome:i.outcome}}),
   events:evs};
 }
@@ -558,7 +553,7 @@ var tt=null;function toast(s){var t=$('toast');t.textContent=s;t.style.display='
 function applyLang(){
  document.documentElement.lang=LANG;document.documentElement.dir=LANG==='he'?'rtl':'ltr';document.title=tx('title');
  Array.prototype.forEach.call(document.querySelectorAll('[data-t]'),function(e){e.textContent=tx(e.getAttribute('data-t'))});
- $('lng').textContent=LANG==='he'?'EN':'עב';$('set').setAttribute('aria-label',tx('settings'));sndBtn();
+ $('lng').textContent=LANG==='he'?'EN':'עב';$('set').setAttribute('aria-label',tx('settings'));
 }
 function settingsUi(){$('ws').value=CFG.waveMs;$('wr').value=CFG.rings;$('wsV').textContent=(CFG.waveMs/1000).toFixed(1)+' '+tx('sec');$('wrV').textContent=CFG.rings}
 
@@ -569,7 +564,7 @@ grid.addEventListener('contextmenu',function(e){e.preventDefault()});
 pad.addEventListener('pointerdown',padDown);pad.addEventListener('pointermove',padMove);pad.addEventListener('pointerup',function(e){padUp(e,false)});pad.addEventListener('pointercancel',function(e){padUp(e,true)});
 pad.addEventListener('contextmenu',function(e){e.preventDefault()});
 $('mTiles').onclick=function(){setMode('tiles')};$('mFluid').onclick=function(){setMode('fluid')};
-$('snd').onclick=function(){CFG.sound=!CFG.sound;store('tiles_sound',CFG.sound?'1':'0');sndBtn()};
+
 $('set').onclick=function(){settingsUi();openSheet('setS')};$('setX').onclick=closeSheets;$('shade').onclick=closeSheets;
 $('ws').oninput=function(){CFG.waveMs=+this.value;store('tiles_wave_ms',String(CFG.waveMs));settingsUi()};
 $('wr').oninput=function(){CFG.rings=+this.value;store('tiles_wave_rings',String(CFG.rings));settingsUi()};
