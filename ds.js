@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   const LS = G.localStorage;
-  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync', codes: 'dase_codes_sync', journal: 'dase_journal' };
+  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync', codes: 'dase_codes_sync', journal: 'dase_journal', ball: 'dase_ball_sync' };
   const SYNCED = new Set(Object.values(KEYS));
   const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near', 'Q'];
   const look = r => { if (!r) return null; const o = Object.assign({}, r); LOCAL_RING.forEach(k => delete o[k]); return o; };
@@ -104,6 +104,14 @@
     const gone = uniq((A.gone || []).concat(B.gone || []).sort((x, y) => (y.t || 0) - (x.t || 0)), g => g.id), dead = new Set(gone.map(g => g.id));
     return { items: mergeById(A.items, B.items, (a, b) => Object.assign({}, newer(a, b), { n: uniq((a.n || []).concat(b.n || []), x => x.at + '|' + x.w).sort((x, y) => (x.at || 0) - (y.at || 0)) })).filter(e => !dead.has(e.id)).sort((x, y) => (x.at || 0) - (y.at || 0)), gone };
   }
+  // the ball: places and mixes by id, the newer one wins, a deleted one stays deleted. What each device counted is kept side by side, never added twice
+  function mergeBall(A, B) {
+    if (!A) return B || null; if (!B) return A;
+    const gone = uniq((A.gone || []).concat(B.gone || []).sort((x, y) => (y.t || 0) - (x.t || 0)), g => g.id), dead = new Set(gone.map(g => g.id)), at = (a, b) => (b.at || 0) > (a.at || 0) ? b : a;
+    const by = k => mergeById(A[k], B[k], at).filter(e => !dead.has(e.id)).sort((x, y) => (y.at || 0) - (x.at || 0)), d = Object.assign({}, A.dev);
+    Object.entries(B.dev || {}).forEach(([k, v]) => { d[k] = d[k] ? at(d[k], v) : v; });
+    return { places: by('places'), mixes: by('mixes'), gone, dev: d };
+  }
   // snapshot = {v, dev, at, meta, docs:{ring, journeys, profile, nbz}}
   function mergeSnap(L, R) {
     const lm = L.meta || {}, rm = R.meta || {}, out = { meta: Object.assign({}, lm), docs: {} };
@@ -117,10 +125,11 @@
     out.docs.know = mergeKnow(ld.know, rdc.know);
     out.docs.codes = mergeCodes(ld.codes, rdc.codes);
     out.docs.journal = mergeJournal(ld.journal, rdc.journal);
+    out.docs.ball = mergeBall(ld.ball, rdc.ball);
     return out;
   }
   function localSnap() {
-    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null), codes: rd(KEYS.codes, null), journal: rd(KEYS.journal, null) } };
+    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null), codes: rd(KEYS.codes, null), journal: rd(KEYS.journal, null), ball: rd(KEYS.ball, null) } };
   }
   function applySnap(m) { // raw writes, keep stamps as they are
     const before = JSON.stringify(localSnap().docs);
@@ -132,6 +141,7 @@
     if (m.docs.know) wr(KEYS.know, m.docs.know);
     if (m.docs.codes) wr(KEYS.codes, m.docs.codes);
     if (m.docs.journal) wr(KEYS.journal, m.docs.journal);
+    if (m.docs.ball) wr(KEYS.ball, m.docs.ball);
     wr('dase_meta', m.meta);
     try { G.Know && G.Know.refresh(); } catch (_) {}
     return before !== JSON.stringify(localSnap().docs);
