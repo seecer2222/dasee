@@ -31,11 +31,11 @@
   var day = function (t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
   function due() { if (!on('next')) return null; var now = Date.now(), l = words().filter(function (j) { var d = Math.round((day(now) - day(j.ts || 0)) / 864e5); return d >= 1 && d <= 3 && j.steps.length >= 3; }).sort(function (a, b) { return b.ts - a.ts; })[0]; // the last journey from before today
     return l && !l.after && now - l.ts > 6 * 36e5 ? l : null; }
-  function write(id, a) { var l = rd('dase_journeys', []), j = l.filter(function (x) { return x && x.id === id; })[0]; if (!j) return; j.after = { at: Date.now(), a: a }; DS.set('dase_journeys', JSON.stringify(l)); }
-  function ask(box, busy) { var j = due(); if (!j || busy() || box.children.length) return false;
+  function write(id, a) { var l = rd('dase_journeys', []), j = l.filter(function (x) { return x && x.id === id; })[0]; if (!j) return; j.after = { at: Date.now(), a: a }; if (j.up) j.up = Date.now(); DS.set('dase_journeys', JSON.stringify(l)); }
+  function ask(box, busy, then) { var j = due(); if (!j || busy() || box.children.length) return false;
     box.innerHTML = '<p id="lnQ" style="flex-basis:100%;text-align:center;margin:0 0 2px">נשאר איתך משהו מהמסע "' + esc(String(j.start || '').slice(0, 40)) + '"?</p>' + [['yes', 'כן'], ['no', 'לא'], ['changed', 'משהו השתנה']].map(function (x) { return '<button data-after="' + x[0] + '">' + x[1] + '</button>'; }).join('');
     var t = setTimeout(function () { if (document.getElementById('lnQ') && !document.hidden) { write(j.id, null); DS.log('j_after', { a: 'show' }); } }, 2500); // seen once is enough, it does not come back
-    [].forEach.call(box.querySelectorAll('[data-after]'), function (b) { b.onclick = function (e) { e.stopPropagation(); clearTimeout(t); write(j.id, b.dataset.after); DS.log('j_after', { a: b.dataset.after }); box.innerHTML = ''; }; });
+    [].forEach.call(box.querySelectorAll('[data-after]'), function (b) { b.onclick = function (e) { e.stopPropagation(); clearTimeout(t); write(j.id, b.dataset.after); DS.log('j_after', { a: b.dataset.after }); box.innerHTML = ''; if (then) then(); }; });
     return true; }
   // ---------- the creator's room, "what she learned": plain words, one word for each ability ----------
   var ST = { ok: 'עובדת', try: 'נבדקת', wait: 'עוד לא', no: 'לא עוזרת', off: 'כבויה', bad: 'תקלה' };

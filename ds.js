@@ -73,7 +73,7 @@
     };
   }
   function mergeJourneys(A, B) { // the same journey on two devices: the fuller copy stays, whichever side it is on
-    const n = j => (j.steps || []).length * 10 + (j.accurate != null ? 2 : 0) + (j.aiEnd ? 1 : 0) + (j.got != null ? 2 : 0) + (j.after ? (j.after.a ? 3 : 2) : 0), best = {}, all = (A || []).concat(B || []); all.forEach(j => { if (j && j.id && (!best[j.id] || n(j) > n(best[j.id]))) best[j.id] = j; });
+    const n = j => (j.steps || []).length * 10 + (j.accurate != null ? 2 : 0) + (j.aiEnd ? 1 : 0) + (j.got != null ? 2 : 0) + (j.after ? (j.after.a ? 3 : 2) : 0), newer = (a, b) => a.up && b.up ? a.up > b.up : n(a) + (a.up ? 1 : 0) > n(b) + (b.up ? 1 : 0), best = {}, all = (A || []).concat(B || []); all.forEach(j => { if (j && j.id && (!best[j.id] || newer(j, best[j.id]))) best[j.id] = j; }); // a journey that was continued: the last one touched wins
     return uniq(all.map(j => (j && j.id && best[j.id]) || j), j => j.id || JSON.stringify(j)).sort((x, y) => (x.ts || 0) - (y.ts || 0)).slice(-200); }
   function mergeNbz(A, B) {
     if (!A) return B; if (!B) return A;
