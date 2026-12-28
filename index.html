@@ -845,7 +845,7 @@ const JW=$('journey'),JC=$('jcenter'),JO=$('jopts');
 let J=null;
 function ringC(){const m=m0();return{x:innerWidth/2,y:innerHeight/2-.06*m,m}}
 function layout(){const c=ringC();JC.style.left=c.x+'px';JC.style.top=c.y+'px';
- const rr=Math.min(c.m*.43,190);[...JO.children].forEach((b,i,arr)=>{const a=-Math.PI/2+i*2*Math.PI/arr.length;b.style.left=Math.max(64,Math.min(innerWidth-64,c.x+rr*Math.cos(a)))+'px';b.style.top=(c.y+rr*Math.sin(a))+'px';if(J&&J.mem){b.style.width='max-content';b.style.maxWidth='138px';const h=b.offsetWidth/2+8;b.style.left=Math.max(h,Math.min(innerWidth-h,c.x+rr*Math.cos(a)))+'px'}})}
+ const rr=Math.min(c.m*.43,190);[...JO.children].forEach((b,i,arr)=>{const a=-Math.PI/2+i*2*Math.PI/arr.length;b.style.left=Math.max(64,Math.min(innerWidth-64,c.x+rr*Math.cos(a)))+'px';b.style.top=(c.y+rr*Math.sin(a))+'px'})}
 addEventListener('resize',()=>J&&layout());
 // ---------- the journey that remembers (only the owner for now) ----------
 // It brings what may be related and lets the AI decide. Nothing related: nothing is used. No screen, no summary.
@@ -871,11 +871,11 @@ async function step(word){
  $('jstep').textContent=J.mem?'':(J.steps.length+1)+' / 4';
  let got=null,P=[];
  if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';
-  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){{const ls=J.steps.map(s=>s.link&&s.link.id),went=new Set(ls.filter(Boolean));P=ls.length&&ls[ls.length-1]?[]:pastFor(word).filter(x=>!went.has(x.id))}/* not in every step, and never the same old journey twice */req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(x=>({days:x.days,start:x.start,picks:x.picks,felt:x.felt}));req.passed=passed()}J.link=null;
+  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){P=pastFor(word);req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(x=>({days:x.days,start:x.start,picks:x.picks,felt:x.felt}));req.passed=passed()}J.link=null;
   const t0=performance.now();got=await askAI(req,9000);
   if(J!==mine||J.center!==word)return;
   J.x=(J.x||[]).concat([{n:J.steps.length+1,sent:{center:req.center,steps:req.steps.length,shown:req.shown.length},ok:!!(got&&got.options&&got.options.length>=3),ms:Math.round(performance.now()-t0),listen:got&&got.listen||'',got:got&&got.options?got.options.map(o=>o.t+':'+o.k):[]}])}
- if(J.mem&&got&&got.options&&got.options.length>=3){const l=got.options.find(o=>o.from&&P[o.from-1]);if(l)J.link={w:l.t,id:P[l.from-1].id};got.options=shuf(got.options);DS.log('j_mem',{past:P.length,link:l?1:0,n:got.options.length})}
+ if(J.mem&&got&&got.options&&got.options.length>=3){const l=got.options.find(o=>o.from&&P[o.from-1]);if(l)J.link={w:l.t,id:P[l.from-1].id};got.options=shuf(got.options);DS.log('j_mem',{past:P.length,link:l?1:0})}
  if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';$('jmsg').textContent=got.listen||''}
  else if(!LX[word]&&!REV[word]&&J.steps.length===0){J.src='local';J.listen='';J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
  else{J.src='local';J.listen='';J.opts=neighbours(word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
