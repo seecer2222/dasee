@@ -847,8 +847,20 @@ function ringC(){const m=m0();return{x:innerWidth/2,y:innerHeight/2-.06*m,m}}
 function layout(){const c=ringC();JC.style.left=c.x+'px';JC.style.top=c.y+'px';
  const rr=Math.min(c.m*.43,190);[...JO.children].forEach((b,i,arr)=>{const a=-Math.PI/2+i*2*Math.PI/arr.length;b.style.left=Math.max(64,Math.min(innerWidth-64,c.x+rr*Math.cos(a)))+'px';b.style.top=(c.y+rr*Math.sin(a))+'px'})}
 addEventListener('resize',()=>J&&layout());
+// ---------- the journey that remembers (only the owner for now) ----------
+// It brings what may be related and lets the AI decide. Nothing related: nothing is used. No screen, no summary.
+const MEMO=()=>{try{return !!(window.DS&&DS.isOwner())}catch(_){return false}};
+function pastFor(word){try{
+ const now=Date.now(),W=t=>String(t||'').replace(/[^\u05d0-\u05eaa-z ]/gi,' ').split(/\s+/).filter(x=>x.length>2),me=new Set(W(J.start).concat(W(word),...J.steps.map(s=>W(s.pick))));
+ const all=JSON.parse(localStorage.getItem('dase_journeys')||'[]').filter(x=>x&&x.id!==J.id&&!x.private&&(x.steps||[]).filter(s=>s.pick).length>1&&(!x.kind||x.game==='bubbles'||x.game==='tiles')&&now-(x.ts||0)<120*864e5).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ const near=x=>W(x.kind?'':x.start).concat(...x.steps.map(s=>W(s.pick))).filter(w=>me.has(w)).length;
+ const pick=all.slice(0,10),more=all.slice(10).map(x=>[near(x),x]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1]);
+ return pick.concat(more).map(x=>({id:x.id,days:Math.round((now-(x.ts||now))/864e5),start:x.kind?'':String(x.start||'').slice(0,80),picks:x.steps.map(s=>s.pick).filter(Boolean).slice(-8),felt:x.accurate||''}))}catch(_){return[]}}
+function passed(){try{ // offered at least twice in earlier journeys and never taken
+ const n={},took=new Set();JSON.parse(localStorage.getItem('dase_journeys')||'[]').filter(x=>x&&!x.kind&&x.id!==J.id).slice(-40).forEach(x=>(x.steps||[]).forEach(s=>{took.add(s.pick);(s.options||[]).forEach(o=>n[o]=(n[o]||0)+1)}));
+ return Object.keys(n).filter(o=>n[o]>1&&!took.has(o)).slice(-20)}catch(_){return[]}}
 function startJourney(word){
- J={id:DS.uid(),ts:Date.now(),start:word,at:new Date().toString(),steps:[],breaks:0,kinds:{},shownAll:[]};DS.log('j_start',{known:(LX[word]||REV[word])?1:0});
+ J={id:DS.uid(),ts:Date.now(),start:word,at:new Date().toString(),steps:[],breaks:0,kinds:{},shownAll:[]};if(MEMO())J.mem=1;DS.log('j_start',{known:(LX[word]||REV[word])?1:0});
  if(PENDING){J.open=PENDING;const po=PENDING.options[PENDING.pick];if(po&&po.k)J.kinds[word]=po.k;PENDING=null}OPEN=null;
  document.body.classList.add('inj');F.blur();hideNeed();$('sugs').innerHTML='';
  step(word);
@@ -856,32 +868,34 @@ function startJourney(word){
 async function step(word){
  J.center=word;JC.style.fontSize='';JC.textContent=word;JC.classList.remove('pop');void JC.offsetWidth;JC.classList.add('pop');
  const used=[J.start,...J.steps.map(s=>s.pick)],mine=J;
- $('jstep').textContent=(J.steps.length+1)+' / 4';
- let got=null;
+ $('jstep').textContent=J.mem?'':(J.steps.length+1)+' / 4';
+ let got=null,P=[];
  if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';
-  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};
+  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){P=pastFor(word);req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(x=>({days:x.days,start:x.start,picks:x.picks,felt:x.felt}));req.passed=passed()}J.link=null;
   const t0=performance.now();got=await askAI(req,9000);
   if(J!==mine||J.center!==word)return;
   J.x=(J.x||[]).concat([{n:J.steps.length+1,sent:{center:req.center,steps:req.steps.length,shown:req.shown.length},ok:!!(got&&got.options&&got.options.length>=3),ms:Math.round(performance.now()-t0),listen:got&&got.listen||'',got:got&&got.options?got.options.map(o=>o.t+':'+o.k):[]}])}
+ if(J.mem&&got&&got.options&&got.options.length>=3){const l=got.options.find(o=>o.from&&P[o.from-1]);if(l)J.link={w:l.t,id:P[l.from-1].id};got.options=shuf(got.options);DS.log('j_mem',{past:P.length,link:l?1:0})}
  if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';$('jmsg').textContent=got.listen||''}
  else if(!LX[word]&&!REV[word]&&J.steps.length===0){J.src='local';J.listen='';J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
  else{J.src='local';J.listen='';J.opts=neighbours(word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
- J.shownAll=J.shownAll.concat(J.opts).slice(-40);
+ J.shownAll=J.shownAll.concat(J.opts).slice(J.mem?-80:-40);
  JO.innerHTML=J.opts.map((w,i)=>`<button data-o="${i}" style="animation-delay:${.15+i*.12}s">${esc(w)}</button>`).join('');
  layout();J.shown=performance.now()+150+J.opts.length*120;
  saveJ();
 }
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 JO.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||!J)return;const w=J.opts[+b.dataset.o];
- J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:typeOf(w),val:valOf(w)});
+ J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:typeOf(w),val:valOf(w),...(J.link?{link:J.link,linked:J.link.w===w?1:0}:{}),...(J.mem?{kd:J.kinds[w]||''}:{})});
  {const st=J.steps[J.steps.length-1];DS.log('j_step',{n:J.steps.length,ms:st.ms,type:st.type,val:st.val,src:st.src,at:J.opts.indexOf(st.pick)})}
  KI=1;TT=.5;pluck(false);vib(8);tgt.P=Math.min(1,tgt.P+.03);
- if(J.steps.length>=4)finish();else step(w)});
+ if(J.steps.length>=4&&!J.mem)finish();else step(w)});
 $('jbreak').onclick=()=>{if(!J)return;J.breaks++;DS.log('j_break',{n:J.steps.length});const keys=Object.keys(LX).filter(x=>x!=='מה בא לי');step(keys[Math.random()*keys.length|0]);bell()};
 $('jend').onclick=()=>{if(J&&J.steps.length)finish();else endJourney()};
 function notice(){
  const st=J.steps,nF=st.filter(s=>s.type==='f').length,nL=st.length-nF;
  let a=nF>=nL+2?'נטית פנימה: בחרת יותר תחושות מאשר דברים מהעולם.':nL>=nF+2?'נטית החוצה: בחרת יותר דברים מהעולם מאשר תחושות.':'נעת הלוך ושוב בין העולם לבין מה שקורה בפנים.';
+ if(J.mem){const nP=st.filter(s=>s.kd==='p').length;if(nP>nF&&nP>st.length-nF-nP)a='רוב הדרך הלכת אחרי משפטים שפותחים כיוון.'}
  const ms=st.map(s=>s.ms),srt=ms.slice().sort((x,y)=>x-y),med=srt[Math.floor(srt.length/2)]||1;
  const mx=ms.indexOf(Math.max(...ms)),mn=ms.indexOf(Math.min(...ms));
  let b='';
@@ -892,16 +906,16 @@ function notice(){
  return a+(b?' '+b:'');
 }
 function finish(){
- J.notice=notice();JO.innerHTML='';JC.style.fontSize='19px';JC.textContent=J.steps.map(s=>s.pick).join(' · ');
+ J.notice=notice();JO.innerHTML='';JC.style.fontSize='19px';JC.textContent=(J.mem&&J.steps.length>5?J.steps.slice(-4):J.steps).map(s=>s.pick).join(' · ');
  $('jstep').textContent='';$('jmsg').textContent='';
  $('jend').hidden=true;$('jbreak').hidden=true;
  $('jsum').hidden=false;$('jnote').textContent='שמתי לב ש'+J.notice.replace(/^./,c=>c);
  bloom();
  if((window.DASE_CFG||{}).ai){const mine=J,st=J.steps,ms=st.map(s=>s.ms),srt=ms.slice().sort((a,b)=>a-b);
   const fi=ms.indexOf(Math.min(...ms)),sl=ms.indexOf(Math.max(...ms));
-  const facts={feelings:st.filter(s=>s.type==='f').length,things:st.filter(s=>s.type!=='f').length,fastest:{pick:st[fi].pick,ms:ms[fi]},slowest:{pick:st[sl].pick,ms:ms[sl]},median_ms:srt[Math.floor(srt.length/2)],breaks:J.breaks};
+  const facts={feelings:st.filter(s=>s.type==='f').length,things:st.filter(s=>s.type!=='f').length,fastest:{pick:st[fi].pick,ms:ms[fi]},slowest:{pick:st[sl].pick,ms:ms[sl]},median_ms:srt[Math.floor(srt.length/2)],breaks:J.breaks};if(J.mem){facts.openings=st.filter(s=>s.kd==='p').length;facts.things=st.length-facts.feelings-facts.openings}
   $('jnote').style.opacity=.6;
-  askAI({phase:'end',word:J.start,steps:st.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),facts},12000).then(r=>{$('jnote').style.opacity='';if(J!==mine||!r||!r.observe)return;J.notice=r.observe+(r.q?'\n'+r.q:'');J.aiNotice=1;J.aiEnd={observe:r.observe,q:r.q||''};saveJ();$('jnote').textContent=J.notice})}
+  askAI({phase:'end',...(J.mem?{mem:1}:{}),word:J.start,steps:st.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),facts},12000).then(r=>{$('jnote').style.opacity='';if(J!==mine||!r||!r.observe)return;J.notice=r.observe+(r.q?'\n'+r.q:'');J.aiNotice=1;J.aiEnd={observe:r.observe,q:r.q||''};saveJ();$('jnote').textContent=J.notice})}
 }
 $('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b){J.accurate=b.dataset.acc;saveJ();DS.log('j_acc',{a:b.dataset.acc});window.Glow&&Glow.add('s',2,'מסע שהסתיים','journey');$('jacc').hidden=true;$('jinv').hidden=false;leadEnd()}
  if(e.target.closest('#jno'))endJourney();

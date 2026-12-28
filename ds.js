@@ -72,7 +72,9 @@
       dna: uniq((A.dna || []).concat(B.dna || []), x => JSON.stringify(x)),
     };
   }
-  function mergeJourneys(A, B) { return uniq((A || []).concat(B || []), j => j.id || JSON.stringify(j)).sort((x, y) => (x.ts || 0) - (y.ts || 0)).slice(-200); }
+  function mergeJourneys(A, B) { // the same journey on two devices: the fuller copy stays, whichever side it is on
+    const n = j => (j.steps || []).length * 10 + (j.accurate != null ? 2 : 0) + (j.aiEnd ? 1 : 0), best = {}, all = (A || []).concat(B || []); all.forEach(j => { if (j && j.id && (!best[j.id] || n(j) > n(best[j.id]))) best[j.id] = j; });
+    return uniq(all.map(j => (j && j.id && best[j.id]) || j), j => j.id || JSON.stringify(j)).sort((x, y) => (x.ts || 0) - (y.ts || 0)).slice(-200); }
   function mergeNbz(A, B) {
     if (!A) return B; if (!B) return A;
     const pa = A.perm || {}, pb = B.perm || {};
