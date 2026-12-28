@@ -985,7 +985,7 @@ const KN={fact:'עובדה',pattern:'דפוס',tension:'מתח',loop:'לולאה
 const ORI={explicit:'אמרת במפורש',observed:'נצפה',inferred:'הוסק'};
 const SRC={chat:'משיחות',memory:'מהזיכרון',mail:'מהמייל',drive:'מהדרייב',other:'ממקור אחר'};
 const CF=['ניחוש','סביר','בטוח'];
-$('mapply').onclick=()=>{const m=$('mmsg');let j;
+$('mapply').onclick=()=>{const m=$('mmsg');let j;{const q=window.Bring&&Bring.read($('mback').value);if(q&&Bring.kind(q)==='index'){const t=$('mback').value;$('mback').value='';Bring.open(t);return}}
  try{j=JSON.parse(cleanJSON($('mback').value))}catch(_){if(/C-\d{4}-1\b/.test($('mback').value)){DS.log('m_apply',{ok:0,why:'step1'});m.textContent='זו התשובה לשלב 1. היא נשארת אצל הבינה, לא כאן. עכשיו שלח לה את הודעה 2, ואת התשובה לה הדבק כאן.';return}DS.log('m_apply',{ok:0,why:'format',len:$('mback').value.length});m.textContent='לא מצאתי כאן תשובה בפורמט הנכון. נסה להדביק את כל התשובה.';return}
  const n=normalize(j);
  const cur=consult();let idIss='';
@@ -1620,18 +1620,19 @@ $('jlx').onclick=()=>$('jl').classList.remove('on');
 $('jlraw').onclick=()=>{raw=!raw;$('jlraw').textContent=raw?'במילים':'כמו שהוא נשלח';openLog()};
 window.DASE_LOGVIEW=openLog;
 // one way to every screen: the side menu, and links from the games (#open=mirror)
-const ALL=['worlds','mirror','nbz','gate','panel','dock','acct','fb','jl','tlask','creator','here','jour','rball','rmix'];
+const ALL=['worlds','mirror','nbz','gate','panel','dock','acct','fb','jl','tlask','creator','here','jour','rball','rmix','bring'];
 window.daseOpen=async k=>{ALL.forEach(i=>{const e=$(i);e&&e.classList.remove('on')});
- if(k==='mirror')window.openMirror();else if(k==='nbz')$('tagn').click();else if(k==='jl')openLog();else if(k==='acct')$('acctb').click();else if(k==='fb')$('fbb').click();
+ if(k==='mirror')window.openMirror();else if(k==='nbz')$('tagn').click();else if(k==='bring'){window.Bring&&Bring.open()}else if(k==='jl')openLog();else if(k==='acct')$('acctb').click();else if(k==='fb')$('fbb').click();
  else if(k==='here'){if(!DS.isOwner())return;if(!window.Here)await new Promise(y=>{const c=document.createElement('script');c.src='here.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Here)Here.open()}
  else if(k==='ball'){if(!DS.isOwner())return;await new Promise(y=>setTimeout(y,60));if(!window.Ball)await new Promise(y=>{const c=document.createElement('script');c.src='ball.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Ball)Ball.open()}
  else if(k==='mix'){if(!DS.isOwner())return;await new Promise(y=>setTimeout(y,60));if(!window.Mixer)await new Promise(y=>{const c=document.createElement('script');c.src='mixer.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Mixer)Mixer.open()}
  else if(k==='jour'){if(!DS.isOwner())return;if(!window.Journal)await new Promise(y=>{const c=document.createElement('script');c.src='journal.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Journal)Journal.open()}
  else if(k==='creator'){if(!DS.isOwner())return;if(!window.Creator)await new Promise(y=>{const c=document.createElement('script');c.src='creator.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Creator)Creator.open();else{$('acctb').click();$('amsg')&&($('amsg').textContent='חדר היוצר לא נטען. בדוק את החיבור.')}}};
-{const h=(location.hash.match(/^#open=(mirror|nbz|jl|acct|fb|creator|here|jour|ball|mix)$/)||[])[1];if(h){history.replaceState(null,'',location.pathname);if(!$('invite').classList.contains('on'))setTimeout(()=>window.daseOpen(h),500)}}
+{const h=(location.hash.match(/^#open=(mirror|nbz|jl|acct|fb|creator|here|jour|ball|mix|bring)$/)||[])[1];if(h){history.replaceState(null,'',location.pathname);if(!$('invite').classList.contains('on'))setTimeout(()=>window.daseOpen(h),500)}}
 })();
 </script>
 <script src="map.js"></script>
+<script src="bring.js"></script>
 <script src="pulse.js"></script>
 
 </body>

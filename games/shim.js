@@ -140,8 +140,7 @@
     var j = rd('dase_journeys', []), now = Date.now(), recent = {}, old = [];
     j.forEach(function (x) { var age = now - (x.ts || 0); (x.steps || []).forEach(function (s) { if (!s.pick) return; if (age < 2 * 864e5) recent[s.pick] = 1; else if (age < 30 * 864e5) old.push(s.pick); }); });
     old = old.filter(function (w) { return !recent[w]; });
-    if (old.length && out.length >= n) out.pop();
-    if (old.length) add(old[Math.floor(Math.random() * old.length)], 'זיכרון');
+    if (old.length && !out.length) add(old[Math.floor(Math.random() * old.length)], 'זיכרון');
     return out;
   }
 
