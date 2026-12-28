@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   const LS = G.localStorage;
-  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync', codes: 'dase_codes_sync', journal: 'dase_journal', ball: 'dase_ball_sync' };
+  const KEYS = { ring: 'dase_ring_v2', journeys: 'dase_journeys', profile: 'dase_profile_v1', nbz: 'dase_nbz_v1', glow: 'dase_glow_sync', know: 'dase_know_sync', codes: 'dase_codes_sync', journal: 'dase_journal', ball: 'dase_ball_sync', learn: 'dase_learn_sync' };
   const SYNCED = new Set(Object.values(KEYS));
   const LOCAL_RING = ['VOL', 'TONE', 'AIR', 'P', 'live', 'hap', '_near', 'Q'];
   const look = r => { if (!r) return null; const o = Object.assign({}, r); LOCAL_RING.forEach(k => delete o[k]); return o; };
@@ -73,7 +73,7 @@
     };
   }
   function mergeJourneys(A, B) { // the same journey on two devices: the fuller copy stays, whichever side it is on
-    const n = j => (j.steps || []).length * 10 + (j.accurate != null ? 2 : 0) + (j.aiEnd ? 1 : 0), best = {}, all = (A || []).concat(B || []); all.forEach(j => { if (j && j.id && (!best[j.id] || n(j) > n(best[j.id]))) best[j.id] = j; });
+    const n = j => (j.steps || []).length * 10 + (j.accurate != null ? 2 : 0) + (j.aiEnd ? 1 : 0) + (j.got != null ? 2 : 0) + (j.after ? (j.after.a ? 3 : 2) : 0), best = {}, all = (A || []).concat(B || []); all.forEach(j => { if (j && j.id && (!best[j.id] || n(j) > n(best[j.id]))) best[j.id] = j; });
     return uniq(all.map(j => (j && j.id && best[j.id]) || j), j => j.id || JSON.stringify(j)).sort((x, y) => (x.ts || 0) - (y.ts || 0)).slice(-200); }
   function mergeNbz(A, B) {
     if (!A) return B; if (!B) return A;
@@ -128,10 +128,11 @@
     out.docs.codes = mergeCodes(ld.codes, rdc.codes);
     out.docs.journal = mergeJournal(ld.journal, rdc.journal);
     out.docs.ball = mergeBall(ld.ball, rdc.ball);
+    out.docs.learn = ((rdc.learn || {}).t || 0) > ((ld.learn || {}).t || 0) ? rdc.learn : (ld.learn || null); // which abilities are switched off: the last word wins
     return out;
   }
   function localSnap() {
-    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null), codes: rd(KEYS.codes, null), journal: rd(KEYS.journal, null), ball: rd(KEYS.ball, null) } };
+    return { v: 1, dev, at: now(), meta: meta(), docs: { ring: look(rd(KEYS.ring, null)), journeys: rd(KEYS.journeys, []), profile: rd(KEYS.profile, null), nbz: rd(KEYS.nbz, null), glow: rd(KEYS.glow, null), know: rd(KEYS.know, null), codes: rd(KEYS.codes, null), journal: rd(KEYS.journal, null), ball: rd(KEYS.ball, null), learn: rd(KEYS.learn, null) } };
   }
   function applySnap(m) { // raw writes, keep stamps as they are
     const before = JSON.stringify(localSnap().docs);
@@ -144,6 +145,7 @@
     if (m.docs.codes) wr(KEYS.codes, m.docs.codes);
     if (m.docs.journal) wr(KEYS.journal, m.docs.journal);
     if (m.docs.ball) wr(KEYS.ball, m.docs.ball);
+    if (m.docs.learn) wr(KEYS.learn, m.docs.learn);
     wr('dase_meta', m.meta);
     try { G.Know && G.Know.refresh(); } catch (_) {}
     return before !== JSON.stringify(localSnap().docs);
@@ -301,6 +303,7 @@
         pushed = true; if (up && up.id) seen[up.id] = null;
       }
       await syncLog((list.files || []).find(f => f.name === 'log-' + dev + '.json'));
+      try { await syncGames(list.files || []); } catch (err) { gamesAt = now(); wr('dase_games_sent', Object.assign(rd('dase_games_sent', {}), { err: String(err && err.message).slice(0, 40) })); log('games_err', { k: String(err && err.message).slice(0, 40) }); } // never stops the sync itself
       dirty = false; lastPull = now(); st.last = now(); wr('dase_last_sync', st.last); st.devices = new Set(files.map(f => f.name).concat('device-' + dev + '.json')).size;
       if (changed || opts.interactive) log('sync', { got: changed ? 1 : 0, devices: st.devices, manual: opts.interactive ? 1 : 0 });
       say(changed ? 'סונכרן. הגיע מידע ממכשיר אחר.' : (opts.quiet ? '' : 'סונכרן.'));
@@ -335,6 +338,34 @@
     }
     log('ledger', { rid, chars: block.length });
     return { name, id };
+  }
+  // ---------- every touch in the games, to the person's own Drive (0.2.26, only the owner) ----------
+  // The browser keeps 80 records and drops the oldest. Here they are added to one file a month and never removed.
+  // Never: the private area, "what is not for sale", and what was written to or by an AI. Only the three kinds named here go out.
+  const RAWK = ['bubbles_session', 'bubbles_v12', 'surface'], rawId = r => r.kind + '|' + r.id;
+  const mayGo = r => { const d = (r && r.data) || {}, s = d.session || {}, v = d.v12 || {}; return !!r && !!r.id && RAWK.indexOf(r.kind) >= 0 && (r.game === 'bubbles' || r.game === 'tiles') && !d.private && !s.private && s.privacy_scope !== 'local_only' && ((v.session || {}).privacy_scope) !== 'local_only'; };
+  let gamesAt = 0, gamesLen = -1;
+  async function syncGames(list) {
+    if (!isOwner() || (rd('dase_learn_sync', {}).off || {}).save || now() - gamesAt < 60000) return;
+    const raw = LS.getItem('dase_games_raw') || ''; if (raw.length === gamesLen) return; gamesAt = now();
+    const all = rd('dase_games_raw', []).filter(mayGo), was = rd('dase_games_sent', {}), ids = was.ids || {}, todo = all.filter(r => ids[rawId(r)] !== r.t), ready = todo.filter(r => now() - r.t > 20000), by = {};
+    ready.forEach(r => { const m = new Date(r.t).toISOString().slice(0, 7); (by[m] || (by[m] = [])).push(r); });
+    const e = enc(), fid = await ensureFolder(); let sent = 0;
+    for (const m of Object.keys(by).sort()) {
+      const name = 'games-' + dev + '-' + m + '.json';
+      let f = list.find(x => x.name === name); // asked for by name before a new file is made, so there is never a second one
+      if (!f) f = ((await (await api(API + '/files?q=' + q("name='" + name + "' and '" + fid + "' in parents and trashed=false") + '&fields=files(id,name)')).json()).files || [])[0];
+      let old = []; if (f) { let o = await (await api(API + '/files/' + f.id + '?alt=media')).json(); if (o.enc) o = await open(o, e.code); if (!Array.isArray(o.records)) throw new Error('games file'); old = o.records; } // unreadable: stop, never write over it
+      const map = new Map(old.map(r => [rawId(r), r])); by[m].forEach(r => { const o = map.get(rawId(r)); if (!o || (r.t || 0) >= (o.t || 0)) map.set(rawId(r), r); });
+      const doc = { v: 1, dev, month: m, at: now(), records: [...map.values()].sort((a, b) => (a.t || 0) - (b.t || 0)) }, body = JSON.stringify(e.on && e.code ? await seal(doc, e.code) : doc);
+      const up = await upload(name, body, 'application/json', f && f.id), id = (up && up.id) || (f && f.id);
+      const got = await (await api(API + '/files/' + id + '?fields=size')).json(); if (+got.size !== new TextEncoder().encode(body).length) throw new Error('games size'); // it arrived whole, only then it counts as kept
+      by[m].forEach(r => { ids[rawId(r)] = r.t; }); sent += by[m].length;
+    }
+    const keep = {}; all.forEach(r => { const k = rawId(r); if (ids[k]) keep[k] = ids[k]; });
+    if (sent || was.err) wr('dase_games_sent', { ids: keep, last: sent ? now() : was.last || 0 });
+    if (sent) log('games_up', { n: sent });
+    if (todo.length === ready.length) gamesLen = raw.length;
   }
   async function syncLog(existing) {
     const share = consent() === true, own = isOwner();
