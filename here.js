@@ -19,8 +19,8 @@
     var put = function (t, from, c) { t = str(t, 110); if (t.length < 2 || seen[t] || HARD.test(t) || INTIMATE.test(t)) return; seen[t] = 1; out.push({ t: t, from: from, c: c }); };
     mem().kept.slice(0, 5).forEach(function (x) { put(x.t, 'שמרת כאן', 'kept'); });
     var js = rd('dase_journeys', []); js = (Array.isArray(js) ? js : []).filter(function (j) { return j && j.game !== 'values' && Array.isArray(j.steps); }).slice(-7).reverse();
-    js.forEach(function (j) { j.steps.slice(-4).forEach(function (s) { put(s && s.pick, 'בחרת במשחק', 'took'); }); });
-    js.forEach(function (j) { j.steps.forEach(function (s) { if (!s || !Array.isArray(s.options) || !(s.ms >= 6000)) return; s.options.filter(function (o) { return typeof o === 'string' && o !== s.pick; }).slice(0, 2).forEach(function (o) { put(o, 'היה מולך כשהתעכבת, ולא לקחת', 'left'); }); }); });
+    js.forEach(function (j) { j.steps.slice(-4).forEach(function (s) { ((s && s.picks) || [s && s.pick]).forEach(function (w) { put(w, 'בחרת במשחק', 'took'); }); }); });
+    js.forEach(function (j) { j.steps.forEach(function (s) { if (!s || !Array.isArray(s.options) || !(s.ms >= 6000)) return; s.options.filter(function (o) { return typeof o === 'string' && o !== s.pick && (s.picks || []).indexOf(o) < 0; }).slice(0, 2).forEach(function (o) { put(o, 'היה מולך כשהתעכבת, ולא לקחת', 'left'); }); }); });
     var fin = function (l) { var lim = { kept: 5, map: 12, took: 14, left: 8, no: 6 }, c = {}; return l.filter(function (x) { c[x.c] = (c[x.c] || 0) + 1; return c[x.c] <= lim[x.c]; }).map(function (x, i) { x.i = i + 1; return x; }); };
     if (!ok || !window.Know) return Promise.resolve({ list: fin(out), map: 0 });
     return Know.refresh().catch(function () {}).then(function () { return Know.cards(function (c) { return !c.sensitive && !c.intimate && c.about === 'me' && c.kind !== 'fact' && /^(known|fixed|wrong)$/.test(c.state); }); }).then(function (l) {

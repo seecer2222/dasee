@@ -130,6 +130,9 @@ body.inj .stage{display:none}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-50%) scale(.85)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 #jopts button{position:fixed;transform:translate(-50%,-50%);pointer-events:auto;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);border-radius:22px;padding:8px 15px;min-height:44px;font-size:17px;opacity:0;animation:in .7s forwards}
 .jbar{position:fixed;inset-inline:0;bottom:calc(10vh + 16px);display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:auto;padding:0 18px;text-align:center}
+#jopts button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#jopts button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 0 18px color-mix(in srgb,var(--ink) 35%,transparent)}
+#jcenter{white-space:pre-line}.jrow[hidden]{display:none}
 #jmsg{color:var(--mut);min-height:22px}
 #jstep{font-size:13px;color:var(--mut)}
 .jrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -160,7 +163,8 @@ body.inj .stage{display:none}
  <div id="jopts"></div>
  <div class="jbar">
   <div id="jmsg"></div>
-  <div class="jrow"><button id="jbreak">שבור את השרשרת</button><button id="jend">מספיק לעכשיו</button></div>
+  <div class="jrow" id="jdir" hidden role="group" aria-label="מה לעשות עם מה שסימנת"><button data-dir="exact">לדייק</button><button data-dir="new">כיוון חדש</button><button data-dir="auto">דאסי תחליט</button></div>
+  <div class="jrow" id="jnorm"><button id="jbreak">שבור את השרשרת</button><button id="jend">מספיק לעכשיו</button></div>
   <div id="jstep"></div>
   <div id="jsum" hidden>
    <div id="jthread"></div>
@@ -869,7 +873,7 @@ function pastFor(word){try{
  const pick=all.slice(0,10),more=all.slice(10).map(x=>[near(x),x]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1]);
  return pick.concat(more).map(x=>({id:x.id,days:Math.round((now-(x.ts||now))/864e5),start:x.kind?'':String(x.start||'').slice(0,80),picks:x.steps.map(s=>s.pick).filter(Boolean).slice(-8),felt:x.accurate||(x.got==='no'?'':x.got)||''}))}catch(_){return[]}}
 function passed(){try{ // offered at least twice in earlier journeys and never taken
- const n={},took=new Set();JSON.parse(localStorage.getItem('dase_journeys')||'[]').filter(x=>x&&!x.kind&&x.id!==J.id).slice(-40).forEach(x=>(x.steps||[]).forEach(s=>{took.add(s.pick);(s.options||[]).forEach(o=>n[o]=(n[o]||0)+1)}));
+ const n={},took=new Set();JSON.parse(localStorage.getItem('dase_journeys')||'[]').filter(x=>x&&!x.kind&&x.id!==J.id).slice(-40).forEach(x=>(x.steps||[]).forEach(s=>{(s.picks||[s.pick]).forEach(x=>took.add(x));(s.options||[]).forEach(o=>n[o]=(n[o]||0)+1)}));
  return Object.keys(n).filter(o=>n[o]>1&&!took.has(o)).slice(-20)}catch(_){return[]}}
 function startJourney(word){
  J={id:DS.uid(),ts:Date.now(),start:word,at:new Date().toString(),steps:[],breaks:0,kinds:{},shownAll:[]};if(MEMO())J.mem=1;DS.log('j_start',{known:(LX[word]||REV[word])?1:0});
@@ -878,21 +882,23 @@ function startJourney(word){
  step(word);
 }
 async function step(word){
- J.center=word;JC.style.fontSize=J.mem&&word.length>26?'19px':'';JC.textContent=word;JC.classList.remove('pop');void JC.offsetWidth;JC.classList.add('pop');
+ MK.clear();const M=J.mem?J.steps[J.steps.length-1]:null,mu=M&&M.picks&&M.pick===word?M:null; // several words were marked together: the next six are built from all of them
+ J.center=word;JC.style.fontSize=mu&&mu.picks.length>1?'17px':J.mem&&word.length>26?'19px':'';JC.textContent=mu?mu.picks.join('\n'):word;JC.classList.remove('pop');void JC.offsetWidth;JC.classList.add('pop');
  const used=[J.start,...J.steps.map(s=>s.pick)],mine=J;
  $('jstep').textContent=J.mem?'':(J.steps.length+1)+' / 4';
  let got=null,P=[];
  if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';HV.take();
-  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){{const ls=J.steps.map(s=>s.link&&s.link.id),went=new Set(ls.filter(Boolean));P=(ls.length&&ls[ls.length-1])||(window.Learn&&!Learn.on('past'))?[]:pastFor(word).filter(x=>!went.has(x.id))}/* not in every step, and never the same old journey twice */req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(x=>({days:x.days,start:x.start,picks:x.picks,felt:x.felt}));req.passed=passed();if(J.talk)req.talk=talkOut()}J.link=null;
+  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){{const ls=J.steps.map(s=>s.link&&s.link.id),went=new Set(ls.filter(Boolean));P=(ls.length&&ls[ls.length-1])||(window.Learn&&!Learn.on('past'))?[]:pastFor(word).filter(x=>!went.has(x.id))}/* not in every step, and never the same old journey twice */req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(x=>({days:x.days,start:x.start,picks:x.picks,felt:x.felt}));req.passed=passed();if(J.talk)req.talk=talkOut();if(mu)req.multi={picks:mu.picks,mode:mu.mode}}J.link=null;
   const t0=performance.now();got=await askAI(req,9000);
   if(J!==mine||J.center!==word)return;
   J.x=(J.x||[]).concat([{n:J.steps.length+1,sent:{center:req.center,steps:req.steps.length,shown:req.shown.length},ok:!!(got&&got.options&&got.options.length>=3),ms:Math.round(performance.now()-t0),listen:got&&got.listen||'',got:got&&got.options?got.options.map(o=>o.t+':'+o.k):[]}])}
  if(J.mem&&got&&got.options&&got.options.length>=3){const l=got.options.find(o=>o.from&&P[o.from-1]);if(l)J.link={w:l.t,id:P[l.from-1].id};got.options=shuf(got.options);DS.log('j_mem',{past:P.length,link:l?1:0,n:got.options.length})}
- if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';$('jmsg').textContent=got.listen||''}
+ if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';let say=J.listen;if(mu){mu.did=got.did||'';if(mu.mode==='auto'&&mu.did)say=(mu.did==='exact'?'בחרתי לדייק. ':'בחרתי כיוון חדש. ')+say}$('jmsg').textContent=say}
  else if(!LX[word]&&!REV[word]&&J.steps.length===0){J.src='local';J.listen='';J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
- else{J.src='local';J.listen='';J.opts=neighbours(word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
+ else{J.src='local';J.listen='';J.opts=neighbours(mu?mu.picks[mu.picks.length-1]:word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
  J.shownAll=J.shownAll.concat(J.opts).slice(J.mem?-80:-40);
  JO.innerHTML=J.opts.map((w,i)=>`<button data-o="${i}" style="animation-delay:${.15+i*.12}s">${esc(w)}</button>`).join('');
+ if(J.mem&&!localStorage.getItem('dase_marked'))$('jstep').textContent='לחיצה ארוכה מסמנת כמה מילים יחד';
  layout();J.shown=performance.now()+150+J.opts.length*120;
  if(J.mem&&window.Learn)Learn.seal(J);
  saveJ();
@@ -901,11 +907,26 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 // where the hand or the finger waited without picking: [place on the screen, how many ms]. Kept with the step, never shown (0.2.28)
 const HV={on:1,l:[],i:-1,t:0,start(b){this.end();this.i=+b.dataset.o;this.t=performance.now()},end(){if(this.i>=0){const d=Math.round(performance.now()-this.t);if(d>=150&&this.l.length<60)this.l.push([this.i+1,d]);this.i=-1}},take(){this.end();const l=this.l;this.l=[];return l}};
 JO.addEventListener('pointerover',e=>{const b=e.target.closest('[data-o]');if(b&&+b.dataset.o!==HV.i)HV.start(b)});JO.addEventListener('pointerout',e=>{const b=e.target.closest('[data-o]');if(b&&!b.contains(e.relatedTarget))HV.end()});JO.addEventListener('pointercancel',()=>HV.end());
-JO.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||!J)return;const w=J.opts[+b.dataset.o];
- J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:typeOf(w),val:valOf(w),...(J.link?{link:J.link,linked:J.link.w===w?1:0}:{}),...(J.mem?{kd:J.kinds[w]||''}:{}),...(J.mem&&window.Learn?Learn.pull(J):{}),...(J.mem&&HV.on?{hv:HV.take()}:{})});
- {const st=J.steps[J.steps.length-1];DS.log('j_step',{n:J.steps.length,ms:st.ms,type:st.type,val:st.val,src:st.src,at:J.opts.indexOf(st.pick)})}
+// ---------- a long press marks a word, then a tap adds more, up to three (0.2.29, only the owner) ----------
+// What for: 'exact' = closer to what they share, 'new' = away from what they cover, 'auto' = she decides from the way so far and says which it was.
+// Kept with the step: picks (in the order marked), mode, did (what was really done), mk.seq = every mark and unmark [ms since the words appeared, place, on].
+const MK={l:[],seq:[],t:0,b:null,x:0,y:0,eat:0,
+ clear(){clearTimeout(this.t);this.l=[];this.seq=[];this.b=null;this.eat=0;$('jdir').hidden=true;$('jnorm').hidden=false;$('jstep').textContent=''},
+ flip(i){const at=this.l.indexOf(i);if(at<0&&this.l.length>=3){$('jstep').textContent='שלוש זה הכי הרבה. נגיעה במילה מסומנת מורידה אותה';vib(20);return}
+  if(at<0)this.l.push(i);else this.l.splice(at,1);this.seq.push([Math.max(0,Math.round(performance.now()-J.shown)),i+1,at<0?1:0]);vib(at<0?14:6);
+  const b=JO.children[i];if(b)b.setAttribute('aria-pressed',at<0);const n=this.l.length;$('jdir').hidden=!n;$('jnorm').hidden=!!n;$('jstep').textContent=n?'אפשר לסמן עד שלוש':''},
+ down(e){clearTimeout(this.t);this.eat=0;const b=e.target.closest('[data-o]');if(!b||!J||!J.mem||this.l.length||e.button)return;this.b=b;this.x=e.clientX;this.y=e.clientY;this.t=setTimeout(()=>{if(this.b===b&&J&&b.isConnected){this.eat=1;this.flip(+b.dataset.o)}},450)},
+ stop(){clearTimeout(this.t);this.b=null}};
+JO.addEventListener('pointerdown',e=>MK.down(e));JO.addEventListener('pointermove',e=>{if(MK.b&&Math.hypot(e.clientX-MK.x,e.clientY-MK.y)>12)MK.stop()});['pointerup','pointercancel','pointerleave'].forEach(k=>JO.addEventListener(k,()=>MK.stop()));
+JO.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-o]');if(!b||!J||!J.mem)return;e.preventDefault();if(MK.eat||MK.l.length)return;MK.stop();MK.flip(+b.dataset.o)}); // the right button and the menu key do the same
+addEventListener('keydown',e=>{if(e.key==='Escape'&&J&&MK.l.length){const sq=MK.seq.concat([[Math.round(performance.now()-J.shown),0,0]]);MK.clear();MK.seq=sq;[...JO.children].forEach(b=>b.removeAttribute('aria-pressed'))}});
+$('jdir').addEventListener('click',e=>{const d=e.target.closest('[data-dir]');if(!d||!J||!MK.l.length)return;const ws=MK.l.map(i=>J.opts[i]);DS.set('dase_marked','1');take(ws.join(' · '),{picks:ws,mode:d.dataset.dir,mk:{seq:MK.seq.slice()}})});
+JO.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||!J)return;if(MK.eat){MK.eat=0;return}if(MK.l.length){MK.flip(+b.dataset.o);return}take(J.opts[+b.dataset.o])});
+function take(w,mu){const many=!!mu&&mu.picks.length>1;
+ J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:many?'m':typeOf(w),val:many?0:valOf(w),...(mu||(MK.seq.length?{mk:{seq:MK.seq.slice()}}:{})),...(J.link?{link:J.link,linked:(mu?mu.picks:[w]).includes(J.link.w)?1:0}:{}),...(J.mem?{kd:many?'m':J.kinds[w]||''}:{}),...(J.mem&&window.Learn?Learn.pull(J):{}),...(J.mem&&HV.on?{hv:HV.take()}:{})});
+ {const st=J.steps[J.steps.length-1];DS.log('j_step',{n:J.steps.length,ms:st.ms,type:st.type,val:st.val,src:st.src,at:J.opts.indexOf(st.pick),...(mu?{marked:mu.picks.length,mode:mu.mode}:{})})}
  KI=1;TT=.5;pluck(false);vib(8);tgt.P=Math.min(1,tgt.P+.03);
- if(J.mem)saveJ();if(J.steps.length>=4&&!J.mem)finish();else step(w)});
+ if(J.mem)saveJ();if(J.steps.length>=4&&!J.mem)finish();else step(w)}
 $('jbreak').onclick=()=>{if(!J)return;J.breaks++;DS.log('j_break',{n:J.steps.length});const keys=Object.keys(LX).filter(x=>x!=='מה בא לי');step(keys[Math.random()*keys.length|0]);bell()};
 $('jend').onclick=()=>{if(J&&J.steps.length)finish();else endJourney()};
 function notice(){
@@ -923,6 +944,7 @@ function notice(){
 }
 const ACC0=$('jacc').innerHTML,ACC1='<p style="flex-basis:100%;text-align:center;margin:4px 0 2px">הגעת למשהו?</p><button data-acc="yes">כן</button><button data-acc="part">קצת</button><button data-acc="no">לא</button><button data-acc="skip">לדלג</button>';
 function finish(){
+ MK.clear();
  $('jacc').innerHTML=J.mem?ACC1:ACC0;
  J.notice=J.mem?'':notice();JO.innerHTML='';JC.style.fontSize='19px';JC.textContent=(J.mem&&J.steps.length>5?J.steps.slice(-4):J.steps).map(s=>s.pick).join(' · ');
  $('jstep').textContent='';$('jmsg').textContent='';
@@ -987,7 +1009,7 @@ $('jsum').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if
 function leadClear(){const o=$('leadBlock');if(o&&$('jsum').contains(o))o.remove()}
 function leadEnd(){leadClear();if(J){JC.textContent='';$('jnote').textContent=J.steps.map(s=>s.pick).join(' · ')+(J.notice?'\n'+J.notice:'')}if(window.Lead&&J)$('jsum').insertBefore(Lead.block({at:'end',world:'home',picks:J.steps.map(s=>s.pick),intent:''}),$('jinv'))}
 function saveJ(){try{if(J.mem)J.up=Date.now();const a=JSON.parse(localStorage.getItem('dase_journeys')||'[]');const ix=a.findIndex(x=>x.id&&x.id===J.id);if(ix>=0)a[ix]=J;else a.push(J);DS.set('dase_journeys',JSON.stringify(a.slice(-200)))}catch(_){}}
-function endJourney(){leadClear();if(J)DS.log('j_end',{steps:J.steps.length,breaks:J.breaks,left:J.steps.length?'':'before_first'});if(J&&J.accurate==null&&J.got==null){J.left=J.steps.length?(J.steps.length>=4?'done':'mid'):'before_first';saveJ()}J=null;document.body.classList.remove('inj');JO.innerHTML='';JC.textContent='';
+function endJourney(){leadClear();MK.clear();if(J)DS.log('j_end',{steps:J.steps.length,breaks:J.breaks,left:J.steps.length?'':'before_first'});if(J&&J.accurate==null&&J.got==null){J.left=J.steps.length?(J.steps.length>=4?'done':'mid'):'before_first';saveJ()}J=null;document.body.classList.remove('inj');JO.innerHTML='';JC.textContent='';
  $('jsum').hidden=true;$('jacc').hidden=false;$('jinv').hidden=true;$('jend').hidden=false;$('jbreak').hidden=false;$('jtalk').hidden=true;$('jthread').innerHTML='';$('jnote').style.opacity='';if(MEMO())setTimeout(homeCard,700)}
 
 // ---------- the mirror: import from the user's own AI, review, merge ----------
@@ -1615,7 +1637,7 @@ function afterGate(){if(window.Learn)setTimeout(()=>{try{const card=()=>window._
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js','shell.js','sound.js','here.js','journal.js','ball.js','mixer.js','mp3.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js','shell.js','sound.js','here.js','play.js','journal.js','ball.js','mixer.js','mp3.js','learn.js','keep.js','trace.js','bring.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1687,6 +1709,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  ring:e=>'נגיעות בטבעת: '+Object.entries(e).filter(([k])=>k!=='t'&&k!=='ev').map(([k,v])=>({tap:'הקשה',double:'הקשה כפולה',drag:'גרירה',hold:'החזקה',wheel:'צבעים',pinch:'צביטה'}[k]||k)+' '+v).join(', '),
  colors:()=>'פתחת צבעים',quality:e=>'בחרת ביצועים: '+e.set,slow:e=>'הטבעת האטה ('+e.ms+' מ״ש לפריים)',signin:()=>'התחברת לגוגל',sync:e=>'סנכרון'+(e.got?': הגיע מידע ממכשיר אחר':''),sync_err:e=>'סנכרון נכשל ('+e.k+')',
  invite_ok:e=>'נכנסת עם קוד הזמנה מספר '+e.code,invite_req:e=>'ביקשת להזמין את '+(e.name||'')+' ('+e.mail+')',
+ play:e=>'🎲 משחק שאלה: '+({light:'אור',gravity:'כבידה',hold:'החזקה',erase:'מחיקה',state:'ככה אני עכשיו'}[e.g]||e.g)+(e.a==='start'?', התחלה':e.a==='left'?', נעצר באמצע':', נגמר'),
  consent:e=>e.on?'הסכמת לשתף את היומן':'ביטלת את השיתוף',note:e=>'✎ כתבת ליובל: "'+e.text+'"',err:e=>'⚠ שגיאה: '+e.m};
 function line(e){const d=new Date(e.t),h=d.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' '+d.toTimeString().slice(0,5);return `<div><span>${h}</span><b style="font-weight:400">${esc((T[e.ev]||(()=>e.ev))(e))}</b></div>`}
 let raw=false;
@@ -1698,15 +1721,16 @@ $('jlx').onclick=()=>$('jl').classList.remove('on');
 $('jlraw').onclick=()=>{raw=!raw;$('jlraw').textContent=raw?'במילים':'כמו שהוא נשלח';openLog()};
 window.DASE_LOGVIEW=openLog;
 // one way to every screen: the side menu, and links from the games (#open=mirror)
-const ALL=['worlds','mirror','nbz','gate','panel','dock','acct','fb','jl','tlask','creator','here','jour','rball','rmix','bring'];
+const ALL=['worlds','mirror','nbz','gate','panel','dock','acct','fb','jl','tlask','creator','here','play','jour','rball','rmix','bring'];
 window.daseOpen=async k=>{ALL.forEach(i=>{const e=$(i);e&&e.classList.remove('on')});
  if(k==='mirror')window.openMirror();else if(k==='nbz')$('tagn').click();else if(k==='bring'){window.Bring&&Bring.open()}else if(k==='jl')openLog();else if(k==='acct')$('acctb').click();else if(k==='fb')$('fbb').click();
  else if(k==='here'){if(!DS.isOwner())return;if(!window.Here)await new Promise(y=>{const c=document.createElement('script');c.src='here.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Here)Here.open()}
+ else if(k==='play'){if(!DS.isOwner())return;if(!window.Play)await new Promise(y=>{const c=document.createElement('script');c.src='play.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Play)Play.open()}
  else if(k==='ball'){if(!DS.isOwner())return;await new Promise(y=>setTimeout(y,60));if(!window.Ball)await new Promise(y=>{const c=document.createElement('script');c.src='ball.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Ball)Ball.open()}
  else if(k==='mix'){if(!DS.isOwner())return;await new Promise(y=>setTimeout(y,60));if(!window.Mixer)await new Promise(y=>{const c=document.createElement('script');c.src='mixer.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Mixer)Mixer.open()}
  else if(k==='jour'){if(!DS.isOwner())return;if(!window.Journal)await new Promise(y=>{const c=document.createElement('script');c.src='journal.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Journal)Journal.open()}
  else if(k==='creator'){if(!DS.isOwner())return;if(!window.Creator)await new Promise(y=>{const c=document.createElement('script');c.src='creator.js';c.onload=c.onerror=y;document.head.appendChild(c)});if(window.Creator)Creator.open();else{$('acctb').click();$('amsg')&&($('amsg').textContent='חדר היוצר לא נטען. בדוק את החיבור.')}}};
-{const h=(location.hash.match(/^#open=(mirror|nbz|jl|acct|fb|creator|here|jour|ball|mix|bring)$/)||[])[1];if(h){history.replaceState(null,'',location.pathname);if(!$('invite').classList.contains('on'))setTimeout(()=>window.daseOpen(h),500)}}
+{const h=(location.hash.match(/^#open=(mirror|nbz|jl|acct|fb|creator|here|play|jour|ball|mix|bring)$/)||[])[1];if(h){history.replaceState(null,'',location.pathname);if(!$('invite').classList.contains('on'))setTimeout(()=>window.daseOpen(h),500)}}
 })();
 </script>
 <script src="map.js"></script>

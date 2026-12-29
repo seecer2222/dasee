@@ -261,8 +261,8 @@
     var evs = [], seen = {};
     (Array.isArray(js) ? js : []).filter(function (j) { return j && j.id && j.game !== 'values'; }).sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); }).forEach(function (j) {
       var once = {}, t = +j.ts || 1;
-      (j.steps || []).forEach(function (s) {
-        var w = str(s && s.pick, 40); if (w.length < 2 || w.split(' ').length > 4) return; var id = cardId('word', w); if (once[id]) return; once[id] = 1;
+      (j.steps || []).reduce(function (l, s) { return l.concat((s && s.picks) || [s && s.pick]); }, []).forEach(function (x) { // words marked together count one by one
+        var w = str(x, 40); if (w.length < 2 || w.split(' ').length > 4) return; var id = cardId('word', w); if (once[id]) return; once[id] = 1;
         if (!seen[id]) { seen[id] = 1; evs.push({ id: 'g.' + id, t: t, type: 'claim', card: id, data: { kind: 'word', name: w, ai: 'games', origin: 'observed', conf: 1, about: 'me' } }); }
         evs.push({ id: 'g.' + id + '.' + str(j.id, 40), t: t, type: 'hint', card: id, data: { world: j.game || 'journey', ref: str(j.id, 40), dir: 1 } }); });
     });

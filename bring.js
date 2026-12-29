@@ -39,7 +39,7 @@
     if (window.tab) window.tab('B'); $('mback').value = raw; $('mapply').click(); setTimeout(function () { $('mapply').scrollIntoView({ block: 'start' }); }, 80); fin(!!$('review').textContent.trim()); }
   function save() { var w = PV.v.words.filter(function (x, i) { return !OFF[i]; }); if (!w.length) return;
     var a = rd('dase_games_raw', []); a.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'door_reply', game: 'bubbles', t: Date.now(), data: { raw: PV.raw, session_id: null, ai_name: PV.v.ai_name || 'הבינה שלי', words: w, question: PV.v.question } });
-    while (a.length > 80) a.shift(); if (!wr('dase_games_raw', a)) { MSG = 'לא נשמר. אין מקום פנוי במכשיר.'; return draw(); }
+    if (window.DKeep) DKeep.put(a[a.length - 1]).catch(function () {}); if (!wr('dase_games_raw', a)) { MSG = 'לא נשמר. אין מקום פנוי במכשיר.'; return draw(); }
     // a word that was brought again on purpose is welcome again
     log({ ok: 1, k: 'door', n: w.length }); try { localStorage.removeItem(D); } catch (_) {} PV = null; MSG = '@done'; draw(); }
 
