@@ -2,7 +2,7 @@
    that run inside DaSE|e on Android run here in any browser, unchanged.
    - AI requests go to our small middleman (api.dasee.me, phase "game"). The player's own typed words are
      already masked by the pages before any request.
-   - Full game records stay in this browser (dase_games_raw).
+   - Full game records stay in this browser (the newest in dase_games_raw, all of them in the large storage, see keep.js).
    - A short summary of every finished game joins dase_journeys, which syncs to the user's own Drive.
    Nothing here invents data: what the page does not report stays empty. */
 (function () {
@@ -16,15 +16,23 @@
 
   function owner() { var e = String(rd('dase_email', '') || '').toLowerCase(); return !!(CFG.owner && e && e === CFG.owner.toLowerCase()); }
 
-  // full records, kept on this device only (bounded, oldest finished ones go first)
+  // full records. Nothing is cut: the small storage is emptied only of what is confirmed in the large one (keep.js)
   function keepRaw(kind, id, obj) {
     var a = rd('dase_games_raw', []), i = -1;
     for (var k = 0; k < a.length; k++) if (a[k].id === id && a[k].kind === kind) { i = k; break; }
     var e = { id: id, kind: kind, game: page, t: Date.now(), data: obj };
     if (i >= 0) a[i] = e; else a.push(e);
-    while (a.length > 80) a.shift();
-    while (!wr('dase_games_raw', a) && a.length > 5) a.splice(0, 5);
+    var fit = wr('dase_games_raw', a), K = window.DKeep;
+    if (K) K.put(e).then(function () { if (!fit || a.length > 80) return K.mirror(fit ? 80 : 20); }).catch(function () {});
   }
+  // tiles used to be written down only at the end. Now also on the way, so a game that was left in the middle is kept (0.2.28)
+  var MID = '';
+  function midway(leaving) {
+    try { var T = window.TILES, S = T && T.state(); if (!S || S.saved || S.status === 'completed' || !S.events || !S.events.length) return;
+      var k = S.sid + '|' + S.events.length; if (k === MID && !leaving) return; MID = k;
+      var id = 'g_' + S.sid, r = T.record(false); if (leaving) keepRaw('surface', id, r); else if (window.DKeep) window.DKeep.put({ id: id, kind: 'surface', game: 'tiles', t: Date.now(), data: r }).catch(function () {}); } catch (_) {}
+  }
+  if (page === 'tiles') { setInterval(midway, 5000); document.addEventListener('visibilitychange', function () { if (document.hidden) midway(1); }); window.addEventListener('pagehide', function () { midway(1); }); }
   // one short line per game in the journeys list (this is what reaches Drive)
   function summary(s) {
     var a = rd('dase_journeys', []), i = -1;
@@ -75,7 +83,7 @@
         return 'ok';
       } catch (_) { return 'error:parse'; }
     },
-    saveBubbleBatch: function (json) { try { var o = JSON.parse(json); var s = o.session || {}; if (s.privacy_scope === 'local_only') return 'ok'; keepRaw('bubbles_v12', s.session_id || uid(), o); return 'ok'; } catch (_) { return 'error:parse'; } },
+    saveBubbleBatch: function (json) { try { var o = JSON.parse(json); var s = o.session || {}; if (s.privacy_scope === 'local_only') return 'ok'; if (window.DKeep && s.session_id) window.DKeep.put({ id: s.session_id, kind: 'bubbles_v12', game: 'bubbles', t: Date.now(), data: o }).catch(function () { keepRaw('bubbles_v12', s.session_id, o); }); else keepRaw('bubbles_v12', s.session_id || uid(), o); return 'ok'; } catch (_) { return 'error:parse'; } },
     // tiles
     saveSurfaceSession: function (local, pc) {
       try {
@@ -311,7 +319,7 @@
       var ctx = '', say = TALK.slice(-7, text ? -1 : undefined).map(function (m) { return (m.who === 'me' ? 'הוא: ' : 'דאסי: ') + m.t.slice(0, 180); }).join(' | '); try { var S = window.TILES && window.TILES.state && window.TILES.state(); if (S && S.picked && S.picked.length) ctx = (EN ? 'picked so far: ' : 'בחר עד עכשיו: ') + S.picked.slice(-6).join(', '); } catch (_) {}
       fetch(CFG.ai + '/journey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phase: 'talk', game: page, intent: intentLabel || INTENT || '', text: text || '', context: (ctx + (say ? ' | השיחה עד עכשיו: ' + say : '')).slice(0, 1500) }) })
         .then(function (r) { st = r.status; return r.ok ? r.json() : null; })
-        .then(function (j) { used('talk', j, t0, st); TALK.push({ who: 'ds', t: j && j.text ? j.text : (EN ? 'DaSE could not answer now. Try again in a moment.' : 'דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב בעוד רגע.'), cards: j && window.Lead ? window.Lead.clean(j.cards) : [] }); keepRaw('talk', uid(), { game: page, intent: INTENT, chars: (text || '').length }); })
+        .then(function (j) { used('talk', j, t0, st); TALK.push({ who: 'ds', t: j && j.text ? j.text : (EN ? 'DaSE could not answer now. Try again in a moment.' : 'דאסי לא הצליחה לענות עכשיו. אפשר לנסות שוב בעוד רגע.'), cards: j && window.Lead ? window.Lead.clean(j.cards) : [] }); keepRaw('talk', uid(), owner() && !priv() ? { game: page, intent: INTENT, chars: (text || '').length, me: text || '', dase: (j && j.text) || null } : { game: page, intent: INTENT, chars: (text || '').length }); })
         .catch(function () { used('talk', null, t0, st); TALK.push({ who: 'ds', t: EN ? 'No connection right now.' : 'אין חיבור כרגע.' }); })
         .then(function () { busy(-1); paint(); });
     };

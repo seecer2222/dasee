@@ -340,32 +340,49 @@
     return { name, id };
   }
   // ---------- every touch in the games, to the person's own Drive (0.2.26, only the owner) ----------
-  // The browser keeps 80 records and drops the oldest. Here they are added to one file a month and never removed.
-  // Never: the private area, "what is not for sale", and what was written to or by an AI. Only the three kinds named here go out.
-  const RAWK = ['bubbles_session', 'bubbles_v12', 'surface'], rawId = r => r.kind + '|' + r.id;
-  const mayGo = r => { const d = (r && r.data) || {}, s = d.session || {}, v = d.v12 || {}; return !!r && !!r.id && RAWK.indexOf(r.kind) >= 0 && (r.game === 'bubbles' || r.game === 'tiles') && !d.private && !s.private && s.privacy_scope !== 'local_only' && ((v.session || {}).privacy_scope) !== 'local_only'; };
-  let gamesAt = 0, gamesLen = -1;
+  // Everything keep.js holds is added to one file a month in the person's own Drive, and never removed from it.
+  // Since 0.2.28 (Yuval, 29.12: everything is recorded, on the device, on the computer and in Drive): all kinds, not three.
+  // The one exception is the private 18+ area, which stays on the device.
+  const rawId = r => r.kind + '|' + r.id;
+  const mayGo = r => { const d = (r && r.data) || {}, s = d.session || {}, v = d.v12 || {}; return !!r && !!r.id && !!r.kind && !d.private && !s.private && s.privacy_scope !== 'local_only' && ((v.session || {}).privacy_scope) !== 'local_only'; };
+  let gamesAt = 0, gamesLen = null, slowAt = 0, traceAt = 0;
+  const SLOW = ['log', 'lines', 'ball', 'journey']; // these are also in the ordinary sync file, so they may wait half an hour
+  // one file, and what is already in it stays: read, joined, written, and its size checked. Only then it counts as kept
+  async function pour(list, name, recs, head, e, fid, K) {
+    let f = list.find(x => x.name === name); // asked for by name before a new file is made, so there is never a second one
+    if (!f) f = ((await (await api(API + '/files?q=' + q("name='" + name + "' and '" + fid + "' in parents and trashed=false") + '&fields=files(id,name)')).json()).files || [])[0];
+    let old = []; if (f) { let o = await (await api(API + '/files/' + f.id + '?alt=media')).json(); if (o.enc) o = await open(o, e.code); if (!Array.isArray(o.records)) throw new Error('games file'); old = o.records; } // unreadable: stop, never write over it
+    const map = new Map(old.map(r => [rawId(r), r])); recs.forEach(r => { const o = map.get(rawId(r)); map.set(rawId(r), o && K ? Object.assign(K.join(o, r), { t: Math.max(o.t || 0, r.t || 0) }) : o && (o.t || 0) > (r.t || 0) ? o : r); });
+    const doc = Object.assign({ v: 1, dev }, head, { at: now(), records: [...map.values()].sort((a, b) => (a.t || 0) - (b.t || 0)) }), body = JSON.stringify(e.on && e.code ? await seal(doc, e.code) : doc);
+    const up = await upload(name, body, 'application/json', f && f.id), id = (up && up.id) || (f && f.id);
+    const got = await (await api(API + '/files/' + id + '?fields=size')).json(); if (+got.size !== new TextEncoder().encode(body).length) throw new Error('games size');
+  }
+  // the whole movement (trace.js): one file a day. Asked for from the last day that is not surely in Drive
+  async function waiting(K) { if (!K || !K.traces) return 0; const T = rd('dase_trace_sent', {}); return (await K.traces(T.from || '')).filter(r => (T.ids || {})[r.id] !== r.t).length; }
+  async function syncTrace(list, e, fid, K) {
+    if (!K.traces || now() - traceAt < 3e5) return; const T = rd('dase_trace_sent', {}), ids = T.ids || {}, have = await K.traces(T.from || ''), todo = have.filter(r => ids[r.id] !== r.t), by = {};
+    todo.filter(r => now() - r.t > 20000).forEach(r => { const d = r.id.slice(0, 8); (by[d] || (by[d] = [])).push(r); });
+    for (const d of Object.keys(by).sort()) { await pour(list, 'trace-' + dev + '-' + d + '.json', by[d], { day: d }, e, fid, K); by[d].forEach(r => { ids[r.id] = r.t; }); wr('dase_trace_sent', { from: T.from || '', ids, last: now(), wait: 0 }); }
+    const x = new Date(now() - 2 * 864e5), lim = x.getFullYear() + String(x.getMonth() + 1).padStart(2, '0') + String(x.getDate()).padStart(2, '0'), late = have.filter(r => ids[r.id] !== r.t && now() - r.t > 864e5).length, left = have.filter(r => ids[r.id] !== r.t).map(r => r.id.slice(0, 8)).sort()[0] || lim, from = left < lim ? left : lim, keep = {};
+    Object.keys(ids).forEach(k => { if (k.slice(0, 8) >= from) keep[k] = ids[k]; }); traceAt = now(); wr('dase_trace_sent', { from, ids: keep, last: Object.keys(by).length ? now() : T.last || 0, wait: late });
+  }
   async function syncGames(list) {
     if (!isOwner() || (rd('dase_learn_sync', {}).off || {}).save || now() - gamesAt < 60000) return;
-    const raw = LS.getItem('dase_games_raw') || ''; if (raw.length === gamesLen) return; gamesAt = now();
-    const all = rd('dase_games_raw', []).filter(mayGo), was = rd('dase_games_sent', {}), ids = was.ids || {}, todo = all.filter(r => ids[rawId(r)] !== r.t), ready = todo.filter(r => now() - r.t > 20000), by = {};
+    const K = G.DKeep; let have; try { if (!K) throw 0; await K.gather(); if (rd('dase_keep_n', 0) === gamesLen && gamesLen !== null) return; have = await K.all(); } catch (_) { have = rd('dase_games_raw', []); }
+    const seen = rd('dase_keep_n', 0); gamesAt = now();
+    const all = have.filter(mayGo), was = rd('dase_games_sent', {}), ids = was.ids || {}, todo = all.filter(r => ids[rawId(r)] !== r.t), late = now() - slowAt < 18e5, ready = todo.filter(r => now() - r.t > 20000 && !(late && SLOW.indexOf(r.kind) >= 0) || (!late && SLOW.indexOf(r.kind) >= 0)), by = {};
     ready.forEach(r => { const m = new Date(r.t).toISOString().slice(0, 7); (by[m] || (by[m] = [])).push(r); });
     const e = enc(), fid = await ensureFolder(); let sent = 0;
     for (const m of Object.keys(by).sort()) {
-      const name = 'games-' + dev + '-' + m + '.json';
-      let f = list.find(x => x.name === name); // asked for by name before a new file is made, so there is never a second one
-      if (!f) f = ((await (await api(API + '/files?q=' + q("name='" + name + "' and '" + fid + "' in parents and trashed=false") + '&fields=files(id,name)')).json()).files || [])[0];
-      let old = []; if (f) { let o = await (await api(API + '/files/' + f.id + '?alt=media')).json(); if (o.enc) o = await open(o, e.code); if (!Array.isArray(o.records)) throw new Error('games file'); old = o.records; } // unreadable: stop, never write over it
-      const map = new Map(old.map(r => [rawId(r), r])); by[m].forEach(r => { const o = map.get(rawId(r)); if (!o || (r.t || 0) >= (o.t || 0)) map.set(rawId(r), r); });
-      const doc = { v: 1, dev, month: m, at: now(), records: [...map.values()].sort((a, b) => (a.t || 0) - (b.t || 0)) }, body = JSON.stringify(e.on && e.code ? await seal(doc, e.code) : doc);
-      const up = await upload(name, body, 'application/json', f && f.id), id = (up && up.id) || (f && f.id);
-      const got = await (await api(API + '/files/' + id + '?fields=size')).json(); if (+got.size !== new TextEncoder().encode(body).length) throw new Error('games size'); // it arrived whole, only then it counts as kept
+      await pour(list, 'games-' + dev + '-' + m + '.json', by[m], { month: m }, e, fid, K);
       by[m].forEach(r => { ids[rawId(r)] = r.t; }); sent += by[m].length;
     }
     const keep = {}; all.forEach(r => { const k = rawId(r); if (ids[k]) keep[k] = ids[k]; });
-    if (sent || was.err) wr('dase_games_sent', { ids: keep, last: sent ? now() : was.last || 0 });
+    if (ready.some(r => SLOW.indexOf(r.kind) >= 0)) slowAt = now();
+    wr('dase_games_sent', { ids: keep, last: sent ? now() : was.last || 0, have: all.length, there: all.filter(r => keep[rawId(r)] === r.t).length, wait: todo.filter(r => now() - r.t > 864e5 && keep[rawId(r)] !== r.t).length });
     if (sent) log('games_up', { n: sent });
-    if (todo.length === ready.length) gamesLen = raw.length;
+    if (K) await syncTrace(list, e, fid, K);
+    gamesLen = todo.length === ready.length && !(await waiting(K)) ? seen : null;
   }
   async function syncLog(existing) {
     const share = consent() === true, own = isOwner();

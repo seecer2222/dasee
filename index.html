@@ -294,6 +294,8 @@ body.inj .stage{display:none}
 <style>#glowBar{z-index:4!important;bottom:calc(46px + env(safe-area-inset-bottom))!important}</style>
 <script src="ds.js"></script>
 <script src="learn.js"></script>
+<script src="keep.js"></script>
+<script src="trace.js"></script>
 <script>
 {
 const PAL=[
@@ -880,7 +882,7 @@ async function step(word){
  const used=[J.start,...J.steps.map(s=>s.pick)],mine=J;
  $('jstep').textContent=J.mem?'':(J.steps.length+1)+' / 4';
  let got=null,P=[];
- if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';
+ if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';HV.take();
   const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){{const ls=J.steps.map(s=>s.link&&s.link.id),went=new Set(ls.filter(Boolean));P=(ls.length&&ls[ls.length-1])||(window.Learn&&!Learn.on('past'))?[]:pastFor(word).filter(x=>!went.has(x.id))}/* not in every step, and never the same old journey twice */req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(x=>({days:x.days,start:x.start,picks:x.picks,felt:x.felt}));req.passed=passed();if(J.talk)req.talk=talkOut()}J.link=null;
   const t0=performance.now();got=await askAI(req,9000);
   if(J!==mine||J.center!==word)return;
@@ -896,8 +898,11 @@ async function step(word){
  saveJ();
 }
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// where the hand or the finger waited without picking: [place on the screen, how many ms]. Kept with the step, never shown (0.2.28)
+const HV={on:1,l:[],i:-1,t:0,start(b){this.end();this.i=+b.dataset.o;this.t=performance.now()},end(){if(this.i>=0){const d=Math.round(performance.now()-this.t);if(d>=150&&this.l.length<60)this.l.push([this.i+1,d]);this.i=-1}},take(){this.end();const l=this.l;this.l=[];return l}};
+JO.addEventListener('pointerover',e=>{const b=e.target.closest('[data-o]');if(b&&+b.dataset.o!==HV.i)HV.start(b)});JO.addEventListener('pointerout',e=>{const b=e.target.closest('[data-o]');if(b&&!b.contains(e.relatedTarget))HV.end()});JO.addEventListener('pointercancel',()=>HV.end());
 JO.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||!J)return;const w=J.opts[+b.dataset.o];
- J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:typeOf(w),val:valOf(w),...(J.link?{link:J.link,linked:J.link.w===w?1:0}:{}),...(J.mem?{kd:J.kinds[w]||''}:{}),...(J.mem&&window.Learn?Learn.pull(J):{})});
+ J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:typeOf(w),val:valOf(w),...(J.link?{link:J.link,linked:J.link.w===w?1:0}:{}),...(J.mem?{kd:J.kinds[w]||''}:{}),...(J.mem&&window.Learn?Learn.pull(J):{}),...(J.mem&&HV.on?{hv:HV.take()}:{})});
  {const st=J.steps[J.steps.length-1];DS.log('j_step',{n:J.steps.length,ms:st.ms,type:st.type,val:st.val,src:st.src,at:J.opts.indexOf(st.pick)})}
  KI=1;TT=.5;pluck(false);vib(8);tgt.P=Math.min(1,tgt.P+.03);
  if(J.mem)saveJ();if(J.steps.length>=4&&!J.mem)finish();else step(w)});

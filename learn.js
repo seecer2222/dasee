@@ -40,10 +40,10 @@
   // ---------- the creator's room, "what she learned": plain words, one word for each ability ----------
   var ST = { ok: 'עובדת', try: 'נבדקת', wait: 'עוד לא', no: 'לא עוזרת', off: 'כבויה', bad: 'תקלה' };
   function when(t) { var d = Math.round((day(Date.now()) - day(t)) / 864e5); return d === 0 ? 'היום' : d === 1 ? 'אתמול' : 'לפני ' + d + ' ימים'; }
-  function state() { var J = judge(), L = links(), S = rd('dase_games_sent', {}), af = words().filter(function (j) { return j.after && j.after.a; }).sort(function (a, b) { return b.after.at - a.after.at; })[0], raw = rd('dase_games_raw', []).length;
+  function state() { var J = judge(), L = links(), S = (function () { var g = rd('dase_games_sent', {}), t = rd('dase_trace_sent', {}); return Object.assign({}, g, { wait: (g.wait || 0) + (t.wait || 0) }); })(), af = words().filter(function (j) { return j.after && j.after.a; }).sort(function (a, b) { return b.after.at - a.after.at; })[0], raw = rd('dase_games_raw', []).length;
     var m = J.left === 1 ? 'עוד מסע אחד ונדע' : 'עוד ' + J.left + ' מסעות ונדע';
     return [
-      { k: 'save', t: 'שומרת את המשחקים', s: S.err ? 'bad' : S.last ? 'ok' : 'wait', w: S.err ? 'לא הצליח להגיע לדרייב. היא מנסה שוב' : S.last ? 'הגיע לדרייב ' + when(S.last) : raw ? 'מחכה לסנכרון הבא' : 'עוד לא שיחקת במכשיר הזה' },
+      { k: 'save', t: 'שומרת את כל מה שעשית', s: S.err || S.wait ? 'bad' : S.last ? 'ok' : 'wait', w: S.err ? 'לא הצליח להגיע לדרייב. היא מנסה שוב' : S.wait ? S.wait + ' רישומים מחכים יותר מיום ועוד לא הגיעו לדרייב' : S.last ? (S.have ? S.there + ' מתוך ' + S.have + ' רישומים בדרייב. ' : '') + 'עודכן ' + when(S.last) : raw ? 'מחכה לסנכרון הבא' : 'עוד לא שיחקת במכשיר הזה' },
       { k: 'predict', t: 'מנבאת לפני שאתה בוחר', s: J.is === 'yes' ? 'ok' : J.is === 'no' || J.is === 'place' ? 'no' : 'try', w: { early: m, open: 'עוד לא ברור. צריך עוד מסעות', yes: 'צודקת יותר מהמקרה', no: 'טועה יותר מהמקרה. צריך לנסות משהו אחר', place: 'צודקת, אבל רק לפי המקום על המסך' }[J.is] },
       { k: 'past', t: 'מתחברת למסע קודם', s: L.n < 12 ? 'try' : L.got > L.ex * 1.5 ? 'ok' : L.got < L.ex ? 'no' : 'try', w: L.n < 12 ? 'עוד מוקדם לדעת' : L.got > L.ex * 1.5 ? 'אתה לוקח את החיבורים האלה יותר מהמקרה' : L.got < L.ex ? 'אתה כמעט לא לוקח אותם' : 'עוד לא ברור' },
       { k: 'next', t: 'שואלת למחרת', s: af ? 'ok' : 'wait', w: af ? { yes: 'בפעם האחרונה נשאר משהו', no: 'בפעם האחרונה לא נשאר', changed: 'בפעם האחרונה משהו השתנה' }[af.after.a] : 'תשאל פעם אחת, ביום שאחרי מסע' },

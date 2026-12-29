@@ -4,6 +4,7 @@
 <link rel="icon" href="icon-192.png">
   <meta charset="UTF-8" />
   <script src="shell.js"></script>
+  <script src="keep.js"></script><script src="trace.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>דאסי - DaSE|e · מפגש ראשון</title>
   <meta name="claude:search" content="A first meeting with no words: a real water surface where touch makes waves that travel and interfere. After a few touches a quiet light under the water starts to pulse with its own rhythm, and later an unlabeled pad lets you make the water lighter or heavier. Dark and light versions; raw touch data stays on the device.">
@@ -836,6 +837,7 @@
       });
 
       function pushRawLog(text) {
+        if (window.DTrace) DTrace.note('water', text);
         session.logs.unshift(text);
         if (session.logs.length > 4) session.logs.pop();
         renderRawLog();
@@ -1604,12 +1606,13 @@
         h.addEventListener('click', () => { if (AGAIN && session.initialLatencyMs !== null) keepWater(); });
       }
       let tunedAt = 0;
+      window.DASE_WATER = () => window.__waterPaused ? null : [dase.x, dase.y, dase.opacity, dase.mode, dase.style, dase.hue, dase.height, dase.stress, dase.holding ? 1 : 0, dase.currentPeriodMs]; // read by trace.js, changes nothing
       function keepWater() { // one record of this time in the water
         const m = computeSummaryMetrics();
         const record = { id: session.id, createdAt: new Date().toISOString(), theme: lite ? 'light' : 'dark', daseMode: dase.mode, metrics: m };
         try {
           const all = JSON.parse(localStorage.getItem('dase_water_sessions') || '[]');
-          all.push(record); localStorage.setItem('dase_water_sessions', JSON.stringify(all.slice(-30)));
+          all.push(record); localStorage.setItem('dase_water_sessions', JSON.stringify(all.slice(-300)));
           const list = loadSavedBaselines(); list.push({ id: session.id, createdAt: record.createdAt, metrics: m });
           localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(-12)));
         } catch (_) {}
