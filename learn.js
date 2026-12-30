@@ -11,7 +11,7 @@
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var own = function () { try { return !!(window.DS && DS.isOwner()); } catch (_) { return false; } };
   var on = function (k) { return own() && !(rd(CK, {}).off || {})[k]; };
-  function set(k, v) { var c = rd(CK, {}), off = Object.assign({}, c.off); if (v) delete off[k]; else off[k] = 1; DS.set(CK, JSON.stringify({ t: Date.now(), off: off })); DS.log('learn_set', { k: k, on: v ? 1 : 0 }); }
+  function set(k, v) { var c = rd(CK, {}), off = Object.assign({}, c.off); if (v) delete off[k]; else off[k] = 1; DS.set(CK, JSON.stringify(Object.assign({}, c, { t: Date.now(), off: off }))); DS.log('learn_set', { k: k, on: v ? 1 : 0 }); }
   var words = function () { return rd('dase_journeys', []).filter(function (j) { return j && !j.kind && !j.private && Array.isArray(j.steps); }); };
   // only journeys whose order was mixed: before that, the kind and the place were the same thing
   function past(J) { var out = []; words().filter(function (j) { return j.mem === 1 && j.id !== J.id; }).concat([J]).forEach(function (j) { var K = j.kinds || {}; j.steps.forEach(function (s) { var o = s.options || [], c = o.indexOf(s.pick), ks = o.map(function (x) { return K[x]; }); if (s.src === 'ai' && c >= 0 && ks.every(Boolean)) out.push({ ks: ks, c: c }); }); }); return out; }
@@ -40,12 +40,13 @@
   // ---------- the creator's room, "what she learned": plain words, one word for each ability ----------
   var ST = { ok: 'עובדת', try: 'נבדקת', wait: 'עוד לא', no: 'לא עוזרת', off: 'כבויה', bad: 'תקלה' };
   function when(t) { var d = Math.round((day(Date.now()) - day(t)) / 864e5); return d === 0 ? 'היום' : d === 1 ? 'אתמול' : 'לפני ' + d + ' ימים'; }
-  function state() { var J = judge(), L = links(), S = (function () { var g = rd('dase_games_sent', {}), t = rd('dase_trace_sent', {}); return Object.assign({}, g, { wait: (g.wait || 0) + (t.wait || 0) }); })(), af = words().filter(function (j) { return j.after && j.after.a; }).sort(function (a, b) { return b.after.at - a.after.at; })[0], raw = rd('dase_games_raw', []).length;
+  function state() { var LK = { s: 0, o: 0, n: 0 }; words().forEach(function (j) { (j.look || []).forEach(function (x) { if (x.shown) LK.s++; if (x.opened) LK.o++; if (x.no) LK.n++; }); }); var J = judge(), L = links(), S = (function () { var g = rd('dase_games_sent', {}), t = rd('dase_trace_sent', {}); return Object.assign({}, g, { wait: (g.wait || 0) + (t.wait || 0) }); })(), af = words().filter(function (j) { return j.after && j.after.a; }).sort(function (a, b) { return b.after.at - a.after.at; })[0], raw = rd('dase_games_raw', []).length;
     var m = J.left === 1 ? 'עוד מסע אחד ונדע' : 'עוד ' + J.left + ' מסעות ונדע';
     return [
       { k: 'save', t: 'שומרת את כל מה שעשית', s: S.err || S.wait ? 'bad' : S.last ? 'ok' : 'wait', w: S.err ? 'לא הצליח להגיע לדרייב. היא מנסה שוב' : S.wait ? S.wait + ' רישומים מחכים יותר מיום ועוד לא הגיעו לדרייב' : S.last ? (S.have ? S.there + ' מתוך ' + S.have + ' רישומים בדרייב. ' : '') + 'עודכן ' + when(S.last) : raw ? 'מחכה לסנכרון הבא' : 'עוד לא שיחקת במכשיר הזה' },
       { k: 'predict', t: 'מנבאת לפני שאתה בוחר', s: J.is === 'yes' ? 'ok' : J.is === 'no' || J.is === 'place' ? 'no' : 'try', w: { early: m, open: 'עוד לא ברור. צריך עוד מסעות', yes: 'צודקת יותר מהמקרה', no: 'טועה יותר מהמקרה. צריך לנסות משהו אחר', place: 'צודקת, אבל רק לפי המקום על המסך' }[J.is] },
       { k: 'past', t: 'מתחברת למסע קודם', s: L.n < 12 ? 'try' : L.got > L.ex * 1.5 ? 'ok' : L.got < L.ex ? 'no' : 'try', w: L.n < 12 ? 'עוד מוקדם לדעת' : L.got > L.ex * 1.5 ? 'אתה לוקח את החיבורים האלה יותר מהמקרה' : L.got < L.ex ? 'אתה כמעט לא לוקח אותם' : 'עוד לא ברור' },
+      { k: 'link', t: 'מזכירה לך מילים שלך מפעם', s: LK.s ? (LK.o ? 'ok' : 'try') : 'wait', w: LK.s ? 'הראתה ' + LK.s + ', פתחת ' + LK.o + (LK.n ? ', לא קשור ' + LK.n : '') : 'רק כשהיא בטוחה, פעם אחת במסע' },
       { k: 'next', t: 'שואלת למחרת', s: af ? 'ok' : 'wait', w: af ? { yes: 'בפעם האחרונה נשאר משהו', no: 'בפעם האחרונה לא נשאר', changed: 'בפעם האחרונה משהו השתנה' }[af.after.a] : 'תשאל פעם אחת, ביום שאחרי מסע' },
       { t: 'מציעה לפי מה שלמדה', s: 'wait', w: J.is === 'yes' ? 'הניבוי עובד. אפשר לפתוח, כשתגיד' : 'תיפתח רק אם הניבוי יצליח' },
       { t: 'רואה איך אתה משתנה', s: 'wait', w: 'צריך כמה שבועות' }]; }

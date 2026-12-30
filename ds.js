@@ -114,6 +114,9 @@
     Object.entries(B.dev || {}).forEach(([k, v]) => { d[k] = d[k] ? at(d[k], v) : v; });
     return { places: by('places'), mixes: by('mixes'), gone, dev: d };
   }
+  // what is switched off and how she behaves now: the last word wins. What was tried, what is missing and what is "not related" are joined from both sides, nothing drops out
+  function mergeLearn(A, B) { if (!A) return B || null; if (!B) return A; const w = (B.t || 0) > (A.t || 0) ? B : A, o = Object.assign({}, w), last = x => ((x.log || []).slice(-1)[0] || {}).at || 0, m = last(B) > last(A) ? B : last(A) > last(B) ? A : w; ['tune', 'trial'].forEach(k => { if (m[k]) o[k] = m[k]; else delete o[k]; });
+    const log = uniq((A.log || []).concat(B.log || []), x => x.id).sort((x, y) => x.at - y.at), need = uniq((A.need || []).concat(B.need || []), x => x.id + '|' + x.w).sort((x, y) => x.at - y.at), no = Object.assign({}, A.no, B.no); if (log.length) o.log = log; if (need.length) o.need = need; if (Object.keys(no).length) o.no = no; return o; }
   // snapshot = {v, dev, at, meta, docs:{ring, journeys, profile, nbz}}
   function mergeSnap(L, R) {
     const lm = L.meta || {}, rm = R.meta || {}, out = { meta: Object.assign({}, lm), docs: {} };
@@ -128,7 +131,7 @@
     out.docs.codes = mergeCodes(ld.codes, rdc.codes);
     out.docs.journal = mergeJournal(ld.journal, rdc.journal);
     out.docs.ball = mergeBall(ld.ball, rdc.ball);
-    out.docs.learn = ((rdc.learn || {}).t || 0) > ((ld.learn || {}).t || 0) ? rdc.learn : (ld.learn || null); // which abilities are switched off: the last word wins
+    out.docs.learn = mergeLearn(ld.learn, rdc.learn);
     return out;
   }
   function localSnap() {

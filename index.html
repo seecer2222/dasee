@@ -141,7 +141,7 @@ body.inj .stage{display:none}
 #jtalk{width:min(520px,calc(100vw - 36px))}#jtalk[hidden]{display:none}
 #jthread{max-height:24vh;overflow:auto;text-align:start;margin:0 0 10px}#jthread:empty{display:none}#jthread p{margin:0 0 8px;color:var(--mut);font-size:15px;white-space:pre-line;overflow-wrap:anywhere}#jthread p.me{color:var(--ink);padding-inline-start:18px}
 #jsay{display:block;box-sizing:border-box;width:100%;min-height:48px;max-height:22vh;resize:none;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:400 17px/1.45 Rubik,sans-serif;padding:10px 4px;margin:0 0 12px;text-align:start}
-#jsay[hidden]{display:none}#jtalk button:disabled{opacity:.45}#jtmsg{color:var(--mut);margin:8px 0 0;font-size:15px}#jtmsg:empty{display:none}
+#jsay[hidden],#jold[hidden]{display:none}#jold{display:block;margin:2px auto 8px;min-height:44px;max-width:100%;border:0;border-inline-start:2px solid var(--mut);background:transparent;color:var(--mut);font:400 16px/1.4 Rubik,sans-serif;padding:6px 12px;text-align:start;overflow-wrap:anywhere;animation:joldin .9s both}#jold.no{border:0;font-size:14px;text-decoration:underline;text-underline-offset:3px}@keyframes joldin{from{opacity:0}}@media(prefers-reduced-motion:reduce){#jold{animation:none}}#jtalk button:disabled{opacity:.45}#jtmsg{color:var(--mut);margin:8px 0 0;font-size:15px}#jtmsg:empty{display:none}
 #sugs .bk{flex-basis:100%;text-align:center;margin:0 0 2px}#sugs .bk small{display:block;color:var(--mut);margin-bottom:2px}
 #jnote{font-size:19px;max-width:520px;margin:0 0 6px;white-space:pre-line}
 #mirror{position:fixed;inset-inline:0;bottom:0;max-height:86vh;overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 18px 28px;z-index:6;transform:translateY(105%);transition:transform .45s}
@@ -169,7 +169,7 @@ body.inj .stage{display:none}
   <div id="jsum" hidden>
    <div id="jthread"></div>
    <p id="jnote" aria-live="polite"></p>
-   <div id="jtalk" hidden><textarea id="jsay" rows="1" maxlength="600" aria-label="לענות במילים שלך" placeholder="במילים שלך"></textarea><div class="jrow"><button id="jsend">לענות</button><button id="jgo">להמשיך בבחירות</button><button id="jkeep">להשאיר פתוח</button></div><p id="jtmsg" role="status"></p></div>
+   <div id="jtalk" hidden><button id="jold" hidden></button><textarea id="jsay" rows="1" maxlength="600" aria-label="לענות במילים שלך" placeholder="במילים שלך"></textarea><div class="jrow"><button id="jsend">לענות</button><button id="jgo">להמשיך בבחירות</button><button id="jkeep">להשאיר פתוח</button></div><p id="jtmsg" role="status"></p></div>
    <div class="jrow" id="jacc"><button data-acc="yes">מדויק</button><button data-acc="part">חלקית</button><button data-acc="no">לא</button></div>
    <div id="jinv" hidden><p style="color:var(--mut);margin:6px 0">רוצה שאכיר אותך מהר יותר, דרך הבינה שאתה כבר עובד איתה?</p><div class="jrow"><button id="jyes">כן, איך?</button><button id="jno">לא עכשיו</button></div></div>
   </div>
@@ -298,6 +298,7 @@ body.inj .stage{display:none}
 <style>#glowBar{z-index:4!important;bottom:calc(46px + env(safe-area-inset-bottom))!important}</style>
 <script src="ds.js"></script>
 <script src="learn.js"></script>
+<script src="past.js"></script>
 <script src="keep.js"></script>
 <script src="trace.js"></script>
 <script>
@@ -866,12 +867,10 @@ addEventListener('resize',()=>J&&layout());
 // ---------- the journey that remembers (only the owner for now) ----------
 // It brings what may be related and lets the AI decide. Nothing related: nothing is used. No screen, no summary.
 const MEMO=()=>{try{return !!(window.DS&&DS.isOwner())}catch(_){return false}};
-function pastFor(word){try{
- const now=Date.now(),W=t=>String(t||'').replace(/[^\u05d0-\u05eaa-z ]/gi,' ').split(/\s+/).filter(x=>x.length>2),me=new Set(W(J.start).concat(W(word),...J.steps.map(s=>W(s.pick))));
- const all=JSON.parse(localStorage.getItem('dase_journeys')||'[]').filter(x=>x&&x.id!==J.id&&!x.private&&(x.steps||[]).filter(s=>s.pick).length>1&&(!x.kind||x.game==='bubbles'||x.game==='tiles')&&now-(x.ts||0)<120*864e5).sort((a,b)=>(b.ts||0)-(a.ts||0));
- const near=x=>W(x.kind?'':x.start).concat(...x.steps.map(s=>W(s.pick))).filter(w=>me.has(w)).length;
- const pick=all.slice(0,10),more=all.slice(10).map(x=>[near(x),x]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1]);
- return pick.concat(more).map(x=>({id:x.id,days:Math.round((now-(x.ts||now))/864e5),start:x.kind?'':String(x.start||'').slice(0,80),picks:x.steps.map(s=>s.pick).filter(Boolean).slice(-8),felt:x.accurate||(x.got==='no'?'':x.got)||''}))}catch(_){return[]}}
+// 0.2.31: the search itself is in past.js, the same one for words, questions and answers. Here it is only asked
+const pastAll=(text,n)=>{try{const ls=J.steps.map(s=>s.link&&s.link.id).filter(Boolean),skip=Past.skip();ls.forEach(x=>skip[x]=1);return Past.find(JSON.parse(localStorage.getItem('dase_journeys')||'[]'),J,{text,n,skip:n===14?skip:Past.skip()})}catch(_){return[]}};
+const pastOut=x=>({days:x.days,start:Past.mask(x.start),picks:x.picks,own:x.own.map(Past.mask),felt:x.felt});
+function pastFor(word){return window.Past?pastAll(word,14):[]}
 function passed(){try{ // offered at least twice in earlier journeys and never taken
  const n={},took=new Set();JSON.parse(localStorage.getItem('dase_journeys')||'[]').filter(x=>x&&!x.kind&&x.id!==J.id).slice(-40).forEach(x=>(x.steps||[]).forEach(s=>{(s.picks||[s.pick]).forEach(x=>took.add(x));(s.options||[]).forEach(o=>n[o]=(n[o]||0)+1)}));
  return Object.keys(n).filter(o=>n[o]>1&&!took.has(o)).slice(-20)}catch(_){return[]}}
@@ -886,14 +885,14 @@ async function step(word){
  J.center=word;JC.style.fontSize=mu&&mu.picks.length>1?'17px':J.mem&&word.length>26?'19px':'';JC.textContent=mu?mu.picks.join('\n'):word;JC.classList.remove('pop');void JC.offsetWidth;JC.classList.add('pop');
  const used=[J.start,...J.steps.map(s=>s.pick)],mine=J;
  $('jstep').textContent=J.mem?'':(J.steps.length+1)+' / 4';
- let got=null,P=[];
+ let got=null,P=[],Q=[];if(J.mem&&window.Past&&!J.steps.length)await Past.load();if(J!==mine||J.center!==word)return;
  if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';HV.take();
-  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){{const ls=J.steps.map(s=>s.link&&s.link.id),went=new Set(ls.filter(Boolean));P=(ls.length&&ls[ls.length-1])||(window.Learn&&!Learn.on('past'))?[]:pastFor(word).filter(x=>!went.has(x.id))}/* not in every step, and never the same old journey twice */req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(x=>({days:x.days,start:x.start,picks:x.picks,felt:x.felt}));req.passed=passed();if(J.talk)req.talk=talkOut();if(mu)req.multi={picks:mu.picks,mode:mu.mode}}J.link=null;
+  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){{const ls=J.steps.map(s=>s.link&&s.link.id),went=new Set(ls.filter(Boolean));P=(ls.length&&ls[ls.length-1])||(window.Learn&&!Learn.on('past'))?[]:pastFor(word).filter(x=>!went.has(x.id))}/* not in every step, and never the same old journey twice */req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(pastOut);if(P.length&&window.Past){Q=Past.map().filter(m=>!J.steps.some(s=>s.link&&s.link.id===m.id));if(Q.length){req.map=Past.outMap(Q);Past.wrote(1)}}req.passed=passed();if(J.talk)req.talk=talkOut();if(mu)req.multi={picks:mu.picks,mode:mu.mode}}J.link=null;
   const t0=performance.now();got=await askAI(req,9000);
   if(J!==mine||J.center!==word)return;
   J.x=(J.x||[]).concat([{n:J.steps.length+1,sent:{center:req.center,steps:req.steps.length,shown:req.shown.length},ok:!!(got&&got.options&&got.options.length>=3),ms:Math.round(performance.now()-t0),listen:got&&got.listen||'',got:got&&got.options?got.options.map(o=>o.t+':'+o.k):[]}])}
- if(J.mem&&got&&got.options&&got.options.length>=3){const l=got.options.find(o=>o.from&&P[o.from-1]);if(l)J.link={w:l.t,id:P[l.from-1].id};got.options=shuf(got.options);DS.log('j_mem',{past:P.length,link:l?1:0,n:got.options.length})}
- if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';let say=J.listen;if(mu){mu.did=got.did||'';if(mu.mode==='auto'&&mu.did)say=(mu.did==='exact'?'בחרתי לדייק. ':'בחרתי כיוון חדש. ')+say}$('jmsg').textContent=say}
+ if(J.mem&&got&&got.options&&got.options.length>=3){const l=got.options.find(o=>o.from&&P[o.from-1]);if(l)J.link={w:l.t,id:P[l.from-1].id};else{const m=got.options.find(o=>o.map&&Q[o.map-1]);if(m)J.link={w:m.t,id:Q[m.map-1].id,map:Q[m.map-1].t}}got.options=shuf(got.options);DS.log('j_mem',{past:P.length,link:l?1:0,n:got.options.length})}
+ if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';let say=J.listen;if(mu){mu.did=got.did||'';if(mu.mode==='auto'&&mu.did)say=(mu.did==='exact'?'בחרתי לדייק. ':'בחרתי כיוון חדש. ')+say}{const o=M&&M.linked&&window.Past?JSON.parse(localStorage.getItem('dase_journeys')||'[]').find(x=>x.id===M.link.id):null;if(M&&M.linked&&M.link.map)say='"'+M.link.w+'" נולד ממה שאישרת במפה: "'+M.link.map+'". '+say;else if(o)say='"'+M.link.w+'" המשיך '+(o.kind?'משחק':'מהמסע "'+String(o.start).slice(0,40)+'"')+', '+Past.ago(Math.round((new Date().setHours(0,0,0,0)-new Date(o.ts).setHours(0,0,0,0))/864e5))+'. '+say}/* she used something old, so she says it */$('jmsg').textContent=say}
  else if(!LX[word]&&!REV[word]&&J.steps.length===0){J.src='local';J.listen='';J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
  else{J.src='local';J.listen='';J.opts=neighbours(mu?mu.picks[mu.picks.length-1]:word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
  J.shownAll=J.shownAll.concat(J.opts).slice(J.mem?-80:-40);
@@ -959,7 +958,7 @@ function finish(){
   askAI({phase:'end',...(J.mem?{mem:1}:{}),word:J.start,steps:st.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),facts},12000).then(r=>{$('jnote').style.opacity='';if(J!==mine||!r||!r.observe)return;J.notice=r.observe+(r.q?'\n'+r.q:'');J.aiNotice=1;J.aiEnd={observe:r.observe,q:r.q||''};saveJ();$('jnote').textContent=J.notice})}
 }
 // the owner's ending (0.2.26): one question out of the way that was walked, nothing about speed, and then "did you get to something?"
-async function endAsk(){const mine=J,LOC='מה מכל זה הכי קרוב אליך עכשיו?',put=(q,src)=>{if(J!==mine)return;mine.notice=q;mine.endq={q,src};mine.talk=(mine.talk||[]).concat([{w:'d',t:'',q,at:Date.now(),n:mine.steps.length}]);TK.busy=0;saveJ();talkDraw()};
+async function endAsk(){const mine=J,LOC='מה מכל זה הכי קרוב אליך עכשיו?',put=(q,src)=>{if(J!==mine)return;mine.notice=q;mine.endq={q,src};mine.talk=(mine.talk||[]).concat([{w:'d',t:'',q,at:Date.now(),n:mine.steps.length}]);TK.busy=0;saveJ();talkDraw();talkLook('end')};
  TK={busy:1,out:0,fail:0};mine.hold=1;$('jsay').value='';talkDraw();
  {const l=(mine.talk||[]).slice(-1)[0];if(l&&l.n===mine.steps.length){TK.busy=0;talkDraw();return}} // nothing was picked since her last words: they still stand
  if(!(window.DASE_CFG||{}).ai){put(LOC,'local');return}
@@ -970,20 +969,33 @@ async function endAsk(){const mine=J,LOC='מה מכל זה הכי קרוב אל�
 // J.hold: 1 = waits on the first screen, 0 = he closed it. All of it lives in the journey, in this browser and in his own Drive.
 let TK={busy:0,out:0,fail:0};
 const BACK=/^(אז )?((איפה|היכן) (היינו|עצרנו|הפסקנו)|((בוא|בואי) )?(להמשיך|נמשיך|תמשיכי) (מכאן|משם|מאיפה ש.{2,30}|מאותו מקום))[ ?!.]*$/;
-const talkOut=()=>(J.talk||[]).slice(-12).map(x=>x.w==='me'?{me:FIND.reduce((t,f)=>t.replace(f[0],'[הוסתר]'),x.t)}:{say:x.t||'',q:x.q||''});
+const talkOut=j=>((j||J).talk||[]).slice(-12).map(x=>x.w==='me'?{me:FIND.reduce((t,f)=>t.replace(f[0],'[הוסתר]'),x.t)}:{say:x.t||'',q:x.q||''});
 function talkDraw(){if(!J)return;const T=J.talk||[],l=T[T.length-1],mineLast=!!l&&l.w==='me',old=mineLast||!l?T:T.slice(0,-1);
  $('jthread').innerHTML=TK.out?'':old.map(x=>x.w==='me'?'<p class="me">'+esc(x.t)+'</p>':'<p>'+esc([x.t,x.q].filter(Boolean).join('\n'))+'</p>').join('');$('jthread').scrollTop=1e6;if(old.length)JC.textContent='';
  $('jnote').style.opacity=TK.busy?.6:'';$('jnote').textContent=TK.out?'':TK.busy?'…':mineLast?'':l?[l.t,l.q].filter(Boolean).join('\n'):'';
  $('jtalk').hidden=!!TK.out;$('jacc').hidden=!TK.out;$('jinv').hidden=true;
  $('jsay').hidden=mineLast;$('jsend').textContent=mineLast?'לנסות שוב':'לענות';$('jsend').disabled=$('jgo').disabled=!!TK.busy;
- $('jtmsg').textContent=TK.fail||(mineLast&&!TK.busy)?'המענה לא הגיע. מה שכתבת נשמר.':''}
+ $('jtmsg').textContent=TK.fail||(mineLast&&!TK.busy)?'המענה לא הגיע. מה שכתבת נשמר.':'';talkOld()}
 async function talkSend(){if(!J||TK.busy)return;const mine=J,T=J.talk=J.talk||[],l=T[T.length-1];
  if(!l||l.w!=='me'){const t=$('jsay').value.trim();if(!t){$('jsay').focus();return}T.push({w:'me',t:t.slice(0,600),at:Date.now()});$('jsay').value='';$('jsay').style.height='';DS.log('j_talk',{n:T.filter(x=>x.w==='me').length,len:t.length})}
- TK.busy=1;TK.fail=0;saveJ();talkDraw();
+ TK.busy=1;TK.fail=0;saveJ();talkDraw();talkLook('say');
  const r=await askAI({phase:'end',mem:1,say:1,word:mine.start,steps:mine.steps.map(s=>({pick:s.pick,k:s.kd||s.type})),talk:talkOut()},25000);
  if(J!==mine)return;TK.busy=0;
  if(r&&(r.care||r.say||r.q)){const say=r.care?'נשמע שקשה עכשיו. לא חייבים להיות עם זה לבד: ער״ן, 1201, בכל שעה.':r.say||'',q=r.care?'':r.q||'';T.push({w:'d',t:say,q,at:Date.now(),n:mine.steps.length});if(q)mine.notice=q;saveJ()}else TK.fail=1;
  talkDraw()}
+// ---------- something he already said, next to what he says now (0.2.31, only the owner) ----------
+// She answers as always, and does not wait for this. A few seconds later, only if the AI is sure, one quiet line: when, and his old words. He opens it or not. Once in a journey.
+// J.look: every search, also what was found and not shown. link.sure 1-3, link.his: 1 = words he wrote himself. shown / opened / no = "not related".
+window.Past&&Past.use(t=>FIND.reduce((a,f)=>a.replace(f[0],'[הוסתר]'),String(t||'')));
+async function talkLook(after){const mine=J;if(!mine||!window.Past||!Learn.on('link')||(mine.look||[]).some(x=>x.shown))return;const T=mine.talk||[],l=T[T.length-1];if(!l)return;
+ const at=T.length+(after==='say'?1:0);await Past.load();const P=pastAll(l.w==='me'?l.t:mine.steps.slice(-2).map(s=>s.pick).join(' '),24),Q=Past.map();if(!P.length&&!Q.length)return;Past.wrote(Q.length);
+ const r=await askAI({phase:'end',mem:1,look:1,word:mine.start,steps:mine.steps.map(s=>({pick:s.pick})),talk:talkOut(mine),past:P.map(pastOut),map:Past.outMap(Q)},25000);
+ const k=r&&r.link,p=k&&k.n&&P[k.n-1],m=k&&k.m&&Q[k.m-1],good=(p&&Past.real(k.quote,p))||(m&&Past.real(k.quote,{start:m.t})),o={quote:k&&k.quote,q:k&&k.q,note:k&&k.note||'',sure:k&&k.sure};
+ const rec={at:Date.now(),after,n:mine.steps.length,t:at,past:P.length,map:Q.length,ok:r&&!r.error?1:0,link:!good?null:m?{...o,id:m.id,map:1,his:m.his}:{...o,id:p.id,days:p.days,start:p.start,his:Past.real(k.quote,{start:p.start,own:p.own})?1:0}};
+ (mine.look=mine.look||[]).push(rec);const show=()=>{if(J!==mine||$('jsum').hidden||TK.out||mine.talk.length!==at)return;if(TK.busy){setTimeout(show,400);return}rec.shown=Date.now();DS.log('j_old',{a:'show',sure:rec.link.sure});saveJ();talkDraw()};
+ if(rec.link&&rec.link.sure>=3&&!mine.look.some(x=>x.shown))show();if(J===mine)saveJ()}
+function talkOld(){const T=J.talk||[],l=T[T.length-1],b=$('jold'),k=(J.look||[]).find(x=>x.shown&&!x.opened&&x.t===T.length);b.hidden=TK.busy||TK.out||!(k||(l&&l.from));b.className=k?'':'no';b.textContent=k?(k.link.map?'במפה שלך אישרת: "':Past.ago(k.link.days)+(k.link.his?': "':' בחרת: "'))+k.link.quote+'"':'לא קשור';
+ b.onclick=()=>{if(k){k.opened=Date.now();T.push({w:'d',t:b.textContent,q:k.link.q,at:Date.now(),n:J.steps.length,from:k.link.id});J.notice=k.link.q;DS.log('j_old',{a:'open'})}else{const o=J.look.find(x=>x.opened&&!x.no);T.pop();if(o){o.no=Date.now();Past.unrelated(o.link.id)}const q=T.filter(x=>x.w==='d'&&x.q).slice(-1)[0];J.notice=q?q.q:'';DS.log('j_old',{a:'no'})}saveJ();talkDraw()}}
 function talkGo(){if(!J||TK.busy)return;const l=(J.talk||[]).filter(x=>x.w==='d'&&x.q).slice(-1)[0];$('jsay').blur();
  $('jsum').hidden=true;$('jend').hidden=false;$('jbreak').hidden=false;DS.log('j_on',{n:J.steps.length});step(l?l.q:J.steps[J.steps.length-1].pick)}
 function talkLeave(){if(!J)return;J.hold=1;saveJ();$('jsay').blur();if(J.got!=null){endJourney();return}TK.out=1;talkDraw()}
@@ -1637,7 +1649,7 @@ function afterGate(){if(window.Learn)setTimeout(()=>{try{const card=()=>window._
  async function check(){try{const r=await fetch('config.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/version:\s*'([^']+)'/);
   if(m&&newer(m[1],CFG.version||'0')){NV=m[1];const n=t.match(/notes:\s*(\[[\s\S]*?\])/);try{NN=n?JSON.parse(n[1]):[]}catch(_){NN=[]}$('upd').textContent='יש עדכון · '+NV+' ↻';$('upd').classList.add('on')}}catch(_){}}
  $('upd').onclick=async()=>{$('upd').classList.remove('on');$('updv').classList.add('on');$('updt').textContent='מעדכן ל-'+NV+'…';$('updn').innerHTML='';$('updok').hidden=true;DS.log('upd_start',{to:NV});
-  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js','shell.js','sound.js','here.js','play.js','journal.js','ball.js','mixer.js','mp3.js','learn.js','keep.js','trace.js','bring.js'];let k=0;
+  const files=['./','index.html','meet.html','meet.tw.css','ds.js','config.js','manifest.webmanifest','sw.js','games/bubbles.html','games/tiles.html','games/values.html','games/shim.js','games/door.js','glow.js','know.js','acts.js','map.js','creator.js','activities.json','pulse.js','lead.js','shell.js','sound.js','here.js','play.js','journal.js','ball.js','mixer.js','mp3.js','learn.js','past.js','keep.js','trace.js','bring.js'];let k=0;
   const names=('caches' in window)?(await caches.keys()).filter(x=>x.startsWith('dase-')):[];
   for(const f of files){try{const r=await fetch(f,{cache:'reload'});if(r.ok)for(const nm of names){const c=await caches.open(nm);await c.put(new Request(new URL(f,location.href).href),r.clone());if(f==='index.html')await c.put('index.html',r.clone())}}catch(_){}
    k++;$('updb').style.width=Math.round(k/files.length*100)+'%'}
@@ -1709,6 +1721,7 @@ const T={app:e=>'פתחת את DaSE'+(e.inst?' (מותקנת)':'')+' · '+({andr
  ring:e=>'נגיעות בטבעת: '+Object.entries(e).filter(([k])=>k!=='t'&&k!=='ev').map(([k,v])=>({tap:'הקשה',double:'הקשה כפולה',drag:'גרירה',hold:'החזקה',wheel:'צבעים',pinch:'צביטה'}[k]||k)+' '+v).join(', '),
  colors:()=>'פתחת צבעים',quality:e=>'בחרת ביצועים: '+e.set,slow:e=>'הטבעת האטה ('+e.ms+' מ״ש לפריים)',signin:()=>'התחברת לגוגל',sync:e=>'סנכרון'+(e.got?': הגיע מידע ממכשיר אחר':''),sync_err:e=>'סנכרון נכשל ('+e.k+')',
  invite_ok:e=>'נכנסת עם קוד הזמנה מספר '+e.code,invite_req:e=>'ביקשת להזמין את '+(e.name||'')+' ('+e.mail+')',
+ j_old:e=>'↩ מהעבר: '+({show:'הוצג',open:'נפתח',no:'לא קשור'}[e.a]||''),
  play:e=>'🎲 משחק שאלה: '+({light:'אור',gravity:'כבידה',hold:'החזקה',erase:'מחיקה',state:'ככה אני עכשיו'}[e.g]||e.g)+(e.a==='start'?', התחלה':e.a==='left'?', נעצר באמצע':', נגמר'),
  consent:e=>e.on?'הסכמת לשתף את היומן':'ביטלת את השיתוף',note:e=>'✎ כתבת ליובל: "'+e.text+'"',err:e=>'⚠ שגיאה: '+e.m};
 function line(e){const d=new Date(e.t),h=d.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' '+d.toTimeString().slice(0,5);return `<div><span>${h}</span><b style="font-weight:400">${esc((T[e.ev]||(()=>e.ev))(e))}</b></div>`}
