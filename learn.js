@@ -27,14 +27,14 @@
   function judge() { var js = 0, n = 0, a = 0, b = 0; words().forEach(function (j) { var m = 0; j.steps.forEach(function (s) { var p = s.pr, c = (s.options || []).indexOf(s.pick); if (!p || !p.k || !(p.k[c] > 0) || !(p.s[c] > 0)) return; m++; n++; a += Math.log(p.k[c] * p.k.length); b += Math.log(p.s[c] * p.s.length); }); if (m > 1) js++; });
     return { journeys: js, picks: n, kind: a, place: b, left: Math.max(0, NEED - js), is: js < NEED ? 'early' : a <= -LN3 ? 'no' : a < LN3 ? 'open' : b >= a ? 'place' : 'yes' }; }
   function links() { var n = 0, got = 0, ex = 0; words().forEach(function (j) { j.steps.forEach(function (s) { if (!s.link) return; n++; ex += 1 / Math.max(1, (s.options || []).length); if (s.linked) got++; }); }); return { n: n, got: got, ex: ex }; }
-  // ---------- the day after: one question, once ----------
+  // ---------- the day after: one question, and once more if it was not answered ----------
   var day = function (t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
   function due() { if (!on('next')) return null; var now = Date.now(), l = words().filter(function (j) { var d = Math.round((day(now) - day(j.ts || 0)) / 864e5); return d >= 1 && d <= 3 && j.steps.length >= 3; }).sort(function (a, b) { return b.ts - a.ts; })[0]; // the last journey from before today
-    return l && !l.after && now - l.ts > 6 * 36e5 ? l : null; }
-  function write(id, a) { var l = rd('dase_journeys', []), j = l.filter(function (x) { return x && x.id === id; })[0]; if (!j) return; j.after = { at: Date.now(), a: a }; if (j.up) j.up = Date.now(); DS.set('dase_journeys', JSON.stringify(l)); }
+    return l && (!l.after || (l.after.a == null && (l.after.n || 1) < 2)) && now - l.ts > 6 * 36e5 ? l : null; }
+  function write(id, a) { var l = rd('dase_journeys', []), j = l.filter(function (x) { return x && x.id === id; })[0]; if (!j) return; j.after = { at: Date.now(), a: a, n: ((j.after && (j.after.n || 1)) || 0) + (a === null ? 1 : 0) }; if (j.up) j.up = Date.now(); DS.set('dase_journeys', JSON.stringify(l)); }
   function ask(box, busy, then) { var j = due(); if (!j || busy() || box.children.length) return false;
     box.innerHTML = '<p id="lnQ" style="flex-basis:100%;text-align:center;margin:0 0 2px">נשאר איתך משהו מהמסע "' + esc(String(j.start || '').slice(0, 40)) + '"?</p>' + [['yes', 'כן'], ['no', 'לא'], ['changed', 'משהו השתנה']].map(function (x) { return '<button data-after="' + x[0] + '">' + x[1] + '</button>'; }).join('');
-    var t = setTimeout(function () { if (document.getElementById('lnQ') && !document.hidden) { write(j.id, null); DS.log('j_after', { a: 'show' }); } }, 2500); // seen once is enough, it does not come back
+    var t = setTimeout(function () { if (document.getElementById('lnQ') && !document.hidden) { write(j.id, null); DS.log('j_after', { a: 'show' }); } }, 2500); // seen and not answered: it comes back once more, and then no more (Yuval, 30.12.2026, 14:39)
     [].forEach.call(box.querySelectorAll('[data-after]'), function (b) { b.onclick = function (e) { e.stopPropagation(); clearTimeout(t); write(j.id, b.dataset.after); DS.log('j_after', { a: b.dataset.after }); box.innerHTML = ''; if (then) then(); }; });
     return true; }
   // ---------- the creator's room, "what she learned": plain words, one word for each ability ----------
@@ -47,7 +47,7 @@
       { k: 'predict', t: 'מנבאת לפני שאתה בוחר', s: J.is === 'yes' ? 'ok' : J.is === 'no' || J.is === 'place' ? 'no' : 'try', w: { early: m, open: 'עוד לא ברור. צריך עוד מסעות', yes: 'צודקת יותר מהמקרה', no: 'טועה יותר מהמקרה. צריך לנסות משהו אחר', place: 'צודקת, אבל רק לפי המקום על המסך' }[J.is] },
       { k: 'past', t: 'מתחברת למסע קודם', s: L.n < 12 ? 'try' : L.got > L.ex * 1.5 ? 'ok' : L.got < L.ex ? 'no' : 'try', w: L.n < 12 ? 'עוד מוקדם לדעת' : L.got > L.ex * 1.5 ? 'אתה לוקח את החיבורים האלה יותר מהמקרה' : L.got < L.ex ? 'אתה כמעט לא לוקח אותם' : 'עוד לא ברור' },
       { k: 'link', t: 'מזכירה לך מילים שלך מפעם', s: LK.s ? (LK.o ? 'ok' : 'try') : 'wait', w: LK.s ? 'הראתה ' + LK.s + ', פתחת ' + LK.o + (LK.n ? ', לא קשור ' + LK.n : '') : 'רק כשהיא בטוחה, פעם אחת במסע' },
-      { k: 'next', t: 'שואלת למחרת', s: af ? 'ok' : 'wait', w: af ? { yes: 'בפעם האחרונה נשאר משהו', no: 'בפעם האחרונה לא נשאר', changed: 'בפעם האחרונה משהו השתנה' }[af.after.a] : 'תשאל פעם אחת, ביום שאחרי מסע' },
+      { k: 'next', t: 'שואלת למחרת', s: af ? 'ok' : 'wait', w: af ? { yes: 'בפעם האחרונה נשאר משהו', no: 'בפעם האחרונה לא נשאר', changed: 'בפעם האחרונה משהו השתנה' }[af.after.a] : 'תשאל ביום שאחרי מסע, ואם לא ענית, עוד פעם אחת' },
       { t: 'מציעה לפי מה שלמדה', s: 'wait', w: J.is === 'yes' ? 'הניבוי עובד. אפשר לפתוח, כשתגיד' : 'תיפתח רק אם הניבוי יצליח' },
       { t: 'רואה איך אתה משתנה', s: 'wait', w: 'צריך כמה שבועות' }]; }
   function room() { return '<h3 style="margin-top:0">מה היא לומדת עליך</h3>' + state().map(function (x) { var off = x.k && !on(x.k), s = off ? 'off' : x.s; return '<label class="lnr"><input type="checkbox"' + (x.k ? ' data-ln="' + x.k + '"' + (off ? '' : ' checked') : ' disabled') + '><span><b>' + x.t + '</b><small>' + (off ? 'לא עובדת עכשיו' : x.w) + '</small></span><i class="ln-' + s + '">' + ST[s] + '</i></label>'; }).join('') + '<h3>המפה</h3>'; }

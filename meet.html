@@ -712,7 +712,7 @@
         const shouldBeActive = session.stage >= 2;
         if (shouldBeActive) {
           dase.active = true;
-          dase.opacity = Math.min(1, dase.opacity + dt * 0.00055);
+          dase.opacity = Math.min(1, dase.opacity + dt * 0.00066);
         } else {
           dase.opacity = Math.max(0, dase.opacity - dt * 0.0012);
           if (dase.opacity <= 0.01) dase.active = false;
@@ -2027,7 +2027,7 @@ void main(){
     function frame(n){if(!running)return;if(window.__rest&&__rest()){requestAnimationFrame(frame);return}const t=(n-t0)/1000;const dt=Math.min(.05,(n-last)/1000);last=n;
       if(cur.LANG!==tgt.LANG){cur=Object.assign({},tgt);langFade=0}cur.LQ=tgt.LQ;langFade=Math.min(1,langFade+dt*1.6);
       for(const k of KEYS){const a=cur[k],b=tgt[k];if(k==='HUE'){let d=((b-a+1.5)%1)-.5;cur[k]=((a+d*Math.min(1,dt*3))%1+1)%1}else cur[k]=a+(b-a)*Math.min(1,dt*3)}
-      birth=Math.min(1,birth+dt*.45);
+      birth=Math.min(1,birth+dt*.55);
       gl.enable(gl.SCISSOR_TEST);gl.viewport(0,0,cv.width,cv.height);gl.scissor(0,0,cv.width,cv.height);
       const main=Object.assign({},cur,{P:cur.P*(.15+.85*birth)*(.25+.75*langFade)});
       draw(main,0,0,cv.width,cv.height,t,t-touchT,1);
