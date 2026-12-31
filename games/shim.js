@@ -146,7 +146,7 @@
       .forEach(function (x) { ((x.data && x.data.words) || []).forEach(function (w) { add(typeof w === 'string' ? w : w.label, (x.data && x.data.ai_name) || 'דאסי'); }); });
     // 2. one word you chose some days ago and have not met since: the surprise
     var j = rd('dase_journeys', []), now = Date.now(), recent = {}, old = [];
-    j.forEach(function (x) { var age = now - (x.ts || 0); (x.steps || []).forEach(function (s) { if (!s.pick) return; if (age < 2 * 864e5) recent[s.pick] = 1; else if (age < 30 * 864e5) old.push(s.pick); }); });
+    j.forEach(function (x) { var age = now - (x.ts || 0); (x.steps || []).forEach(function (s) { if (!s.pick) return; if (age < 2 * 864e5) recent[s.pick] = 1; else if (age < 30 * 864e5 && x.game !== 'values' && !x.private) old.push(s.pick); }); }); // never from "what is not for sale" or the private area: these words go on to the AI with the rest of the set (found by the standing check, 31.12.2026)
     old = old.filter(function (w) { return !recent[w]; });
     if (old.length && !out.length) add(old[Math.floor(Math.random() * old.length)], 'זיכרון');
     return out;
