@@ -141,7 +141,7 @@ body.inj .stage{display:none}
 #jtalk{width:min(520px,calc(100vw - 36px))}#jtalk[hidden]{display:none}
 #jthread{max-height:24vh;overflow:auto;text-align:start;margin:0 0 10px}#jthread:empty{display:none}#jthread p{margin:0 0 8px;color:var(--mut);font-size:15px;white-space:pre-line;overflow-wrap:anywhere}#jthread p.me{color:var(--ink);padding-inline-start:18px}
 #jsay{display:block;box-sizing:border-box;width:100%;min-height:48px;max-height:22vh;resize:none;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:400 17px/1.45 Rubik,sans-serif;padding:10px 4px;margin:0 0 12px;text-align:start}
-#jsay[hidden],#jold[hidden]{display:none}#jold{display:block;margin:2px auto 8px;min-height:44px;max-width:100%;border:0;border-inline-start:2px solid var(--mut);background:transparent;color:var(--mut);font:400 16px/1.4 Rubik,sans-serif;padding:6px 12px;text-align:start;overflow-wrap:anywhere;animation:joldin .9s both}#jold.no{border:0;font-size:14px;text-decoration:underline;text-underline-offset:3px}@keyframes joldin{from{opacity:0}}@media(prefers-reduced-motion:reduce){#jold{animation:none}}#jtalk button:disabled{opacity:.45}#jtmsg{color:var(--mut);margin:8px 0 0;font-size:15px}#jtmsg:empty{display:none}
+#jfar{flex-basis:100%;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;color:var(--ink)}#jfarT{width:112px;text-align:start;font-weight:400}#jfar input{width:min(230px,52vw);height:44px;margin:0;accent-color:var(--ink)}.jbar:has(#jdir:not([hidden])) #jmsg{display:none}.jbar:has(#jdir:not([hidden])) #jstep:empty{display:none}#jdir{row-gap:0}@media(max-height:690px){.jbar:has(#jdir:not([hidden])){bottom:calc(10vh + 4px)}}#jsay[hidden],#jold[hidden]{display:none}#jold{display:block;margin:2px auto 8px;min-height:44px;max-width:100%;border:0;border-inline-start:2px solid var(--mut);background:transparent;color:var(--mut);font:400 16px/1.4 Rubik,sans-serif;padding:6px 12px;text-align:start;overflow-wrap:anywhere;animation:joldin .9s both}#jold.no{border:0;font-size:14px;text-decoration:underline;text-underline-offset:3px}@keyframes joldin{from{opacity:0}}@media(prefers-reduced-motion:reduce){#jold{animation:none}}#jtalk button:disabled{opacity:.45}#jtmsg{color:var(--mut);margin:8px 0 0;font-size:15px}#jtmsg:empty{display:none}
 #sugs .bk{flex-basis:100%;text-align:center;margin:0 0 2px}#sugs .bk small{display:block;color:var(--mut);margin-bottom:2px}
 #jnote{font-size:19px;max-width:520px;margin:0 0 6px;white-space:pre-line}
 #mirror{position:fixed;inset-inline:0;bottom:0;max-height:86vh;overflow:auto;background:var(--panel);backdrop-filter:blur(10px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 18px 28px;z-index:6;transform:translateY(105%);transition:transform .45s}
@@ -163,7 +163,7 @@ body.inj .stage{display:none}
  <div id="jopts"></div>
  <div class="jbar">
   <div id="jmsg"></div>
-  <div class="jrow" id="jdir" hidden role="group" aria-label="מה לעשות עם מה שסימנת"><button data-dir="exact">לדייק</button><button data-dir="new">כיוון חדש</button><button data-dir="auto">דאסי תחליט</button></div>
+  <div class="jrow" id="jdir" hidden role="group" aria-label="מה לעשות עם מה שסימנת"><button data-dir="exact">לדייק</button><button data-dir="walk">לטייל</button><button data-dir="mix">דאסי תחליט</button><label id="jfar"><input id="jfarR" type="range" min="1" max="4" step="1" aria-label="כמה רחוק לטייל"><b id="jfarT"></b></label></div>
   <div class="jrow" id="jnorm"><button id="jbreak">שבור את השרשרת</button><button id="jend">מספיק לעכשיו</button></div>
   <div id="jstep"></div>
   <div id="jsum" hidden>
@@ -707,7 +707,7 @@ $('sugs').addEventListener('click',e=>{
   OPEN=null;commit(t);return}
  const b=e.target.closest('[data-s]');if(!b)return;const i=+b.dataset.s;DS.log('sug',{i});
  if(i===0){$('sugs').innerHTML='';F.focus()}
- else if(i===1){if(meetChar()){openWords('guess');return}const hr=new Date().getHours();const ws=hr<11?['מתעורר','כבד','סקרן']:hr<17?['עסוק','מפוזר','זורם']:hr<22?['עייף','רך','מחשבות']:['שקט','ער','לבד'];
+ else if(i===1){if(MEMO()){guessMine();return}if(meetChar()){openWords('guess');return}const hr=new Date().getHours();const ws=hr<11?['מתעורר','כבד','סקרן']:hr<17?['עסוק','מפוזר','זורם']:hr<22?['עייף','רך','מחשבות']:['שקט','ער','לבד'];
   $('sugs').innerHTML=ws.map(x=>`<button data-w="${x}">${x}</button>`).join('')}
  else if(i===2){startJourney('מה בא לי')}
  else if(i===3){$('sugs').innerHTML='';openMirror()}
@@ -840,6 +840,19 @@ async function openWords(how){const ch=meetChar();if(!ch)return false;hideNeed()
   OPEN={src:'ai',how,listen:r.listen||'',opts:r.options.map(o=>({t:o.t,why:o.why||'',k:o.k})),local:mine.opts.map(o=>o.t),at:performance.now(),meet:mine.meet};
   drawOpen();if(r.listen)show(r.listen,4500);DS.log('open_show',{how,src:'ai'})}
  return true}
+// ---------- "let you guess" (0.2.33, only the owner). Yuval, 30.12.2026: "tired, soft, thoughts" is not a guess. It was the clock, on a device where the first meeting was not done
+// Now it grows from his journeys and the map. If the AI does not answer: things he really started from or wrote, never words by the hour
+function guessOwn(){try{const seen=new Set(),D0=/תשוק|פנטז|מיני|סקס|חשק|יצר|ארוט/;return JSON.parse(localStorage.getItem('dase_journeys')||'[]').filter(x=>x&&!x.kind&&!x.private&&x.got!=='no'&&x.accurate!=='no').sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,30).map(x=>({x,p:(x.steps||[]).map(s=>s.pick).filter(Boolean)})).filter(o=>!D0.test(JSON.stringify([o.x.start,o.p]))).map(o=>{const t=String(o.p[o.p.length-1]||'').split(' · ')[0];return{t,why:'לשם הגעת '+Past.ago(Math.round((new Date().setHours(0,0,0,0)-new Date(o.x.ts).setHours(0,0,0,0))/864e5)),k:typeOf(t),jid:o.x.id}}).filter(o=>o.t&&!seen.has(o.t)&&seen.add(o.t)).slice(0,5)}catch(_){return[]}}
+async function guessMine(){hideNeed();$('sugs').innerHTML='';const me=OPEN={src:'wait',how:'guess',listen:'',opts:[],at:performance.now(),meet:''};show('רגע, אני מנחשת…',12000);let P=[],Q=[],r=null;
+ if(window.Past){await Past.load();P=Past.find(JSON.parse(localStorage.getItem('dase_journeys')||'[]'),{id:'',steps:[]},{n:20,skip:Past.skip()});Q=Past.map()}
+ let old=[];try{old=JSON.parse(localStorage.getItem('dase_guess')||'[]')}catch(_){}
+ if(P.length||Q.length){if(Q.length)Past.wrote(1);r=await askAI({phase:'open',guess:1,hour:new Date().getHours(),past:P.map(pastOut),map:Past.outMap(Q),shown:old},20000)}
+ if(OPEN!==me||J)return;
+ if(r&&r.care){OPEN=null;show('נשמע שכבד לך. בער"ן עונים בכל שעה, 1201.',9000);return}
+ const ai=!!(r&&r.options&&r.options.length>=3),opts=ai?r.options.map(o=>({t:o.t,why:o.why||'',k:o.k,...(o.from&&P[o.from-1]?{jid:P[o.from-1].id}:o.map&&Q[o.map-1]?{jid:Q[o.map-1].id}:{})})):guessOwn();
+ if(!opts.length){OPEN=null;show('עוד אין לי ממה לנחש. תן לי מילה אחת',4500);F.focus();return}
+ OPEN={src:ai?'ai':'local',how:'guess',listen:ai?r.listen||'':'',opts,at:performance.now(),meet:''};drawOpen();show(OPEN.listen||(ai?'זה ניחוש. אולי אחד מאלה':'לא הצלחתי לנחש עכשיו. אלה מקומות שהיית בהם'),5000);
+ if(ai)try{localStorage.setItem('dase_guess',JSON.stringify(old.concat(opts.map(o=>o.t)).slice(-18)))}catch(_){}DS.log('open_show',{how:'guess',src:OPEN.src,n:opts.length})}
 // ---------- a surprise on entering: one a day, never the same kind twice in a row, built only from what really happened ----------
 function surprise(){try{
  const day=new Date().toDateString();if(localStorage.getItem('dase_surprise_day')===day)return false;
@@ -887,12 +900,12 @@ async function step(word){
  $('jstep').textContent=J.mem?'':(J.steps.length+1)+' / 4';
  let got=null,P=[],Q=[];if(J.mem&&window.Past&&!J.steps.length)await Past.load();if(J!==mine||J.center!==word)return;
  if((window.DASE_CFG||{}).ai){JO.innerHTML='';$('jmsg').textContent='מקשיבה…';HV.take();
-  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){{const ls=J.steps.map(s=>s.link&&s.link.id),went=new Set(ls.filter(Boolean));P=(ls.length&&ls[ls.length-1])||(window.Learn&&!Learn.on('past'))?[]:pastFor(word).filter(x=>!went.has(x.id))}/* not in every step, and never the same old journey twice */req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(pastOut);if(P.length&&window.Past){Q=Past.map().filter(m=>!J.steps.some(s=>s.link&&s.link.id===m.id));if(Q.length){req.map=Past.outMap(Q);Past.wrote(1)}}req.passed=passed();if(J.talk)req.talk=talkOut();if(mu)req.multi={picks:mu.picks,mode:mu.mode}}J.link=null;
-  const t0=performance.now();got=await askAI(req,9000);
+  const req={phase:'next',word:J.start,center:word,steps:J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.type})),shown:J.shownAll};if(J.mem){{const ls=J.steps.map(s=>s.link&&s.link.id),went=new Set(ls.filter(Boolean));P=(ls.length&&ls[ls.length-1]&&!(mu&&mu.far>2))||(window.Learn&&!Learn.on('past'))?[]:pastFor(word).filter(x=>!went.has(x.id))}/* not in every step, and never the same old journey twice */req.mem=1;req.steps=J.steps.map(s=>({pick:s.pick,ms:s.ms,k:s.kd||s.type}));req.past=P.map(pastOut);if(P.length&&window.Past){Q=Past.map().filter(m=>!J.steps.some(s=>s.link&&s.link.id===m.id));if(Q.length){req.map=Past.outMap(Q);Past.wrote(1)}}req.passed=passed();if(J.talk)req.talk=talkOut();if(mu)req.multi={picks:mu.picks,mode:mu.mode,...(mu.far?{far:mu.far}:{})}}J.link=null;J.links=[];J.d={};J.tie={};
+  const t0=performance.now();got=await askAI(req,J.mem?20000:9000);
   if(J!==mine||J.center!==word)return;
   J.x=(J.x||[]).concat([{n:J.steps.length+1,sent:{center:req.center,steps:req.steps.length,shown:req.shown.length},ok:!!(got&&got.options&&got.options.length>=3),ms:Math.round(performance.now()-t0),listen:got&&got.listen||'',got:got&&got.options?got.options.map(o=>o.t+':'+o.k):[]}])}
- if(J.mem&&got&&got.options&&got.options.length>=3){const l=got.options.find(o=>o.from&&P[o.from-1]);if(l)J.link={w:l.t,id:P[l.from-1].id};else{const m=got.options.find(o=>o.map&&Q[o.map-1]);if(m)J.link={w:m.t,id:Q[m.map-1].id,map:Q[m.map-1].t}}got.options=shuf(got.options);DS.log('j_mem',{past:P.length,link:l?1:0,n:got.options.length})}
- if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';let say=J.listen;if(mu){mu.did=got.did||'';if(mu.mode==='auto'&&mu.did)say=(mu.did==='exact'?'בחרתי לדייק. ':'בחרתי כיוון חדש. ')+say}{const o=M&&M.linked&&window.Past?JSON.parse(localStorage.getItem('dase_journeys')||'[]').find(x=>x.id===M.link.id):null;if(M&&M.linked&&M.link.map)say='"'+M.link.w+'" נולד ממה שאישרת במפה: "'+M.link.map+'". '+say;else if(o)say='"'+M.link.w+'" המשיך '+(o.kind?'משחק':'מהמסע "'+String(o.start).slice(0,40)+'"')+', '+Past.ago(Math.round((new Date().setHours(0,0,0,0)-new Date(o.ts).setHours(0,0,0,0))/864e5))+'. '+say}/* she used something old, so she says it */$('jmsg').textContent=say}
+ if(J.mem&&got&&got.options&&got.options.length>=3){const l=got.options.find(o=>o.from&&P[o.from-1]);if(l)J.link={w:l.t,id:P[l.from-1].id};else{const m=got.options.find(o=>o.map&&Q[o.map-1]);if(m)J.link={w:m.t,id:Q[m.map-1].id,map:Q[m.map-1].t}}got.options.forEach(o=>{if(o.from&&P[o.from-1])J.links.push({w:o.t,id:P[o.from-1].id});else if(o.map&&Q[o.map-1])J.links.push({w:o.t,id:Q[o.map-1].id,map:Q[o.map-1].t});if(o.d)J.d[o.t]=o.d;if(o.w)J.tie[o.t]=o.w});got.options=shuf(got.options);DS.log('j_mem',{past:P.length,link:l?1:0,n:got.options.length})}
+ if(got&&got.options&&got.options.length>=3){J.opts=got.options.map(o=>o.t);got.options.forEach(o=>J.kinds[o.t]=o.k);J.ai=true;J.src='ai';J.listen=got.listen||'';let say=J.listen;if(mu){mu.did=got.did||'';if(mu.mode==='auto'&&mu.did)say=(mu.did==='exact'?'בחרתי לדייק. ':'בחרתי כיוון חדש. ')+say}{const o=M&&M.linked&&window.Past?JSON.parse(localStorage.getItem('dase_journeys')||'[]').find(x=>x.id===M.link.id):null;if(M&&M.linked&&M.link.map)say='"'+M.link.w+'" נולד ממה שאישרת במפה: "'+M.link.map+'". '+say;else if(o)say='"'+M.link.w+'" המשיך '+(o.kind?'משחק':'מהמסע "'+String(o.start).slice(0,40)+'"')+', '+Past.ago(Math.round((new Date().setHours(0,0,0,0)-new Date(o.ts).setHours(0,0,0,0))/864e5))+'. '+say}/* she used something old, so she says it */if(M&&M.tie&&!(M.linked&&M.link))say=M.tie.map(x=>'"'+x[0]+'": '+x[1]).join(' · ')+(say?'. '+say:'');$('jmsg').textContent=say}
  else if(!LX[word]&&!REV[word]&&J.steps.length===0){J.src='local';J.listen='';J.opts=DOORS.slice();$('jmsg').textContent='כשאתה חושב על "'+word+'"… מה הכי קרוב?'}
  else{J.src='local';J.listen='';J.opts=neighbours(mu?mu.picks[mu.picks.length-1]:word,used);$('jmsg').textContent=J.steps.length===0?'מה הכי קרוב לזה עכשיו?':''}
  J.shownAll=J.shownAll.concat(J.opts).slice(J.mem?-80:-40);
@@ -913,16 +926,20 @@ const MK={l:[],seq:[],t:0,b:null,x:0,y:0,eat:0,
  clear(){clearTimeout(this.t);this.l=[];this.seq=[];this.b=null;this.eat=0;$('jdir').hidden=true;$('jnorm').hidden=false;$('jstep').textContent=''},
  flip(i){const at=this.l.indexOf(i);if(at<0&&this.l.length>=3){$('jstep').textContent='שלוש זה הכי הרבה. נגיעה במילה מסומנת מורידה אותה';vib(20);return}
   if(at<0)this.l.push(i);else this.l.splice(at,1);this.seq.push([Math.max(0,Math.round(performance.now()-J.shown)),i+1,at<0?1:0]);vib(at<0?14:6);
-  const b=JO.children[i];if(b)b.setAttribute('aria-pressed',at<0);const n=this.l.length;$('jdir').hidden=!n;$('jnorm').hidden=!!n;$('jstep').textContent=n?'אפשר לסמן עד שלוש':''},
+  const b=JO.children[i];if(b)b.setAttribute('aria-pressed',at<0);const n=this.l.length;$('jdir').hidden=!n;$('jnorm').hidden=!!n;$('jstep').textContent=''},
  down(e){clearTimeout(this.t);this.eat=0;const b=e.target.closest('[data-o]');if(!b||!J||!J.mem||this.l.length||e.button)return;this.b=b;this.x=e.clientX;this.y=e.clientY;this.t=setTimeout(()=>{if(this.b===b&&J&&b.isConnected){this.eat=1;this.flip(+b.dataset.o)}},450)},
  stop(){clearTimeout(this.t);this.b=null}};
 JO.addEventListener('pointerdown',e=>MK.down(e));JO.addEventListener('pointermove',e=>{if(MK.b&&Math.hypot(e.clientX-MK.x,e.clientY-MK.y)>12)MK.stop()});['pointerup','pointercancel','pointerleave'].forEach(k=>JO.addEventListener(k,()=>MK.stop()));
 JO.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-o]');if(!b||!J||!J.mem)return;e.preventDefault();if(MK.eat||MK.l.length)return;MK.stop();MK.flip(+b.dataset.o)}); // the right button and the menu key do the same
 addEventListener('keydown',e=>{if(e.key==='Escape'&&J&&MK.l.length){const sq=MK.seq.concat([[Math.round(performance.now()-J.shown),0,0]]);MK.clear();MK.seq=sq;[...JO.children].forEach(b=>b.removeAttribute('aria-pressed'))}});
-$('jdir').addEventListener('click',e=>{const d=e.target.closest('[data-dir]');if(!d||!J||!MK.l.length)return;const ws=MK.l.map(i=>J.opts[i]);DS.set('dase_marked','1');take(ws.join(' · '),{picks:ws,mode:d.dataset.dir,mk:{seq:MK.seq.slice()}})});
+// ---------- to wander (0.2.32, only the owner). Yuval, 30.12.2026: exact pulls to a result, and wandering is missing. How far is his ----------
+// far: 1 one step in the same matter, 2 the same thread in other parts of life, 3 through his own past and map, 4 surprise me. Each word may carry d (in / on / out) and w, what ties it.
+const FAR=['','צעד אחד מכאן','לצד אחר בחיים','דרך העבר שלי','תפתיעי אותי'],farNow=()=>{let n=0;try{n=+localStorage.getItem('dase_far')}catch(_){}return n>=1&&n<=4?n:2},farShow=()=>{const n=farNow();$('jfarR').value=n;$('jfarT').textContent=FAR[n];$('jfarR').setAttribute('aria-valuetext',FAR[n])};
+$('jfarR').addEventListener('input',e=>{DS.set('dase_far',String(e.target.value));farShow()});farShow();
+$('jdir').addEventListener('click',e=>{const d=e.target.closest('[data-dir]');if(!d||!J||!MK.l.length)return;const ws=MK.l.map(i=>J.opts[i]);DS.set('dase_marked','1');take(ws.join(' · '),{picks:ws,mode:d.dataset.dir,...(d.dataset.dir==='walk'?{far:farNow()}:{}),mk:{seq:MK.seq.slice()}})});
 JO.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||!J)return;if(MK.eat){MK.eat=0;return}if(MK.l.length){MK.flip(+b.dataset.o);return}take(J.opts[+b.dataset.o])});
-function take(w,mu){const many=!!mu&&mu.picks.length>1;
- J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:many?'m':typeOf(w),val:many?0:valOf(w),...(mu||(MK.seq.length?{mk:{seq:MK.seq.slice()}}:{})),...(J.link?{link:J.link,linked:(mu?mu.picks:[w]).includes(J.link.w)?1:0}:{}),...(J.mem?{kd:many?'m':J.kinds[w]||''}:{}),...(J.mem&&window.Learn?Learn.pull(J):{}),...(J.mem&&HV.on?{hv:HV.take()}:{})});
+function take(w,mu){const many=!!mu&&mu.picks.length>1,ws=mu?mu.picks:[w],hit=(J.links||[]).find(x=>ws.includes(x.w)),D=J.d||{},tie=ws.filter(x=>(J.tie||{})[x]).map(x=>[x,J.tie[x]]);if(hit)J.link=hit;
+ J.steps.push({center:J.center,options:J.opts.slice(),src:J.src||'local',listen:J.listen||'',pick:w,ms:Math.max(0,Math.round(performance.now()-J.shown)),type:many?'m':typeOf(w),val:many?0:valOf(w),...(mu||(MK.seq.length?{mk:{seq:MK.seq.slice()}}:{})),...(J.link?{link:J.link,linked:(mu?mu.picks:[w]).includes(J.link.w)?1:0}:{}),...(J.mem?{kd:many?'m':J.kinds[w]||''}:{}),...(Object.keys(D).length?{d:ws.map(x=>D[x]||''),ds:J.opts.map(x=>D[x]||'')}:{}),...(tie.length?{tie}:{}),...(J.mem&&window.Learn?Learn.pull(J):{}),...(J.mem&&HV.on?{hv:HV.take()}:{})});
  {const st=J.steps[J.steps.length-1];DS.log('j_step',{n:J.steps.length,ms:st.ms,type:st.type,val:st.val,src:st.src,at:J.opts.indexOf(st.pick),...(mu?{marked:mu.picks.length,mode:mu.mode}:{})})}
  KI=1;TT=.5;pluck(false);vib(8);tgt.P=Math.min(1,tgt.P+.03);
  if(J.mem)saveJ();if(J.steps.length>=4&&!J.mem)finish();else step(w)}
