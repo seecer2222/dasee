@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>דאסי: מי מחובר</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0d1117;color:#e8e6e0;font:17px/1.55 system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:28px 18px 60px}h1{font-size:25px;font-weight:600;margin:0 0 6px}p{margin:8px 0}.m{color:#a9b0ba;font-size:15px}
+button{font:inherit;min-height:50px;border-radius:14px;border:1px solid #3b4656;background:#17202c;color:inherit;padding:0 20px;margin:10px 0 0 8px}button.g{background:#dcc58c;color:#1a1712;border-color:#dcc58c}
+button:focus-visible{outline:3px solid #9fd0cc}.dev{border-top:1px solid #29323f;padding:16px 0}.dev b{font-weight:600}.big{font-size:52px;line-height:1.1;font-variant-numeric:tabular-nums}.off{color:#8d96a3}
+#num{font-size:58px;letter-spacing:4px;text-align:center;margin:10px 0}[hidden]{display:none}bdi{unicode-bidi:isolate}
+</style></head><body><main>
+<h1>מי מחובר עכשיו?</h1><p class="m">בדיקה בלבד. שום דבר לא נשמר ולא נשלח. הנתונים עוברים רק בתוך הטלפון, מנקסוס לדף הזה.</p>
+<p id="say" role="status" aria-live="polite">כשהשעון על היד, נוגעים כאן.</p><div id="num" hidden></div>
+<button class="g" id="go">להתחיל</button><button id="end" hidden>לעצור</button><button id="copy" hidden>להעתיק סיכום</button>
+<div id="list"></div></main>
+<script>
+(function () {
+  'use strict';
+  var AT = 'http://127.0.0.1:47815/v1/', KEY = 'dase_door', $ = function (i) { return document.getElementById(i); };
+  var on = false, next = 0, t0 = 0, dev = {}, box = {}, turn = 0, misses = 0;
+  function key(v) { try { if (v === null) localStorage.removeItem(KEY); else if (v) localStorage.setItem(KEY, v); return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function call(m, p) { var c = new AbortController(), k = setTimeout(function () { c.abort(); }, m === 'GET' && p === 'hello' ? 60000 : 6000), h = key() ? { Authorization: 'Bearer ' + key() } : {};
+    return fetch(AT + p, { method: m, headers: h, cache: 'no-store', signal: c.signal }).then(function (r) { return r.json().then(function (j) { j.code = r.status; return j; }); }).finally(function () { clearTimeout(k); }); }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function say(t) { if ($('say').textContent !== t) $('say').textContent = t; }
+  function med(a) { if (!a.length) return null; a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
+  function sec(ms) { return ms == null ? '?' : (Math.max(0, ms) / 1000).toFixed(1); }
+  async function pair() {
+    var a = await call('POST', 'pair');
+    if (a.error === 'wait') { say('סירבת לפני רגע. אפשר לנסות שוב בעוד דקה.'); return false; }
+    if (a.error === 'open') { say('כבר מחכה התראה מנקסוס. אם היא לא מתאימה, אפשר לנסות שוב בעוד שתי דקות.'); return false; }
+    if (!a.id) { say('נקסוס לא הצליח לבקש אישור.'); return false; }
+    $('num').textContent = a.number; $('num').hidden = false; say('עכשיו הגיעה התראה מנקסוס. אם המספר בה זהה למספר כאן, נוגעים ב"לאשר".');
+    for (;;) { await wait(1000); var s; try { s = await call('GET', 'pair?id=' + a.id); } catch (e) { continue; }
+      if (s.state === 'wait') continue;
+      $('num').hidden = true;
+      if (s.state === 'yes') { key(s.token); return true; }
+      say(s.state === 'no' ? 'לא אישרת. לא התחבר כלום.' : 'עבר הזמן. אפשר להתחיל שוב.'); return false; }
+  }
+  async function go() {
+    var my = ++turn; $('go').hidden = true; $('copy').hidden = true;
+    try {
+      say('מחפשת את נקסוס בטלפון. אם הדפדפן מבקש אישור, מאשרים.');
+      var h = await call('GET', 'hello');
+      if (!h.paired) { key(null); if (!await pair()) { $('go').hidden = false; return; } }
+      var s = await call('POST', 'start'); if (!s.live) throw new Error('start ' + s.code);
+      on = true; next = s.next; t0 = Date.now(); dev = {}; box = {}; misses = 0; $('list').textContent = ''; $('end').hidden = false;
+      say('מחכה לדופק הראשון. זה יכול לקחת עד 20 שניות.'); show(s);
+      while (on && my === turn) { await wait(700); if (!on || my !== turn) break;
+        try { var j = await call('GET', 'live?since=' + next); misses = 0;
+          if (j.code === 401) { key(null); stop('האישור בוטל. אפשר להתחיל שוב.'); break; }
+          if (!j.live) { stop('נקסוס סגר את החיבור, כי הדף לא היה פעיל. אפשר להתחיל שוב.'); break; }
+          take(j); show(j); } catch (e) { if (++misses > 8) { stop('נקסוס הפסיק לענות.'); break; } } }
+    } catch (e) { on = false; $('go').hidden = false; $('end').hidden = true; $('num').hidden = true;
+      say('לא הצלחתי להגיע לנקסוס. שלושה דברים לבדוק: שהדף פתוח בטלפון שבו נקסוס מותקן, שנקסוס פועל, ושבדפדפן אישרת גישה לאפליקציות במכשיר הזה.'); }
+  }
+  function take(j) { next = j.next; j.rows.forEach(function (r) { var d = dev[r.src] || (dev[r.src] = { hr: null, at: 0, n: 0, ok: 0, ibi: 0, ibiOk: 0, late: [], gaps: [], first: 0 });
+    if (!d.first) d.first = r.at - t0;
+    if (r.s === 'hr') { d.n++; if (r.ok === true) d.ok++; if (r.ok !== false) { d.hr = r.v; d.st = r.t; } } else { d.ibi++; if (r.ok === true) d.ibiOk++; if (r.ok !== false) d.ms = r.v; }
+    d.late.push(r.at - r.t); if (d.at && r.at - d.at > 200) d.gaps.push(r.at - d.at); if (r.at > d.at) d.at = r.at; if (d.late.length > 4000) d.late.shift(); }); }
+  var NOTE = { off: 'כבוי בנקסוס', off_wrist: 'לא על היד', PAUSED_CHARGING: 'בטעינה, לא מודד', PAUSED_MANUAL: 'עצור. מפעילים בשעון' };
+  function show(j) { var any = false; (j.sources || []).sort(function (a, b) { return (b.on - a.on); }).forEach(function (s) { var d = dev[s.id]; if (!s.on && !d) return;
+      var e = box[s.id]; if (!e) { e = box[s.id] = document.createElement('div'); e.className = 'dev'; e.innerHTML = '<b><bdi></bdi></b><div class="big"></div><p class="m"></p>'; $('list').appendChild(e); }
+      e.querySelector('bdi').textContent = s.name; var live = d && d.hr && j.now - d.at < 20000; if (live) any = true;
+      e.querySelector('.big').textContent = live ? Math.round(d.hr) : '–'; e.querySelector('.big').classList.toggle('off', !live);
+      e.querySelector('.m').textContent = !s.on ? 'לא מחובר כרגע' : NOTE[s.note] ? NOTE[s.note] : !d ? 'מחובר. עוד לא הגיע דופק.' : !live ? 'מחובר, אבל אין עכשיו דופק תקין.' :
+        'נמדד לפני ' + sec(j.now - d.st) + ' שניות. ' + (d.ibi ? 'נותן גם מרווחים בין פעימות' + (d.ms ? ', האחרון ' + Math.round(d.ms) + ' מילישניות.' : '.') : 'נותן דופק בלבד.'); });
+    if (on) say(any ? 'מחובר. אפשר לכבות את מסך השעון ולראות אם העיכוב גדל.' : Date.now() - t0 < 20000 ? 'מחכה לדופק הראשון. זה יכול לקחת עד 20 שניות.' : !Object.keys(box).length ? 'נקסוס ענה, אבל אין מכשיר מחובר.' : 'נקסוס ענה, אבל עוד אין דופק תקין. כדאי להניח את היד רגע.'); }
+  function stop(t) { var was = on; on = false; turn++; if (was) call('POST', 'stop').catch(function () {}); $('end').hidden = true; $('go').hidden = false; $('copy').hidden = !Object.keys(dev).length; say(t || 'נעצר. נקסוס חזר לקצב הרגיל.'); }
+  function sum() { return 'בדיקת חיבור חי, ' + sec(Date.now() - t0) + ' שניות מההתחלה\n' + Object.keys(dev).map(function (k) { var d = dev[k], l = d.late.slice().sort(function (a, b) { return a - b; });
+    return k + ': ראשון אחרי ' + sec(d.first) + ' ש׳; דופק ' + d.ok + '/' + d.n + ' תקין; מרווחים ' + d.ibiOk + '/' + d.ibi + ' תקינים; איחור רגיל ' + sec(med(d.late)) + ' ש׳, גבוה ' + sec(l[Math.floor(l.length * .95)]) + ' ש׳; הפסקה הכי ארוכה ' + (d.gaps.length ? sec(Math.max.apply(null, d.gaps)) : '0') + ' ש׳'; }).join('\n'); }
+  $('go').onclick = go; $('end').onclick = function () { stop(); };
+  $('copy').onclick = function () { var t = sum(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { say('הסיכום הועתק. אפשר להדביק אותו לקלוד.'); }, function () { say(t); }); };
+  window.__sum = sum;
+})();
+</script></body></html>
